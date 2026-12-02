@@ -1,12 +1,35 @@
 # dspace-upload-app
 
-A desktop app (planned) for uploading documents and their metadata to a DSpace 7+ repository through its REST API, designed for institutions digitising large collections over slow connections. Started for the Université du Burundi's repository (DSpace 10), as part of OpenDevEd/OpenScholar's work with African institutional repositories.
+**DSpace Upload**: a small desktop app (Tauri 2 + Svelte) for institutions digitising large collections over slow connections. Point it at a folder, and it uploads every file in it to a DSpace 7+ collection through the REST API. Started for the Université du Burundi's repository (DSpace 10), as part of OpenDevEd/OpenScholar's work with African institutional repositories.
 
-Status: early. Only the example scripts below exist so far.
+## What it does
 
-## Examples
+- Log in with email and password (the server, email and last folder are remembered; the password is not).
+- Choose one of the collections the account **administers**, and a folder.
+- Every file in the folder (and its subfolders; hidden files skipped) becomes one archived item with minimal metadata:
+  - `dc.title` = the file name without its extension;
+  - `dc.description` = `File last modified: <the file's modification time>`.
+- Items are created directly (`POST /core/items`, ORIGINAL bundle, bitstream), bypassing the submission form, so nothing else is required. This needs **collection-admin rights**; submitter rights are not enough, because the default form also requires date issued and type.
+- A ledger, `.dspace-upload-ledger.jsonl` in the folder, records every file uploaded (path, size, mtime, handle, checksum). Stopping and starting again continues where it left off; a file that changes is uploaded again.
+- An expired login token (about 30 minutes) is renewed automatically during long runs.
 
-`examples/dspace-api.py` is a small Python client: it logs in with a password and reports what the account may do (read-only).
+## Download and build
+
+Windows installers (`.exe`, `.msi`) and Linux packages (`.deb`, `.AppImage`) are built by GitHub Actions on every push: see the latest run under **Actions > build** and its artifacts. Tagging `v*` also makes a draft release.
+
+To build locally: Node.js, Rust (1.92 or later) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/), then
+
+```
+npm ci
+npm run tauri dev      # run in development
+npm run tauri build    # installers in src-tauri/target/release/bundle/
+```
+
+`src-tauri/examples/upload_demo.rs` exercises the upload code without the window: `cargo run --example upload_demo -- BASE USER PASSWORD COLLECTION_UUID FILE` (in `src-tauri/`).
+
+## Python examples
+
+`examples/dspace-api.py` logs in with a password and reports what the account may do (read-only). `examples/dspace-upload.py` is the prototype of the app (same ledger format), with `--mode admin` (default) or `--mode submit` (through the submission form).
 
 ```
 examples/dspace-api.py check        # who am I, groups, site rights, collections I can submit to or administer
