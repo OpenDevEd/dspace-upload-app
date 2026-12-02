@@ -10,7 +10,16 @@ Nothing else is asked for. If the collection's submission form requires more
 (e.g. dc.date.issued), the error is shown and the run stops, unless
 --fill-date is given, which sets dc.date.issued to the file's mtime date.
 
-Submission route (works for plain submitters, no admin rights needed):
+Two routes:
+
+--mode admin (default; needs collection-admin rights): bypasses the submission
+form, so title + description really is all the metadata:
+    POST /core/items?owningCollection=<uuid>     archived item with dc.title, dc.description
+    POST /core/items/<uuid>/bundles              bundle "ORIGINAL"
+    POST /core/bundles/<uuid>/bitstreams         multipart "file" = the file
+
+--mode submit (plain submitters): goes through the submission form, which in
+the default 'traditional' form also requires dc.date.issued and dc.type:
     POST  /submission/workspaceitems?owningCollection=<uuid>   new draft
     PATCH /submission/workspaceitems/<id>   add dc.title, dc.description
     POST  /submission/workspaceitems/<id>   multipart "file" = the file
@@ -22,7 +31,7 @@ file by relative path, size and mtime. Files already in it are skipped, so a run
 can be stopped and restarted at any time.
 
 Usage:
-    dspace-upload.py --creds FILE --collection UUID FOLDER [--dry-run] [--fill-date] [--limit N]
+    dspace-upload.py --creds FILE --collection UUID FOLDER [--mode admin|submit] [--dry-run] [--fill-date] [--limit N]
 """
 import argparse
 import datetime
@@ -86,6 +95,37 @@ def field_section(ds, wsi, field, cache={}):
     return None
 
 
+def minimal_metadata(path):
+    st = os.stat(path)
+    mtime = datetime.datetime.fromtimestamp(st.st_mtime).astimezone()
+    title = os.path.splitext(os.path.basename(path))[0]
+    desc = f"File last modified: {mtime.isoformat(timespec='seconds')}"
+    return title, desc, mtime
+
+
+def upload_admin(ds, collection, path):
+    title, desc, _ = minimal_metadata(path)
+    body = {"name": title, "inArchive": True, "discoverable": True, "withdrawn": False, "type": "item",
+            "metadata": {"dc.title": [{"value": title}], "dc.description": [{"value": desc}]}}
+    r = ds.req("POST", f"/core/items?owningCollection={collection}", json=body)
+    if r.status_code != 201:
+        fail(r, "create item")
+    item = r.json()
+    r = ds.req("POST", f"/core/items/{item['uuid']}/bundles", json={"name": "ORIGINAL", "metadata": {}})
+    if r.status_code != 201:
+        fail(r, "create bundle")
+    bundle = r.json()
+    with open(path, "rb") as f:
+        r = ds.req("POST", f"/core/bundles/{bundle['uuid']}/bitstreams",
+                   files={"file": (os.path.basename(path), f)})
+    if r.status_code != 201:
+        fail(r, "upload file")
+    bs = r.json()
+    item = ds.get(f"/core/items/{item['uuid']}")
+    return {"status": "submitted", "item": item.get("uuid"), "handle": item.get("handle"),
+            "bitstream": bs.get("uuid"), "checksum": (bs.get("checkSum") or {}).get("value")}
+
+
 def upload_one(ds, collection, path, rel, fill_date):
     st = os.stat(path)
     mtime = datetime.datetime.fromtimestamp(st.st_mtime).astimezone()
@@ -137,7 +177,9 @@ def main():
     ap.add_argument("--collection", required=True, help="collection UUID")
     ap.add_argument("--ledger")
     ap.add_argument("--dry-run", action="store_true")
-    ap.add_argument("--fill-date", action="store_true", help="also set dc.date.issued from the file's mtime")
+    ap.add_argument("--mode", choices=["admin", "submit"], default="admin",
+                    help="admin: create items directly (needs collection-admin rights); submit: through the submission form")
+    ap.add_argument("--fill-date", action="store_true", help="submit mode: also set dc.date.issued from the file's mtime")
     ap.add_argument("--limit", type=int, default=0)
     a = ap.parse_args()
 
@@ -177,8 +219,8 @@ def main():
 
     for i, (p, rel, size, mt) in enumerate(todo, 1):
         t0 = time.time()
-        res = upload_one(ds, a.collection, p, rel, a.fill_date)
-        res.update({"file": rel, "size": size, "mtime": mt, "collection": a.collection,
+        res = upload_admin(ds, a.collection, p) if a.mode == "admin" else upload_one(ds, a.collection, p, rel, a.fill_date)
+        res.update({"file": rel, "size": size, "mtime": mt, "collection": a.collection, "mode": a.mode,
                     "base": c["base"], "at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
                     "seconds": round(time.time() - t0, 1)})
         with open(ledger, "a") as f:
