@@ -2,7 +2,7 @@
 name = "dspace-upload-app"
 version = "0.1.0"
 description = "Upload a folder of files to a DSpace 7+ collection"
-authors = ["Open Development & Education"]
+authors = ["Open Development and Education"]
 edition = "2024"
 rust-version = "1.92"
 license = "AGPL-3.0-or-later"
