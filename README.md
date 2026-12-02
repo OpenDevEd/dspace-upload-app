@@ -56,3 +56,7 @@ Credentials go in `.credentials.json` (gitignored, mode 600):
 ### Testing against the public demo
 
 https://demo.dspace.org (DSpace 10.x) and https://sandbox.dspace.org (11.x) are public and reset regularly. Their published accounts use the password `dspace`: `dspacedemo+submit@gmail.com` (submitter) and `dspacedemo+admin@gmail.com` (administrator). Use a separate credentials file, e.g. `.credentials-demo.json` with `"base": "https://demo.dspace.org/server/api"`.
+
+## Licence
+
+Copyright © 2026 Open Development & Education. Licensed under the GNU Affero General Public License, version 3 or (at your option) any later version (AGPL-3.0-or-later); see [LICENSE](LICENSE).
