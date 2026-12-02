@@ -1,0 +1,12 @@
+# Credentials (never commit)
+.credentials*.json
+*password*
+local/
+
+# Build output and caches
+node_modules/
+dist/
+target/
+__pycache__/
+*~
+.DS_Store
