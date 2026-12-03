@@ -23,7 +23,7 @@
     en: {
       lead: "Uploads every file in a folder to a DSpace collection. Each item gets the file name as its title and the file's modification time as its description. If the collection's form requires a date and a type, they are set to 2211 and \"Other\" as placeholders, to be corrected later.",
       repository: "Repository", email: "Email", password: "Password",
-      login: "Log in", connecting: "Connecting…", ub: "Université du Burundi", demo: "Use demo server",
+      login: "Log in", connecting: "Connecting…", quick: "Fill in default settings:", ub: "Université du Burundi", demo: "Use demo server",
       demoHint: "The demo server (demo.dspace.org) is public and reset regularly: try it with dummy files only, never real documents.",
       loggedInAs: "Logged in as", logout: "Log out", collection: "Collection",
       chooseFolder: "Choose folder…", noFolder: "No folder chosen",
@@ -51,7 +51,7 @@
     fr: {
       lead: `Téléverse chaque fichier d’un dossier dans une collection DSpace. Chaque élément reçoit le nom du fichier comme titre et la date de modification du fichier comme description. Si le formulaire de la collection exige une date et un type, ils sont fixés à 2211 et «${NB}Other${NB}» comme valeurs provisoires, à corriger plus tard.`,
       repository: "Dépôt", email: "Adresse e-mail", password: "Mot de passe",
-      login: "Se connecter", connecting: "Connexion…", ub: "Université du Burundi", demo: "Serveur de démonstration",
+      login: "Se connecter", connecting: "Connexion…", quick: `Remplir les réglages par défaut${NB}:`, ub: "Université du Burundi", demo: "Serveur de démonstration",
       demoHint: `Le serveur de démonstration (demo.dspace.org) est public et réinitialisé régulièrement${NB}: essayez-le uniquement avec des fichiers fictifs, jamais avec de vrais documents.`,
       loggedInAs: "Connecté en tant que", logout: "Se déconnecter", collection: "Collection",
       chooseFolder: "Choisir un dossier…", noFolder: "Aucun dossier choisi",
@@ -253,13 +253,16 @@
 
   {#if !account}
     <form class="card" onsubmit={login}>
+      <div class="presets">
+        <span class="dim">{t.quick}</span>
+        <button type="button" onclick={useUB} disabled={busy}>{t.ub}</button>
+        <button type="button" onclick={useDemo} disabled={busy}>{t.demo}</button>
+      </div>
       <label>{t.repository} <input bind:value={base} placeholder="https://repository.example.org" required /></label>
       <label>{t.email} <input bind:value={user} type="email" autocomplete="username" required /></label>
       <label>{t.password} <input bind:value={password} type="password" autocomplete="current-password" required /></label>
       <div class="row">
         <button type="submit" class="primary" disabled={busy}>{busy ? t.connecting : t.login}</button>
-        <button type="button" onclick={useUB} disabled={busy}>{t.ub}</button>
-        <button type="button" onclick={useDemo} disabled={busy}>{t.demo}</button>
       </div>
       <p class="hint">{t.demoHint}</p>
     </form>
@@ -368,6 +371,8 @@
   button.danger { background: #b3261e; border-color: #b3261e; color: #fff; }
   button.link { border: none; background: none; color: #1f5fbf; padding: 0; }
   .hint { margin: 0; font-size: 13px; color: #6b7280; }
+  .presets { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-bottom: 10px; border-bottom: 1px solid #eef0f3; }
+  .presets button { padding: 4px 10px; font-size: 13px; }
   .lang { display: flex; gap: 0; }
   .lang button { padding: 3px 10px; font-size: 13px; border-radius: 0; }
   .lang button:first-child { border-radius: 6px 0 0 6px; }
