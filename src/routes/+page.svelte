@@ -45,6 +45,8 @@
       updateAvailable: (v: string) => `Version ${v} is available.`, updateNow: "Update now",
       updating: (pct: number) => `Downloading the update… ${pct}%`, updateAfterRun: "You can update when the upload has finished.",
       updateFailed: "The update could not be installed:", version: "Version",
+      checkUpdates: "Check for updates", checkingUpdates: "Checking…", upToDate: "You have the latest version.",
+      checkFailed: "Could not check for updates:",
     },
     fr: {
       lead: `Téléverse chaque fichier d’un dossier dans une collection DSpace. Chaque élément reçoit le nom du fichier comme titre et la date de modification du fichier comme description. Si le formulaire de la collection exige une date et un type, ils sont fixés à 2211 et «${NB}Other${NB}» comme valeurs provisoires, à corriger plus tard.`,
@@ -71,6 +73,8 @@
       updateAvailable: (v: string) => `La version ${v} est disponible.`, updateNow: "Mettre à jour",
       updating: (pct: number) => `Téléchargement de la mise à jour… ${pct}${NB}%`, updateAfterRun: "Vous pourrez mettre à jour à la fin du téléversement.",
       updateFailed: `La mise à jour n’a pas pu être installée${NB}:`, version: "Version",
+      checkUpdates: "Rechercher des mises à jour", checkingUpdates: "Recherche…", upToDate: "Vous avez la dernière version.",
+      checkFailed: `Impossible de rechercher des mises à jour${NB}:`,
     },
   };
   type Lang = keyof typeof T;
@@ -114,6 +118,18 @@
   let updatePct = $state<number | null>(null);
   let updateError = $state("");
   let appVersion = $state("");
+  // by hand: null = not asked, "checking", "latest", or an error text
+  let checkState = $state<string | null>(null);
+  async function checkForUpdates() {
+    checkState = "checking";
+    try {
+      update = await check();
+      checkState = update ? null : "latest";
+    } catch (err) {
+      checkState = String(err);
+    }
+  }
+
   async function installUpdate() {
     if (!update || running) return;
     updateError = "";
@@ -320,7 +336,16 @@
     </p>
   {/if}
 
-  {#if appVersion}<p class="footer">DSpace Upload · {t.version} {appVersion}</p>{/if}
+  {#if appVersion}
+    <p class="footer">
+      DSpace Upload · {t.version} {appVersion} ·
+      <button class="link small" onclick={checkForUpdates} disabled={checkState === "checking"}>
+        {checkState === "checking" ? t.checkingUpdates : t.checkUpdates}
+      </button>
+      {#if checkState === "latest"}<br />{t.upToDate}
+      {:else if checkState && checkState !== "checking"}<br />{t.checkFailed} {checkState}{/if}
+    </p>
+  {/if}
 </main>
 
 <style>
@@ -360,5 +385,6 @@
   .warn { color: #a15c00; font-size: 13px; }
   .update { background: #e8f0fd; border: 1px solid #b6cdf4; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; }
   .footer { color: #8a90a0; font-size: 12px; text-align: center; margin-top: 8px; }
+  button.small { font-size: 12px; }
   .message { background: #fff7e0; border: 1px solid #ecd48a; padding: 10px 12px; border-radius: 6px; }
 </style>
