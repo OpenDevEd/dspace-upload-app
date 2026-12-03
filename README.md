@@ -1,12 +1,26 @@
 # dspace-upload-app
 
-**DSpace Upload**: a small desktop app (Tauri 2 + Svelte) for institutions digitising large collections over slow connections. Point it at a folder, and it uploads every file in it to a DSpace 7+ collection through the REST API. Started for the Université du Burundi's repository (DSpace 10), as part of OpenDevEd/OpenScholar's work with African institutional repositories.
+**DSpace Upload**: a small desktop app (Tauri 2 + Svelte) for institutions digitising large collections over variable-quality connections. Point it at a folder, and it uploads every file in it to a DSpace 7+ collection through the REST API. Started for the Université du Burundi's repository (DSpace 10), during Africa Evidence Week 2026, as part of [Openscholar](https://openscholar.ai)'s work with African institutional repositories.
+
+## Rationale
+
+Digitisation produces files faster than it produces metadata. The usual routes into DSpace ask for both at once, which tends to stall the work:
+
+- **The repository is often close to the scanner.** At a university, the computer doing the digitisation and the DSpace server are often on the same campus network, so putting files into DSpace is fast, while moving them anywhere else (shared drives, cloud folders, USB sticks) is slower or less safe.
+- **DSpace's bulk import is hard to use in practice.** DSpace can import many items at once, but only from a prepared package in its "Simple Archive Format": a ZIP with one folder per item, each holding the files, a `contents` list and a `dublin_core.xml` metadata file. Importing through the web interface also depends on the server being set up for it (a working directory for imports, and the import process enabled for the right users). Because bulk import is rarely used, staff may not know it exists, and it may be switched off, as it is on the Université du Burundi's repository.
+- **Waiting for metadata keeps files on personal drives.** If items can only go into the repository once their metadata is complete, the scans stay on individual computers and get passed around on drives while someone catalogues them, which risks losing them and makes working together harder.
+
+So the approach here is: **upload first, describe later.** Every file goes into the repository straight away, with minimal metadata (the file name and the file's modification time). If the material should not be public yet, upload it to a private collection. Once the files are in DSpace, others with access can work on them, and metadata can be extracted or added from the repository copy, without passing files around on drives.
+
+The connection is good enough for this. On 2 December 2026 we measured downloads from the Université du Burundi's repository, from outside Burundi, at about 5 MB/s for large files, with about 2 seconds of overhead per request (a 4.6 MB thesis took 4–5 seconds). On 3 December, the university's digitisation team uploaded with this app at about one file every 20–30 seconds, and we retrieved the first 31 files (about 75 MB) for metadata extraction without difficulty.
+
+**Why Tauri:** the app is built with [Tauri](https://tauri.app) rather than Electron to keep the download small. Tauri uses the web view that is already part of the operating system (WebView2 on Windows 10 and 11) instead of shipping its own browser, so the Windows installer is about 2.5 MB (similar in size to a single scanned PDF), where an Electron app typically needs 100 MB or more. That matters where connections are slow or expensive, and it keeps updates quick.
 
 ## What it does
 
-- The interface is in **English and French** (switch at the top right; it starts in French when the system language is French, and remembers the choice).
-- Log in with email and password (the server, email and last folder are remembered; the password is not). Two buttons fill in the server: **Université du Burundi** (address only; it clears the demo login) and **Use demo server** (demo.dspace.org with its public admin account, for trying the app with dummy files).
-- Choose one of the collections the account **administers**, and a folder.
+- The interface is in **English, French, Spanish, Portuguese, Swahili and Arabic** (language menu at the top right; Arabic is shown right to left). It starts in the computer's language if it is one of these, and remembers the choice.
+- Log in with email and password (the server, email and last folder are remembered; the password is not). A row at the top of the login form, **Fill in default settings**, has two buttons: **Université du Burundi** (the address only; it clears the demo login) and **Use demo server** (demo.dspace.org with its public admin account, for trying the app with dummy files). If other default settings would be useful, for example for your own repository, let us know by [opening an issue](https://github.com/OpenDevEd/dspace-upload-app/issues).
+- Choose one of the collections the account can **submit to**, and a folder.
 - Every file in the folder (and its subfolders; hidden files skipped) becomes one item:
   - `dc.title` = the file name without its extension;
   - `dc.description` = `File last modified: <the file's modification time>`.
@@ -21,13 +35,15 @@
 
 ## Updates
 
-From version 0.2.0 the app updates itself: when it starts, it checks the latest GitHub release and, if there is a newer version, shows **Update now** / **Mettre à jour**. One click downloads the signed installer, installs it and restarts the app (not during an upload). Version 0.1.0 has no updater, so install 0.2.0 by hand once.
+From version 0.2.0 the app updates itself: when it starts, it checks the latest GitHub release and, if there is a newer version, shows **Update now** (in the chosen language). **Check for updates**, next to the version number at the bottom of the window, does the same at any time. One click downloads the signed installer, installs it and restarts the app (not during an upload). Version 0.1.0 has no updater, so install 0.2.0 or later by hand once.
 
 To publish a release: `scripts/release.sh 0.2.1`. It sets the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, commits, tags `v0.2.1` and pushes; GitHub Actions builds and signs the installers and publishes the release with `latest.json`. Updates are signed: the public key is in `tauri.conf.json`, the private key and its password are the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (keep a copy of both outside GitHub: without them, installed apps can no longer be updated).
 
 ## Download and build
 
-Windows installers (`.exe`, `.msi`) and Linux packages (`.deb`, `.AppImage`) are built by GitHub Actions on every push: see the latest run under **Actions > build** and its artifacts. Tagging `v*` also makes a draft release.
+**Download:** the installers are on the release page, https://github.com/OpenDevEd/dspace-upload-app/releases/latest (no GitHub account needed): for Windows the `-setup.exe` (or the `.msi`), for Linux the `.AppImage` (or `.deb` / `.rpm`). The installers are not yet code-signed, so Windows may warn about an unknown publisher: choose *More info*, then *Run anyway*.
+
+Releases are built by GitHub Actions from a version tag (`scripts/release.sh`, see Updates): the release stays a draft until Windows and Linux are both built, then it is published. Every push to `main` is also built, with the installers attached to the run as artifacts (for testing; these need a GitHub login).
 
 To build locally: Node.js, Rust (1.92 or later) and the [Tauri prerequisites](https://tauri.app/start/prerequisites/), then
 
