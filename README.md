@@ -7,10 +7,14 @@
 - The interface is in **English and French** (switch at the top right; it starts in French when the system language is French, and remembers the choice).
 - Log in with email and password (the server, email and last folder are remembered; the password is not). Two buttons fill in the server: **Université du Burundi** (address only; it clears the demo login) and **Use demo server** (demo.dspace.org with its public admin account, for trying the app with dummy files).
 - Choose one of the collections the account **administers**, and a folder.
-- Every file in the folder (and its subfolders; hidden files skipped) becomes one archived item with minimal metadata:
+- Every file in the folder (and its subfolders; hidden files skipped) becomes one item:
   - `dc.title` = the file name without its extension;
   - `dc.description` = `File last modified: <the file's modification time>`.
-- Items are created directly (`POST /core/items`, ORIGINAL bundle, bitstream), bypassing the submission form, so nothing else is required. This needs **collection-admin rights**; submitter rights are not enough, because the default form also requires date issued and type.
+- Two routes, chosen automatically:
+  - **site administrators**: items are created directly (`POST /core/items`, ORIGINAL bundle, bitstream), bypassing the submission form, so nothing else is set;
+  - **everyone else** (submit or collection-admin rights): after the server refuses the direct route (403), the app uses DSpace's normal submission route (draft, metadata, file, licence, submit). If the collection's form requires a date issued and a type, they get the placeholders `2211` and `Other`, to be corrected later (search for 2211). In a collection without a review step the items are archived at once.
+- The collection's default access rules apply, so a private collection gives private items.
+- Before uploading, the app reads the titles already in the collection and skips files with the same title (e.g. uploaded from another folder or computer). If a submission step fails, the half-made draft is deleted.
 - A ledger, `.dspace-upload-ledger.jsonl` in the folder, records every file uploaded (path, size, mtime, handle, checksum). Stopping and starting again continues where it left off; a file that changes is uploaded again.
 - An expired login token (about 30 minutes) is renewed automatically during long runs.
 

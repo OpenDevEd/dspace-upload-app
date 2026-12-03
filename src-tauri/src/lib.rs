@@ -1,7 +1,11 @@
 //! DSpace Upload: point it at a folder, and it uploads every file to a DSpace
 //! collection, with title = file name and description = the file's
-//! modification time. A ledger in the folder (.dspace-upload-ledger.jsonl,
-//! the same format as examples/dspace-upload.py) makes runs resumable.
+//! modification time. Site administrators upload directly (nothing else is
+//! set); other accounts go through the submission form, and if it requires a
+//! date issued and a type, they get PLACEHOLDER_DATE and PLACEHOLDER_TYPE.
+//! A ledger in the folder (.dspace-upload-ledger.jsonl, the same format as
+//! examples/dspace-upload.py) makes runs resumable, and files whose title is
+//! already in the collection are skipped.
 
 pub mod dspace;
 
@@ -18,6 +22,10 @@ use tauri::{Emitter, State};
 use tokio::sync::Mutex;
 
 const LEDGER: &str = ".dspace-upload-ledger.jsonl";
+/// Placeholders for required form fields we do not know: an obviously impossible
+/// year and the generic type, so they are easy to find and correct later.
+const PLACEHOLDER_DATE: &str = "2211";
+const PLACEHOLDER_TYPE: &str = "Other";
 
 #[derive(Default)]
 struct AppState {
@@ -45,8 +53,9 @@ struct Progress {
     index: usize,
     total: usize,
     file: String,
-    status: String, // "uploading" | "submitted" | "error" | "finished" | "cancelled"
+    status: String, // "checking" | "uploading" | "submitted" | "exists" | "error" | "finished" | "cancelled"
     handle: Option<String>,
+    archived: bool,
     error: Option<String>,
     seconds: f64,
     bytes_done: u64,
@@ -58,7 +67,7 @@ fn ledger_done(folder: &Path, base: &str, collection: &str) -> HashSet<(String, 
     if let Ok(s) = std::fs::read_to_string(folder.join(LEDGER)) {
         for line in s.lines() {
             let Ok(e) = serde_json::from_str::<Value>(line) else { continue };
-            if e["status"] != "submitted" {
+            if e["status"] != "submitted" && e["status"] != "exists" {
                 continue;
             }
             // only count uploads to this server and collection
@@ -141,10 +150,17 @@ async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: Strin
     let bytes_total: u64 = todo.iter().map(|f| f.size).sum();
     let mut bytes_done = 0u64;
 
+    // titles already in the collection (e.g. uploaded from another folder or computer)
+    let _ = app.emit("progress", &Progress {
+        index: 0, total, file: String::new(), status: "checking".into(), handle: None, archived: false,
+        error: None, seconds: 0.0, bytes_done, bytes_total,
+    });
+    let existing = ds.titles_in(&collection).await?;
+
     for (i, f) in todo.iter().enumerate() {
         let mut p = Progress {
             index: i + 1, total, file: f.rel.clone(), status: "uploading".into(),
-            handle: None, error: None, seconds: 0.0, bytes_done, bytes_total,
+            handle: None, archived: false, error: None, seconds: 0.0, bytes_done, bytes_total,
         };
         if state.cancel.load(Ordering::SeqCst) {
             p.status = "cancelled".into();
@@ -158,13 +174,30 @@ async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: Strin
         let mtime: DateTime<Local> = DateTime::from_timestamp(f.mtime, 0).unwrap_or_default().into();
         let description = format!("File last modified: {}", mtime.to_rfc3339_opts(chrono::SecondsFormat::Secs, false));
 
+        if existing.contains(&title) {
+            bytes_done += f.size;
+            p.bytes_done = bytes_done;
+            p.status = "exists".into();
+            let entry = json!({
+                "file": f.rel, "size": f.size, "mtime": f.mtime, "collection": collection, "base": base,
+                "status": "exists", "title": title, "at": Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false),
+                "app": concat!("dspace-upload-app/", env!("CARGO_PKG_VERSION")),
+            });
+            if let Ok(mut lf) = std::fs::OpenOptions::new().create(true).append(true).open(folder.join(LEDGER)) {
+                let _ = writeln!(lf, "{}", entry);
+            }
+            let _ = app.emit("progress", &p);
+            continue;
+        }
+
         let t0 = std::time::Instant::now();
-        let res = ds.upload(&collection, &path, &title, &description).await;
+        let extra = [("dc.date.issued", PLACEHOLDER_DATE), ("dc.type", PLACEHOLDER_TYPE)];
+        let res = ds.upload(&collection, &path, &title, &description, &extra).await;
         p.seconds = (t0.elapsed().as_secs_f64() * 10.0).round() / 10.0;
 
         let mut entry = json!({
             "file": f.rel, "size": f.size, "mtime": f.mtime, "collection": collection, "base": base,
-            "mode": "admin", "at": Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false),
+            "at": Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false),
             "seconds": p.seconds, "app": concat!("dspace-upload-app/", env!("CARGO_PKG_VERSION")),
         });
         match res {
@@ -173,7 +206,9 @@ async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: Strin
                 p.bytes_done = bytes_done;
                 p.status = "submitted".into();
                 p.handle = u.handle.clone();
+                p.archived = u.archived;
                 entry["status"] = "submitted".into();
+                entry["archived"] = u.archived.into();
                 entry["item"] = u.item.into();
                 entry["handle"] = u.handle.into();
                 entry["bitstream"] = u.bitstream.into();
@@ -193,7 +228,7 @@ async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: Strin
     }
     let _ = app.emit("progress", &Progress {
         index: total, total, file: String::new(), status: "finished".into(),
-        handle: None, error: None, seconds: 0.0, bytes_done, bytes_total,
+        handle: None, archived: false, error: None, seconds: 0.0, bytes_done, bytes_total,
     });
     Ok(())
 }

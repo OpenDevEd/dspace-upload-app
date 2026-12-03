@@ -9,7 +9,7 @@
   type Scan = { total: number; done: number; todo: { rel: string; size: number }[]; bytes_todo: number };
   type Progress = {
     index: number; total: number; file: string; status: string;
-    handle: string | null; error: string | null; seconds: number;
+    handle: string | null; archived: boolean; error: string | null; seconds: number;
     bytes_done: number; bytes_total: number;
   };
 
@@ -18,7 +18,7 @@
   const NB = "\u00a0"; // no-break space before French : ; ? !
   const T = {
     en: {
-      lead: "Uploads every file in a folder to a DSpace collection. Each item gets the file name as its title and the file's modification time as its description; nothing else.",
+      lead: "Uploads every file in a folder to a DSpace collection. Each item gets the file name as its title and the file's modification time as its description. If the collection's form requires a date and a type, they are set to 2211 and \"Other\" as placeholders, to be corrected later.",
       repository: "Repository", email: "Email", password: "Password",
       login: "Log in", connecting: "Connecting…", ub: "Université du Burundi", demo: "Use demo server",
       demoHint: "The demo server (demo.dspace.org) is public and reset regularly: try it with dummy files only, never real documents.",
@@ -30,7 +30,8 @@
       nOfM: (i: number, n: number) => `${i} of ${n}:`,
       uploadedN: (n: number) => `${n} uploaded`, failedN: (n: number) => `, ${n} failed`,
       bytesOf: (a: string, b: string) => `${a} of ${b}`, noHandle: "(no handle)",
-      noCollections: "Logged in, but this account administers no collection. Ask the repository administrator to make it a collection administrator.",
+      noCollections: "Logged in, but this account cannot submit to any collection. Ask the repository administrator for submit (or collection-admin) rights.",
+      checking: "Checking what is already in the collection…", exists: "already in the collection", awaiting: "awaiting review",
       finished: "Finished.", stopped: "Stopped. Start again to continue where it left off.",
       stopping: "Stopping after the current file…",
       loginFailed: "Login failed: check the email address and password.",
@@ -38,7 +39,7 @@
       details: "Details",
     },
     fr: {
-      lead: `Téléverse chaque fichier d’un dossier dans une collection DSpace. Chaque élément reçoit le nom du fichier comme titre et la date de modification du fichier comme description${NB}; rien d’autre.`,
+      lead: `Téléverse chaque fichier d’un dossier dans une collection DSpace. Chaque élément reçoit le nom du fichier comme titre et la date de modification du fichier comme description. Si le formulaire de la collection exige une date et un type, ils sont fixés à 2211 et «${NB}Other${NB}» comme valeurs provisoires, à corriger plus tard.`,
       repository: "Dépôt", email: "Adresse e-mail", password: "Mot de passe",
       login: "Se connecter", connecting: "Connexion…", ub: "Université du Burundi", demo: "Serveur de démonstration",
       demoHint: `Le serveur de démonstration (demo.dspace.org) est public et réinitialisé régulièrement${NB}: essayez-le uniquement avec des fichiers fictifs, jamais avec de vrais documents.`,
@@ -50,7 +51,8 @@
       nOfM: (i: number, n: number) => `${i} sur ${n}${NB}:`,
       uploadedN: (n: number) => `${n} téléversés`, failedN: (n: number) => `, ${n} en échec`,
       bytesOf: (a: string, b: string) => `${a} sur ${b}`, noHandle: "(pas de handle)",
-      noCollections: "Connecté, mais ce compte n’administre aucune collection. Demandez à l’administrateur du dépôt d’en faire un administrateur de collection.",
+      noCollections: "Connecté, mais ce compte ne peut déposer dans aucune collection. Demandez à l’administrateur du dépôt les droits de dépôt (ou d’administrateur de collection).",
+      checking: "Vérification de ce qui se trouve déjà dans la collection…", exists: "déjà dans la collection", awaiting: "en attente de validation",
       finished: "Terminé.", stopped: "Arrêté. Relancez pour reprendre là où le téléversement s’est arrêté.",
       stopping: "Arrêt après le fichier en cours…",
       loginFailed: "Échec de la connexion : vérifiez l’adresse e-mail et le mot de passe.".replace(" :", NB + ":"),
@@ -97,7 +99,7 @@
     const un = listen<Progress>("progress", (e) => {
       const p = e.payload;
       current = p;
-      if (p.status === "submitted" || p.status === "error") log = [p, ...log].slice(0, 500);
+      if (p.status === "submitted" || p.status === "error" || p.status === "exists") log = [p, ...log].slice(0, 500);
       if (p.status === "finished" || p.status === "cancelled") {
         running = false;
         message = { key: p.status === "finished" ? "finished" : "stopped" };
@@ -237,7 +239,9 @@
       <section class="card">
         <progress max={current.bytes_total || 1} value={current.bytes_done}></progress>
         <p class="summary">
-          {#if running && current.status === "uploading"}
+          {#if running && current.status === "checking"}
+            {t.checking}
+          {:else if running && current.status === "uploading"}
             {t.nOfM(current.index, current.total)} {current.file}
           {/if}
           <br />{t.uploadedN(uploaded)}{errors ? t.failedN(errors) : ""} · {t.bytesOf(mb(current.bytes_done), mb(current.bytes_total))}
@@ -245,7 +249,8 @@
         <ul class="log">
           {#each log as p}
             <li class={p.status}>
-              {#if p.status === "submitted"}✓ {p.file} → {p.handle ?? t.noHandle} <span class="dim">{p.seconds} s</span>
+              {#if p.status === "submitted"}✓ {p.file} → {p.handle ?? t.noHandle}{p.archived ? "" : ` (${t.awaiting})`} <span class="dim">{p.seconds} s</span>
+              {:else if p.status === "exists"}= {p.file}: <span class="dim">{t.exists}</span>
               {:else}✗ {p.file}: {p.error}{/if}
             </li>
           {/each}

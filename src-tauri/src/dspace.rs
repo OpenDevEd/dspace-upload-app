@@ -1,11 +1,18 @@
 //! Minimal DSpace 7+ REST client: password login (with XSRF handling and
-//! automatic re-login), listing the collections the account administers, and
-//! the "admin route" upload: create an archived item with only dc.title and
-//! dc.description, add an ORIGINAL bundle, upload the file into it.
+//! automatic re-login), listing the collections the account can submit to,
+//! and upload. Two routes:
+//! - direct (POST /core/items, bundle, bitstream): only title and description,
+//!   no form; needs site-administrator rights;
+//! - submission (draft -> metadata -> file -> licence -> submit): works with
+//!   submit or collection-admin rights; fields the collection's form requires
+//!   beyond title/description (date issued, type) get placeholder values.
+//! `upload` tries the direct route first and, after a 403, uses the
+//! submission route for the rest of the session.
 
 use reqwest::{multipart, Client, Method, RequestBuilder, Response, StatusCode};
 use serde::Serialize;
 use serde_json::{json, Value};
+use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
 const UA: &str = concat!("dspace-upload-app/", env!("CARGO_PKG_VERSION"));
@@ -17,6 +24,9 @@ pub struct DSpace {
     client: Client,
     xsrf: Option<String>,
     bearer: Option<String>,
+    sections_cache: HashMap<String, HashMap<String, String>>,
+    /// None = not tried yet; Some(false) = the server refused the direct route (403)
+    direct_ok: Option<bool>,
 }
 
 #[derive(Serialize, Clone)]
@@ -37,6 +47,7 @@ pub struct Account {
 pub struct Uploaded {
     pub item: String,
     pub handle: Option<String>,
+    pub archived: bool,
     pub bitstream: String,
     pub checksum: Option<String>,
 }
@@ -73,6 +84,8 @@ impl DSpace {
             client,
             xsrf: None,
             bearer: None,
+            sections_cache: HashMap::new(),
+            direct_ok: None,
         };
         ds.relogin().await?;
         Ok(ds)
@@ -176,7 +189,7 @@ impl DSpace {
         let mut page = 0;
         loop {
             let d = self
-                .get_json(&format!("/core/collections/search/findAdminAuthorized?size=100&page={page}"))
+                .get_json(&format!("/core/collections/search/findSubmitAuthorized?size=100&page={page}"))
                 .await?;
             if let Some(arr) = d["_embedded"]["collections"].as_array() {
                 for c in arr {
@@ -200,27 +213,102 @@ impl DSpace {
         })
     }
 
-    /// Admin route: needs collection-admin rights; bypasses the submission form.
-    pub async fn upload(&mut self, collection: &str, path: &Path, title: &str, description: &str) -> Result<Uploaded, String> {
+    async fn json_patch(&mut self, path: &str, ops: Value, what: &str) -> Result<Value, String> {
+        let body = ops.to_string();
+        let r = self
+            .send(Method::PATCH, path, |rb| {
+                let b = body.clone();
+                async move { Ok(rb.header("Content-Type", "application/json-patch+json").body(b)) }
+            })
+            .await?;
+        Self::expect_json(r, what).await
+    }
+
+    /// For each metadata field, the form section of this submission definition that holds it.
+    async fn field_sections(&mut self, definition_href: &str) -> Result<HashMap<String, String>, String> {
+        if let Some(m) = self.sections_cache.get(definition_href) {
+            return Ok(m.clone());
+        }
+        let def = self.get_json(&format!("{definition_href}?embed=sections")).await?;
+        let mut map = HashMap::new();
+        let secs = def["_embedded"]["sections"]["_embedded"]["sections"].as_array().cloned().unwrap_or_default();
+        for sec in secs {
+            if sec["sectionType"] != "submission-form" {
+                continue;
+            }
+            let id = sec["id"].as_str().unwrap_or_default().to_string();
+            let form = self.get_json(&format!("/config/submissionforms/{id}")).await?;
+            for row in form["rows"].as_array().cloned().unwrap_or_default() {
+                for f in row["fields"].as_array().cloned().unwrap_or_default() {
+                    for m in f["selectableMetadata"].as_array().cloned().unwrap_or_default() {
+                        if let Some(md) = m["metadata"].as_str() {
+                            map.entry(md.to_string()).or_insert_with(|| id.clone());
+                        }
+                    }
+                }
+            }
+        }
+        self.sections_cache.insert(definition_href.to_string(), map.clone());
+        Ok(map)
+    }
+
+    /// Titles of the items already in a collection (as this account sees them, private ones included).
+    pub async fn titles_in(&mut self, collection: &str) -> Result<HashSet<String>, String> {
+        let mut out = HashSet::new();
+        let mut page = 0;
+        loop {
+            let d = self
+                .get_json(&format!("/discover/search/objects?scope={collection}&dsoType=ITEM&size=100&page={page}"))
+                .await?;
+            let sr = &d["_embedded"]["searchResult"];
+            for o in sr["_embedded"]["objects"].as_array().cloned().unwrap_or_default() {
+                for t in o["_embedded"]["indexableObject"]["metadata"]["dc.title"].as_array().cloned().unwrap_or_default() {
+                    if let Some(v) = t["value"].as_str() {
+                        out.insert(v.to_string());
+                    }
+                }
+            }
+            let total = sr["page"]["totalPages"].as_i64().unwrap_or(1);
+            page += 1;
+            if page >= total {
+                break;
+            }
+        }
+        Ok(out)
+    }
+
+    /// Upload one file: the direct route if the account may use it, else the submission route.
+    /// `extra` (placeholders for required form fields) are used only by the submission route,
+    /// and only for fields the collection's form has.
+    pub async fn upload(&mut self, collection: &str, path: &Path, title: &str, description: &str,
+                        extra: &[(&str, &str)]) -> Result<Uploaded, String> {
+        if self.direct_ok != Some(false) {
+            match self.upload_direct(collection, path, title, description).await {
+                Ok(u) => {
+                    self.direct_ok = Some(true);
+                    return Ok(u);
+                }
+                Err(e) if e.starts_with("create item: HTTP 403") => self.direct_ok = Some(false),
+                Err(e) => return Err(e),
+            }
+        }
+        self.upload_submission(collection, path, title, description, extra).await
+    }
+
+    /// Direct route: needs site-administrator rights; bypasses the submission form.
+    async fn upload_direct(&mut self, collection: &str, path: &Path, title: &str, description: &str) -> Result<Uploaded, String> {
         let body = json!({
             "name": title, "inArchive": true, "discoverable": true, "withdrawn": false, "type": "item",
-            "metadata": {
-                "dc.title": [{"value": title}],
-                "dc.description": [{"value": description}]
-            }
+            "metadata": {"dc.title": [{"value": title}], "dc.description": [{"value": description}]}
         });
         let p = format!("/core/items?owningCollection={collection}");
         let r = self.send(Method::POST, &p, |rb| { let b = body.clone(); async move { Ok(rb.json(&b)) } }).await?;
         let item = Self::expect_json(r, "create item").await?;
         let item_id = item["uuid"].as_str().ok_or("no item uuid")?.to_string();
-
         let p = format!("/core/items/{item_id}/bundles");
-        let r = self
-            .send(Method::POST, &p, |rb| async { Ok(rb.json(&json!({"name": "ORIGINAL", "metadata": {}}))) })
-            .await?;
+        let r = self.send(Method::POST, &p, |rb| async { Ok(rb.json(&json!({"name": "ORIGINAL", "metadata": {}}))) }).await?;
         let bundle = Self::expect_json(r, "create bundle").await?;
         let bundle_id = bundle["uuid"].as_str().ok_or("no bundle uuid")?.to_string();
-
         let fname = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
         let p = format!("/core/bundles/{bundle_id}/bitstreams");
         let r = self
@@ -231,20 +319,105 @@ impl DSpace {
                     let f = tokio::fs::File::open(&path).await.map_err(err("open file"))?;
                     let len = f.metadata().await.map_err(err("file size"))?.len();
                     let stream = tokio_util::codec::FramedRead::new(f, tokio_util::codec::BytesCodec::new());
-                    let part = multipart::Part::stream_with_length(reqwest::Body::wrap_stream(stream), len)
-                        .file_name(fname);
+                    let part = multipart::Part::stream_with_length(reqwest::Body::wrap_stream(stream), len).file_name(fname);
                     Ok(rb.multipart(multipart::Form::new().part("file", part)))
                 }
             })
             .await?;
         let bs = Self::expect_json(r, "upload file").await?;
-
         let item = self.get_json(&format!("/core/items/{item_id}")).await.unwrap_or(item);
         Ok(Uploaded {
             item: item_id,
             handle: item["handle"].as_str().map(String::from),
+            archived: item["inArchive"].as_bool().unwrap_or(true),
             bitstream: bs["uuid"].as_str().unwrap_or_default().to_string(),
             checksum: bs["checkSum"]["value"].as_str().map(String::from),
+        })
+    }
+
+    /// Submission route.
+    async fn upload_submission(&mut self, collection: &str, path: &Path, title: &str, description: &str,
+                               extra: &[(&str, &str)]) -> Result<Uploaded, String> {
+        let p = format!("/submission/workspaceitems?owningCollection={collection}");
+        let r = self.send(Method::POST, &p, |rb| async { Ok(rb.json(&json!({}))) }).await?;
+        let wsi = Self::expect_json(r, "create draft").await?;
+        let wid = wsi["id"].as_i64().ok_or("draft has no id")?;
+        let res = self.fill_and_submit(&wsi, wid, path, title, description, extra).await;
+        if res.is_err() {
+            // leave nothing half-made behind
+            let p = format!("/submission/workspaceitems/{wid}");
+            let _ = self.send(Method::DELETE, &p, |rb| async { Ok(rb) }).await;
+        }
+        res
+    }
+
+    async fn fill_and_submit(&mut self, wsi: &Value, wid: i64, path: &Path, title: &str, description: &str,
+                             extra: &[(&str, &str)]) -> Result<Uploaded, String> {
+        let item_href = wsi["_links"]["item"]["href"].as_str().ok_or("draft has no item link")?.to_string();
+        let item_id = self.get_json(&item_href).await?["uuid"].as_str().ok_or("no item uuid")?.to_string();
+        let def_href = wsi["_links"]["submissionDefinition"]["href"].as_str().ok_or("no submission definition")?.to_string();
+        let sections = self.field_sections(&def_href).await?;
+
+        let mut ops = vec![];
+        let mut fields: Vec<(&str, &str)> = vec![("dc.title", title), ("dc.description", description)];
+        fields.extend_from_slice(extra);
+        for (field, value) in fields {
+            if let Some(sec) = sections.get(field) {
+                ops.push(json!({"op": "add", "path": format!("/sections/{sec}/{field}"), "value": [{"value": value}]}));
+            }
+        }
+        let p = format!("/submission/workspaceitems/{wid}");
+        self.json_patch(&p, Value::Array(ops), "set metadata").await?;
+
+        let fname = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        let r = self
+            .send(Method::POST, &p, |rb| {
+                let path = path.to_path_buf();
+                let fname = fname.clone();
+                async move {
+                    let f = tokio::fs::File::open(&path).await.map_err(err("open file"))?;
+                    let len = f.metadata().await.map_err(err("file size"))?.len();
+                    let stream = tokio_util::codec::FramedRead::new(f, tokio_util::codec::BytesCodec::new());
+                    let part = multipart::Part::stream_with_length(reqwest::Body::wrap_stream(stream), len).file_name(fname);
+                    Ok(rb.multipart(multipart::Form::new().part("file", part)))
+                }
+            })
+            .await?;
+        let up = Self::expect_json(r, "upload file").await?;
+        let checksum = up["sections"]["upload"]["files"][0]["checkSum"]["value"].as_str().map(String::from);
+        let bitstream = up["sections"]["upload"]["files"][0]["uuid"].as_str().unwrap_or_default().to_string();
+
+        let after = self
+            .json_patch(&p, json!([{"op": "add", "path": "/sections/license/granted", "value": "true"}]), "accept licence")
+            .await?;
+        if let Some(errs) = after["errors"].as_array().filter(|e| !e.is_empty()) {
+            let what: Vec<String> = errs
+                .iter()
+                .map(|e| format!("{} {}", e["message"].as_str().unwrap_or(""), e["paths"]))
+                .collect();
+            return Err(format!("the collection's form needs more: {}", what.join("; ")));
+        }
+
+        let uri = format!("{}/submission/workspaceitems/{wid}", self.base);
+        let r = self
+            .send(Method::POST, "/workflow/workflowitems", |rb| {
+                let u = uri.clone();
+                async move { Ok(rb.header("Content-Type", "text/uri-list").body(u)) }
+            })
+            .await?;
+        let st = r.status();
+        if !st.is_success() {
+            let body = r.text().await.unwrap_or_default();
+            return Err(format!("submit: HTTP {} {}", st.as_u16(), body.chars().take(300).collect::<String>()));
+        }
+
+        let item = self.get_json(&format!("/core/items/{item_id}")).await.unwrap_or(Value::Null);
+        Ok(Uploaded {
+            item: item_id,
+            handle: item["handle"].as_str().map(String::from),
+            archived: item["inArchive"].as_bool().unwrap_or(false),
+            bitstream,
+            checksum,
         })
     }
 }

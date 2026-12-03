@@ -10,8 +10,12 @@ async fn main() {
     let mut ds = DSpace::login(&a[1], &a[2], &pw).await.expect("login");
     let acc = ds.account().await.expect("account");
     println!("logged in as {} <{}> at {} ({:.1} s)", acc.name, acc.email, acc.base, t0.elapsed().as_secs_f64());
-    println!("collections this account administers: {}", acc.collections.len());
+    println!("collections this account can submit to: {}", acc.collections.len());
     for c in acc.collections {
-        println!("  {}  {}", c.uuid, c.name);
+        let titles = ds.titles_in(&c.uuid).await.expect("titles");
+        println!("  {}  {}  ({} items visible)", c.uuid, c.name, titles.len());
+        for t in titles.iter().take(5) {
+            println!("      {t}");
+        }
     }
 }
