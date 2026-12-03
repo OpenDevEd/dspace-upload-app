@@ -45,6 +45,21 @@
     return () => { un.then((f) => f()); };
   });
 
+  // DSpace's public demo and its published administrator account
+  const DEMO = { base: "https://demo.dspace.org", user: "dspacedemo+admin@gmail.com", password: "dspace" };
+  function useDemo() {
+    base = DEMO.base;
+    user = DEMO.user;
+    password = DEMO.password;
+  }
+
+  // Université du Burundi: the address only; the person types their own login
+  function useUB() {
+    base = "https://repository.ub.edu.bi";
+    if (user === DEMO.user) user = "";
+    if (password === DEMO.password) password = "";
+  }
+
   async function login(e: Event) {
     e.preventDefault();
     busy = true; message = "";
@@ -107,7 +122,12 @@
       <label>Repository <input bind:value={base} placeholder="https://repository.example.org" required /></label>
       <label>Email <input bind:value={user} type="email" autocomplete="username" required /></label>
       <label>Password <input bind:value={password} type="password" autocomplete="current-password" required /></label>
-      <button type="submit" disabled={busy}>{busy ? "Connecting…" : "Log in"}</button>
+      <div class="row">
+        <button type="submit" class="primary" disabled={busy}>{busy ? "Connecting…" : "Log in"}</button>
+        <button type="button" onclick={useUB} disabled={busy}>Université du Burundi</button>
+        <button type="button" onclick={useDemo} disabled={busy}>Use demo server</button>
+      </div>
+      <p class="hint">The demo server (demo.dspace.org) is public and reset regularly: try it with dummy files only, never real documents.</p>
     </form>
   {:else}
     <section class="card">
@@ -188,6 +208,7 @@
   button.primary { background: #1f5fbf; border-color: #1f5fbf; color: #fff; }
   button.danger { background: #b3261e; border-color: #b3261e; color: #fff; }
   button.link { border: none; background: none; color: #1f5fbf; padding: 0; }
+  .hint { margin: 0; font-size: 13px; color: #6b7280; }
   .row { display: flex; gap: 10px; align-items: center; }
   .between { justify-content: space-between; }
   .path { font-family: ui-monospace, monospace; font-size: 13px; color: #555c6b; word-break: break-all; }

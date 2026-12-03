@@ -4,7 +4,7 @@
 
 ## What it does
 
-- Log in with email and password (the server, email and last folder are remembered; the password is not).
+- Log in with email and password (the server, email and last folder are remembered; the password is not). Two buttons fill in the server: **Université du Burundi** (address only; it clears the demo login) and **Use demo server** (demo.dspace.org with its public admin account, for trying the app with dummy files).
 - Choose one of the collections the account **administers**, and a folder.
 - Every file in the folder (and its subfolders; hidden files skipped) becomes one archived item with minimal metadata:
   - `dc.title` = the file name without its extension;
