@@ -13,6 +13,69 @@
     bytes_done: number; bytes_total: number;
   };
 
+  // UI text in English and French. Default: the system language (French if it starts with "fr"),
+  // then whatever was chosen last. Server error details are shown as the server sends them.
+  const NB = "\u00a0"; // no-break space before French : ; ? !
+  const T = {
+    en: {
+      lead: "Uploads every file in a folder to a DSpace collection. Each item gets the file name as its title and the file's modification time as its description; nothing else.",
+      repository: "Repository", email: "Email", password: "Password",
+      login: "Log in", connecting: "Connecting…", ub: "Université du Burundi", demo: "Use demo server",
+      demoHint: "The demo server (demo.dspace.org) is public and reset regularly: try it with dummy files only, never real documents.",
+      loggedInAs: "Logged in as", logout: "Log out", collection: "Collection",
+      chooseFolder: "Choose folder…", noFolder: "No folder chosen",
+      inFolder: (n: number) => `${n} files in the folder`, already: (n: number) => `${n} already uploaded`,
+      toUpload: (n: number) => `${n} to upload`,
+      start: "Start upload", stop: "Stop",
+      nOfM: (i: number, n: number) => `${i} of ${n}:`,
+      uploadedN: (n: number) => `${n} uploaded`, failedN: (n: number) => `, ${n} failed`,
+      bytesOf: (a: string, b: string) => `${a} of ${b}`, noHandle: "(no handle)",
+      noCollections: "Logged in, but this account administers no collection. Ask the repository administrator to make it a collection administrator.",
+      finished: "Finished.", stopped: "Stopped. Start again to continue where it left off.",
+      stopping: "Stopping after the current file…",
+      loginFailed: "Login failed: check the email address and password.",
+      connectFailed: "Could not reach the repository: check the address and the internet connection.",
+      details: "Details",
+    },
+    fr: {
+      lead: `Téléverse chaque fichier d’un dossier dans une collection DSpace. Chaque élément reçoit le nom du fichier comme titre et la date de modification du fichier comme description${NB}; rien d’autre.`,
+      repository: "Dépôt", email: "Adresse e-mail", password: "Mot de passe",
+      login: "Se connecter", connecting: "Connexion…", ub: "Université du Burundi", demo: "Serveur de démonstration",
+      demoHint: `Le serveur de démonstration (demo.dspace.org) est public et réinitialisé régulièrement${NB}: essayez-le uniquement avec des fichiers fictifs, jamais avec de vrais documents.`,
+      loggedInAs: "Connecté en tant que", logout: "Se déconnecter", collection: "Collection",
+      chooseFolder: "Choisir un dossier…", noFolder: "Aucun dossier choisi",
+      inFolder: (n: number) => `${n} fichiers dans le dossier`, already: (n: number) => `${n} déjà téléversés`,
+      toUpload: (n: number) => `${n} à téléverser`,
+      start: "Démarrer le téléversement", stop: "Arrêter",
+      nOfM: (i: number, n: number) => `${i} sur ${n}${NB}:`,
+      uploadedN: (n: number) => `${n} téléversés`, failedN: (n: number) => `, ${n} en échec`,
+      bytesOf: (a: string, b: string) => `${a} sur ${b}`, noHandle: "(pas de handle)",
+      noCollections: "Connecté, mais ce compte n’administre aucune collection. Demandez à l’administrateur du dépôt d’en faire un administrateur de collection.",
+      finished: "Terminé.", stopped: "Arrêté. Relancez pour reprendre là où le téléversement s’est arrêté.",
+      stopping: "Arrêt après le fichier en cours…",
+      loginFailed: "Échec de la connexion : vérifiez l’adresse e-mail et le mot de passe.".replace(" :", NB + ":"),
+      connectFailed: `Dépôt injoignable${NB}: vérifiez l’adresse et la connexion internet.`,
+      details: "Détails",
+    },
+  };
+  type Lang = keyof typeof T;
+  type Key = { [K in keyof typeof T.en]: (typeof T.en)[K] extends string ? K : never }[keyof typeof T.en];
+  const startLang = (localStorage.getItem("lang") as Lang | null) ?? (navigator.language.toLowerCase().startsWith("fr") ? "fr" : "en");
+  let lang = $state<Lang>(startLang in T ? startLang : "en");
+  let t = $derived(T[lang]);
+  function setLang(l: Lang) { lang = l; localStorage.setItem("lang", l); }
+  $effect(() => { document.documentElement.lang = lang; });
+
+  // a message is a key (shown in the current language) and/or raw text from the server
+  type Msg = { key?: Key; raw?: string };
+  let message = $state<Msg | null>(null);
+  function fromError(err: unknown): Msg {
+    const raw = String(err);
+    if (raw.startsWith("login failed")) return { key: "loginFailed" };
+    if (raw.startsWith("connect:")) return { key: "connectFailed", raw };
+    return { raw };
+  }
+
   // remembered between runs (never the password)
   let base = $state(localStorage.getItem("base") ?? "https://repository.ub.edu.bi");
   let user = $state(localStorage.getItem("user") ?? "");
@@ -23,7 +86,6 @@
   let scan = $state<Scan | null>(null);
   let running = $state(false);
   let busy = $state(false);
-  let message = $state("");
   let log = $state<Progress[]>([]);
   let current = $state<Progress | null>(null);
   let errors = $derived(log.filter((p) => p.status === "error").length);
@@ -38,7 +100,7 @@
       if (p.status === "submitted" || p.status === "error") log = [p, ...log].slice(0, 500);
       if (p.status === "finished" || p.status === "cancelled") {
         running = false;
-        message = p.status === "finished" ? "Finished." : "Stopped. Start again to continue where it left off.";
+        message = { key: p.status === "finished" ? "finished" : "stopped" };
         rescan();
       }
     });
@@ -62,17 +124,17 @@
 
   async function login(e: Event) {
     e.preventDefault();
-    busy = true; message = "";
+    busy = true; message = null;
     try {
       account = await invoke<Account>("login", { base, user, password });
       localStorage.setItem("base", base);
       localStorage.setItem("user", user);
       if (!account.collections.some((c) => c.uuid === collection)) collection = account.collections[0]?.uuid ?? "";
       if (account.collections.length === 0)
-        message = "Logged in, but this account administers no collection. Ask the repository administrator to make it a collection administrator.";
+        message = { key: "noCollections" };
       await rescan();
     } catch (err) {
-      message = String(err);
+      message = fromError(err);
     } finally {
       busy = false;
     }
@@ -93,50 +155,56 @@
     try {
       scan = await invoke<Scan>("scan", { folder, collection });
     } catch (err) {
-      message = String(err);
+      message = fromError(err);
     }
   }
 
   async function start() {
-    running = true; message = ""; log = []; current = null;
+    running = true; message = null; log = []; current = null;
     try {
       await invoke("upload", { folder, collection });
     } catch (err) {
-      message = String(err);
+      message = fromError(err);
       running = false;
     }
   }
 
   async function stop() {
     await invoke("cancel");
-    message = "Stopping after the current file…";
+    message = { key: "stopping" };
   }
 </script>
 
 <main>
-  <h1>DSpace Upload</h1>
-  <p class="lead">Uploads every file in a folder to a DSpace collection. Each item gets the file name as its title and the file's modification time as its description; nothing else.</p>
+  <div class="row between">
+    <h1>DSpace Upload</h1>
+    <div class="lang" role="group" aria-label="Language / Langue">
+      <button class:active={lang === "en"} onclick={() => setLang("en")} lang="en">English</button>
+      <button class:active={lang === "fr"} onclick={() => setLang("fr")} lang="fr">Français</button>
+    </div>
+  </div>
+  <p class="lead">{t.lead}</p>
 
   {#if !account}
     <form class="card" onsubmit={login}>
-      <label>Repository <input bind:value={base} placeholder="https://repository.example.org" required /></label>
-      <label>Email <input bind:value={user} type="email" autocomplete="username" required /></label>
-      <label>Password <input bind:value={password} type="password" autocomplete="current-password" required /></label>
+      <label>{t.repository} <input bind:value={base} placeholder="https://repository.example.org" required /></label>
+      <label>{t.email} <input bind:value={user} type="email" autocomplete="username" required /></label>
+      <label>{t.password} <input bind:value={password} type="password" autocomplete="current-password" required /></label>
       <div class="row">
-        <button type="submit" class="primary" disabled={busy}>{busy ? "Connecting…" : "Log in"}</button>
-        <button type="button" onclick={useUB} disabled={busy}>Université du Burundi</button>
-        <button type="button" onclick={useDemo} disabled={busy}>Use demo server</button>
+        <button type="submit" class="primary" disabled={busy}>{busy ? t.connecting : t.login}</button>
+        <button type="button" onclick={useUB} disabled={busy}>{t.ub}</button>
+        <button type="button" onclick={useDemo} disabled={busy}>{t.demo}</button>
       </div>
-      <p class="hint">The demo server (demo.dspace.org) is public and reset regularly: try it with dummy files only, never real documents.</p>
+      <p class="hint">{t.demoHint}</p>
     </form>
   {:else}
     <section class="card">
       <div class="row between">
-        <span>Logged in as <strong>{account.name}</strong> ({account.email})</span>
-        <button class="link" onclick={() => { account = null; scan = null; }} disabled={running}>Log out</button>
+        <span>{t.loggedInAs} <strong>{account.name}</strong> ({account.email})</span>
+        <button class="link" onclick={() => { account = null; scan = null; }} disabled={running}>{t.logout}</button>
       </div>
 
-      <label>Collection
+      <label>{t.collection}
         <select bind:value={collection} onchange={rescan} disabled={running || account.collections.length === 0}>
           {#each account.collections as c}
             <option value={c.uuid}>{c.name}</option>
@@ -145,22 +213,22 @@
       </label>
 
       <div class="row">
-        <button onclick={pickFolder} disabled={running}>Choose folder…</button>
-        <span class="path">{folder || "No folder chosen"}</span>
+        <button onclick={pickFolder} disabled={running}>{t.chooseFolder}</button>
+        <span class="path">{folder || t.noFolder}</span>
       </div>
 
       {#if scan}
         <p class="summary">
-          {scan.total} files in the folder · {scan.done} already uploaded ·
-          <strong>{scan.todo.length} to upload</strong> ({mb(scan.bytes_todo)})
+          {t.inFolder(scan.total)} · {t.already(scan.done)} ·
+          <strong>{t.toUpload(scan.todo.length)}</strong> ({mb(scan.bytes_todo)})
         </p>
       {/if}
 
       <div class="row">
         {#if !running}
-          <button class="primary" onclick={start} disabled={!scan || scan.todo.length === 0 || !collection}>Start upload</button>
+          <button class="primary" onclick={start} disabled={!scan || scan.todo.length === 0 || !collection}>{t.start}</button>
         {:else}
-          <button class="danger" onclick={stop}>Stop</button>
+          <button class="danger" onclick={stop}>{t.stop}</button>
         {/if}
       </div>
     </section>
@@ -170,14 +238,14 @@
         <progress max={current.bytes_total || 1} value={current.bytes_done}></progress>
         <p class="summary">
           {#if running && current.status === "uploading"}
-            {current.index} of {current.total}: {current.file}
+            {t.nOfM(current.index, current.total)} {current.file}
           {/if}
-          <br />{uploaded} uploaded{errors ? `, ${errors} failed` : ""} · {mb(current.bytes_done)} of {mb(current.bytes_total)}
+          <br />{t.uploadedN(uploaded)}{errors ? t.failedN(errors) : ""} · {t.bytesOf(mb(current.bytes_done), mb(current.bytes_total))}
         </p>
         <ul class="log">
           {#each log as p}
             <li class={p.status}>
-              {#if p.status === "submitted"}✓ {p.file} → {p.handle ?? "(no handle)"} <span class="dim">{p.seconds} s</span>
+              {#if p.status === "submitted"}✓ {p.file} → {p.handle ?? t.noHandle} <span class="dim">{p.seconds} s</span>
               {:else}✗ {p.file}: {p.error}{/if}
             </li>
           {/each}
@@ -186,7 +254,13 @@
     {/if}
   {/if}
 
-  {#if message}<p class="message">{message}</p>{/if}
+  {#if message}
+    <p class="message">
+      {#if message.key}{t[message.key]}{/if}
+      {#if message.key && message.raw}<br /><span class="dim">{t.details}: {message.raw}</span>
+      {:else if message.raw}{message.raw}{/if}
+    </p>
+  {/if}
 </main>
 
 <style>
@@ -209,6 +283,11 @@
   button.danger { background: #b3261e; border-color: #b3261e; color: #fff; }
   button.link { border: none; background: none; color: #1f5fbf; padding: 0; }
   .hint { margin: 0; font-size: 13px; color: #6b7280; }
+  .lang { display: flex; gap: 0; }
+  .lang button { padding: 3px 10px; font-size: 13px; border-radius: 0; }
+  .lang button:first-child { border-radius: 6px 0 0 6px; }
+  .lang button:last-child { border-radius: 0 6px 6px 0; border-left: none; }
+  .lang button.active { background: #1f5fbf; border-color: #1f5fbf; color: #fff; }
   .row { display: flex; gap: 10px; align-items: center; }
   .between { justify-content: space-between; }
   .path { font-family: ui-monospace, monospace; font-size: 13px; color: #555c6b; word-break: break-all; }
