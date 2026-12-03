@@ -2,7 +2,10 @@ name: build
 
 # Builds the app for Windows and Linux on every push to main, on tags v*,
 # and by hand (Actions > build > Run workflow). The installers are attached to
-# the run as artifacts; for a tag v*, they also go to a draft GitHub release.
+# the run as artifacts. For a tag v* (made by scripts/release.sh) they are
+# published as a GitHub release with latest.json, which installed apps check
+# for updates. Builds are signed with the updater key (repository secrets
+# TAURI_SIGNING_PRIVATE_KEY and TAURI_SIGNING_PRIVATE_KEY_PASSWORD).
 
 on:
   push:
@@ -48,10 +51,14 @@ jobs:
         id: tauri
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           tagName: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
           releaseName: ${{ startsWith(github.ref, 'refs/tags/v') && format('DSpace Upload {0}', github.ref_name) || '' }}
-          releaseDraft: true
+          releaseBody: "Download the installer for your system below. Installed copies of version 0.2.0 or later update themselves: they show 'Update now' when they start."
+          releaseDraft: false
+          includeUpdaterJson: true
 
       - uses: actions/upload-artifact@v4
         with:

@@ -1,7 +1,7 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
   "productName": "DSpace Upload",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "identifier": "org.opendeved.dspaceupload",
   "build": {
     "beforeDevCommand": "npm run dev",
@@ -34,6 +34,18 @@
     "license": "AGPL-3.0-or-later",
     "licenseFile": "../LICENSE",
     "copyright": "\u00a9 2026 Open Development and Education",
-    "publisher": "Open Development and Education"
+    "publisher": "Open Development and Education",
+    "createUpdaterArtifacts": true
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDhFN0E3MzExRDFGN0Q5NjgKUldSbzJmZlJFWE42amtYdnE1YUs3N0xhOVFWWDNMN1VVWkYvdzZFZTJHa2xORkswc2xSNVJLcEcK",
+      "endpoints": [
+        "https://github.com/OpenDevEd/dspace-upload-app/releases/latest/download/latest.json"
+      ],
+      "windows": {
+        "installMode": "passive"
+      }
+    }
   }
 }

@@ -19,6 +19,12 @@
 - A ledger, `.dspace-upload-ledger.jsonl` in the folder, records every file uploaded (path, size, mtime, handle, checksum). Stopping and starting again continues where it left off; a file that changes is uploaded again.
 - An expired login token (about 30 minutes) is renewed automatically during long runs.
 
+## Updates
+
+From version 0.2.0 the app updates itself: when it starts, it checks the latest GitHub release and, if there is a newer version, shows **Update now** / **Mettre à jour**. One click downloads the signed installer, installs it and restarts the app (not during an upload). Version 0.1.0 has no updater, so install 0.2.0 by hand once.
+
+To publish a release: `scripts/release.sh 0.2.1`. It sets the version in `package.json`, `src-tauri/tauri.conf.json` and `src-tauri/Cargo.toml`, commits, tags `v0.2.1` and pushes; GitHub Actions builds and signs the installers and publishes the release with `latest.json`. Updates are signed: the public key is in `tauri.conf.json`, the private key and its password are the repository secrets `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (keep a copy of both outside GitHub: without them, installed apps can no longer be updated).
+
 ## Download and build
 
 Windows installers (`.exe`, `.msi`) and Linux packages (`.deb`, `.AppImage`) are built by GitHub Actions on every push: see the latest run under **Actions > build** and its artifacts. Tagging `v*` also makes a draft release.

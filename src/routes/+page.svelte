@@ -2,6 +2,9 @@
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
   import { open } from "@tauri-apps/plugin-dialog";
+  import { check, type Update } from "@tauri-apps/plugin-updater";
+  import { relaunch } from "@tauri-apps/plugin-process";
+  import { getVersion } from "@tauri-apps/api/app";
   import { onMount } from "svelte";
 
   type Collection = { uuid: string; name: string };
@@ -39,6 +42,9 @@
       loginFailed: "Login failed: check the email address and password.",
       connectFailed: "Could not reach the repository: check the address and the internet connection.",
       details: "Details",
+      updateAvailable: (v: string) => `Version ${v} is available.`, updateNow: "Update now",
+      updating: (pct: number) => `Downloading the update… ${pct}%`, updateAfterRun: "You can update when the upload has finished.",
+      updateFailed: "The update could not be installed:", version: "Version",
     },
     fr: {
       lead: `Téléverse chaque fichier d’un dossier dans une collection DSpace. Chaque élément reçoit le nom du fichier comme titre et la date de modification du fichier comme description. Si le formulaire de la collection exige une date et un type, ils sont fixés à 2211 et «${NB}Other${NB}» comme valeurs provisoires, à corriger plus tard.`,
@@ -62,6 +68,9 @@
       loginFailed: "Échec de la connexion : vérifiez l’adresse e-mail et le mot de passe.".replace(" :", NB + ":"),
       connectFailed: `Dépôt injoignable${NB}: vérifiez l’adresse et la connexion internet.`,
       details: "Détails",
+      updateAvailable: (v: string) => `La version ${v} est disponible.`, updateNow: "Mettre à jour",
+      updating: (pct: number) => `Téléchargement de la mise à jour… ${pct}${NB}%`, updateAfterRun: "Vous pourrez mettre à jour à la fin du téléversement.",
+      updateFailed: `La mise à jour n’a pas pu être installée${NB}:`, version: "Version",
     },
   };
   type Lang = keyof typeof T;
@@ -100,7 +109,30 @@
 
   const mb = (b: number) => (b / 1e6).toFixed(1) + " MB";
 
+  // updates: checked at start; installing restarts the app, so not during an upload
+  let update = $state<Update | null>(null);
+  let updatePct = $state<number | null>(null);
+  let updateError = $state("");
+  let appVersion = $state("");
+  async function installUpdate() {
+    if (!update || running) return;
+    updateError = "";
+    let total = 0, got = 0;
+    try {
+      await update.downloadAndInstall((e) => {
+        if (e.event === "Started") total = e.data.contentLength ?? 0;
+        if (e.event === "Progress") { got += e.data.chunkLength; updatePct = total ? Math.round((got / total) * 100) : 0; }
+      });
+      await relaunch();
+    } catch (err) {
+      updateError = String(err);
+      updatePct = null;
+    }
+  }
+
   onMount(() => {
+    getVersion().then((v) => (appVersion = v)).catch(() => {});
+    check().then((u) => (update = u)).catch(() => {}); // offline or no release yet: say nothing
     const un = listen<Progress>("progress", (e) => {
       const p = e.payload;
       current = p;
@@ -192,6 +224,17 @@
   </div>
   <p class="lead">{t.lead}</p>
 
+  {#if update}
+    <div class="update row between">
+      <span>
+        {#if updatePct !== null}{t.updating(updatePct)}
+        {:else}{t.updateAvailable(update.version)}{#if running} {t.updateAfterRun}{/if}{/if}
+        {#if updateError}<br /><span class="dim">{t.updateFailed} {updateError}</span>{/if}
+      </span>
+      <button class="primary" onclick={installUpdate} disabled={running || updatePct !== null}>{t.updateNow}</button>
+    </div>
+  {/if}
+
   {#if !account}
     <form class="card" onsubmit={login}>
       <label>{t.repository} <input bind:value={base} placeholder="https://repository.example.org" required /></label>
@@ -276,6 +319,8 @@
       {:else if message.raw}{message.raw}{/if}
     </p>
   {/if}
+
+  {#if appVersion}<p class="footer">DSpace Upload · {t.version} {appVersion}</p>{/if}
 </main>
 
 <style>
@@ -313,5 +358,7 @@
   .log li.error { color: #b3261e; }
   .dim { color: #8a90a0; }
   .warn { color: #a15c00; font-size: 13px; }
+  .update { background: #e8f0fd; border: 1px solid #b6cdf4; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; }
+  .footer { color: #8a90a0; font-size: 12px; text-align: center; margin-top: 8px; }
   .message { background: #fff7e0; border: 1px solid #ecd48a; padding: 10px 12px; border-radius: 6px; }
 </style>
