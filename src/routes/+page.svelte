@@ -76,14 +76,136 @@
       checkUpdates: "Rechercher des mises à jour", checkingUpdates: "Recherche…", upToDate: "Vous avez la dernière version.",
       checkFailed: `Impossible de rechercher des mises à jour${NB}:`,
     },
+    es: {
+      lead: "Sube todos los archivos de una carpeta a una colección de DSpace. Cada ítem recibe el nombre del archivo como título y la fecha de modificación del archivo como descripción. Si el formulario de la colección exige una fecha y un tipo, se rellenan provisionalmente con 2211 y «Other», para corregirlos más adelante.",
+      repository: "Repositorio", email: "Correo electrónico", password: "Contraseña",
+      login: "Iniciar sesión", connecting: "Conectando…", quick: "Rellenar la configuración predeterminada:", ub: "Université du Burundi", demo: "Servidor de demostración",
+      demoHint: "El servidor de demostración (demo.dspace.org) es público y se reinicia con regularidad: pruébelo solo con archivos de prueba, nunca con documentos reales.",
+      loggedInAs: "Sesión iniciada como", logout: "Cerrar sesión", collection: "Colección",
+      chooseFolder: "Elegir carpeta…", noFolder: "Ninguna carpeta elegida",
+      inFolder: (n: number) => `${n} archivos en la carpeta`, already: (n: number) => `${n} ya subidos`,
+      toUpload: (n: number) => `${n} por subir`,
+      start: "Iniciar la subida", stop: "Detener",
+      nOfM: (i: number, n: number) => `${i} de ${n}:`,
+      uploadedN: (n: number) => `${n} subidos`, failedN: (n: number) => `, ${n} con error`,
+      bytesOf: (a: string, b: string) => `${a} de ${b}`, noHandle: "(sin handle)",
+      noCollections: "Sesión iniciada, pero esta cuenta no puede depositar en ninguna colección. Pida al administrador del repositorio permisos de depósito (o de administrador de colección).",
+      checking: "Comprobando lo que ya está en la colección…", exists: "ya está en la colección", awaiting: "pendiente de revisión",
+      retrying: "Problema temporal, reintentando:", repaired: "archivo añadido al ítem existente",
+      secondPass: "Se volverán a intentar los archivos con error dentro de un minuto…",
+      finished: "Terminado.", stopped: "Detenido. Vuelva a iniciar para continuar donde se quedó.",
+      stopping: "Deteniendo después del archivo actual…",
+      loginFailed: "Error al iniciar sesión: compruebe el correo electrónico y la contraseña.",
+      connectFailed: "No se pudo acceder al repositorio: compruebe la dirección y la conexión a internet.",
+      details: "Detalles",
+      updateAvailable: (v: string) => `La versión ${v} está disponible.`, updateNow: "Actualizar ahora",
+      updating: (pct: number) => `Descargando la actualización… ${pct} %`, updateAfterRun: "Podrá actualizar cuando termine la subida.",
+      updateFailed: "No se pudo instalar la actualización:", version: "Versión",
+      checkUpdates: "Buscar actualizaciones", checkingUpdates: "Buscando…", upToDate: "Tiene la versión más reciente.",
+      checkFailed: "No se pudieron buscar actualizaciones:",
+    },
+    pt: {
+      lead: "Envia todos os ficheiros de uma pasta para uma coleção DSpace. Cada item recebe o nome do ficheiro como título e a data de modificação do ficheiro como descrição. Se o formulário da coleção exigir uma data e um tipo, são preenchidos provisoriamente com 2211 e «Other», a corrigir mais tarde.",
+      repository: "Repositório", email: "E-mail", password: "Palavra-passe",
+      login: "Iniciar sessão", connecting: "A ligar…", quick: "Preencher as definições predefinidas:", ub: "Université du Burundi", demo: "Servidor de demonstração",
+      demoHint: "O servidor de demonstração (demo.dspace.org) é público e reposto regularmente: experimente-o apenas com ficheiros fictícios, nunca com documentos reais.",
+      loggedInAs: "Sessão iniciada como", logout: "Terminar sessão", collection: "Coleção",
+      chooseFolder: "Escolher pasta…", noFolder: "Nenhuma pasta escolhida",
+      inFolder: (n: number) => `${n} ficheiros na pasta`, already: (n: number) => `${n} já enviados`,
+      toUpload: (n: number) => `${n} por enviar`,
+      start: "Iniciar o envio", stop: "Parar",
+      nOfM: (i: number, n: number) => `${i} de ${n}:`,
+      uploadedN: (n: number) => `${n} enviados`, failedN: (n: number) => `, ${n} com erro`,
+      bytesOf: (a: string, b: string) => `${a} de ${b}`, noHandle: "(sem handle)",
+      noCollections: "Sessão iniciada, mas esta conta não pode depositar em nenhuma coleção. Peça ao administrador do repositório permissões de depósito (ou de administrador de coleção).",
+      checking: "A verificar o que já está na coleção…", exists: "já está na coleção", awaiting: "a aguardar revisão",
+      retrying: "Problema temporário, nova tentativa:", repaired: "ficheiro adicionado ao item existente",
+      secondPass: "Nova tentativa dos ficheiros com erro dentro de um minuto…",
+      finished: "Concluído.", stopped: "Parado. Volte a iniciar para continuar onde parou.",
+      stopping: "A parar depois do ficheiro atual…",
+      loginFailed: "Falha ao iniciar sessão: verifique o e-mail e a palavra-passe.",
+      connectFailed: "Não foi possível aceder ao repositório: verifique o endereço e a ligação à internet.",
+      details: "Detalhes",
+      updateAvailable: (v: string) => `A versão ${v} está disponível.`, updateNow: "Atualizar agora",
+      updating: (pct: number) => `A transferir a atualização… ${pct} %`, updateAfterRun: "Poderá atualizar quando o envio terminar.",
+      updateFailed: "Não foi possível instalar a atualização:", version: "Versão",
+      checkUpdates: "Procurar atualizações", checkingUpdates: "A procurar…", upToDate: "Tem a versão mais recente.",
+      checkFailed: "Não foi possível procurar atualizações:",
+    },
+    sw: {
+      lead: "Hupakia kila faili lililo kwenye folda kwenye mkusanyiko wa DSpace. Kila kipengele hupewa jina la faili kama kichwa na tarehe ya mwisho faili lilipobadilishwa kama maelezo. Ikiwa fomu ya mkusanyiko inahitaji tarehe na aina, zinajazwa kwa muda kama 2211 na \"Other\", ili zirekebishwe baadaye.",
+      repository: "Hazina", email: "Barua pepe", password: "Nenosiri",
+      login: "Ingia", connecting: "Inaunganisha…", quick: "Jaza mipangilio chaguo-msingi:", ub: "Université du Burundi", demo: "Seva ya majaribio",
+      demoHint: "Seva ya majaribio (demo.dspace.org) ni ya umma na huwekwa upya mara kwa mara: ijaribu kwa faili za majaribio tu, kamwe si nyaraka halisi.",
+      loggedInAs: "Umeingia kama", logout: "Toka", collection: "Mkusanyiko",
+      chooseFolder: "Chagua folda…", noFolder: "Hakuna folda iliyochaguliwa",
+      inFolder: (n: number) => `Faili ${n} kwenye folda`, already: (n: number) => `${n} tayari zimepakiwa`,
+      toUpload: (n: number) => `${n} za kupakia`,
+      start: "Anza kupakia", stop: "Simamisha",
+      nOfM: (i: number, n: number) => `${i} kati ya ${n}:`,
+      uploadedN: (n: number) => `${n} zimepakiwa`, failedN: (n: number) => `, ${n} zimeshindwa`,
+      bytesOf: (a: string, b: string) => `${a} kati ya ${b}`, noHandle: "(hakuna handle)",
+      noCollections: "Umeingia, lakini akaunti hii haiwezi kuweka kwenye mkusanyiko wowote. Muombe msimamizi wa hazina ruhusa ya kuweka (au ya msimamizi wa mkusanyiko).",
+      checking: "Inakagua kilichopo tayari kwenye mkusanyiko…", exists: "tayari kipo kwenye mkusanyiko", awaiting: "kinasubiri kukaguliwa",
+      retrying: "Tatizo la muda, inajaribu tena:", repaired: "faili limeongezwa kwenye kipengele kilichopo",
+      secondPass: "Itajaribu tena faili zilizoshindwa baada ya dakika moja…",
+      finished: "Imekamilika.", stopped: "Imesimamishwa. Anza tena ili kuendelea ulipoishia.",
+      stopping: "Inasimama baada ya faili la sasa…",
+      loginFailed: "Kuingia kumeshindwa: hakiki barua pepe na nenosiri.",
+      connectFailed: "Haiwezi kufikia hazina: hakiki anwani na muunganisho wa intaneti.",
+      details: "Maelezo",
+      updateAvailable: (v: string) => `Toleo ${v} linapatikana.`, updateNow: "Sasisha sasa",
+      updating: (pct: number) => `Inapakua sasisho… ${pct}%`, updateAfterRun: "Unaweza kusasisha upakiaji utakapokamilika.",
+      updateFailed: "Sasisho halikuweza kusakinishwa:", version: "Toleo",
+      checkUpdates: "Angalia masasisho", checkingUpdates: "Inaangalia…", upToDate: "Una toleo jipya zaidi.",
+      checkFailed: "Haikuweza kuangalia masasisho:",
+    },
+    ar: {
+      lead: "يرفع كل ملفات مجلد إلى مجموعة في DSpace. يأخذ كل عنصر اسم الملف عنوانًا له، وتاريخ آخر تعديل للملف وصفًا له. إذا تطلّب نموذج المجموعة تاريخًا ونوعًا، يُملآن مؤقتًا بالقيمتين 2211 و\"Other\" لتصحيحهما لاحقًا.",
+      repository: "المستودع", email: "البريد الإلكتروني", password: "كلمة المرور",
+      login: "تسجيل الدخول", connecting: "جارٍ الاتصال…", quick: "ملء الإعدادات الافتراضية:", ub: "Université du Burundi", demo: "خادم العرض التجريبي",
+      demoHint: "خادم العرض التجريبي (demo.dspace.org) عام ويُعاد ضبطه بانتظام: جرّبه بملفات تجريبية فقط، ولا تستخدم أبدًا وثائق حقيقية.",
+      loggedInAs: "تم تسجيل الدخول باسم", logout: "تسجيل الخروج", collection: "المجموعة",
+      chooseFolder: "اختيار مجلد…", noFolder: "لم يُختر أي مجلد",
+      inFolder: (n: number) => `${n} ملفات في المجلد`, already: (n: number) => `${n} مرفوعة مسبقًا`,
+      toUpload: (n: number) => `${n} للرفع`,
+      start: "بدء الرفع", stop: "إيقاف",
+      nOfM: (i: number, n: number) => `${i} من ${n}:`,
+      uploadedN: (n: number) => `${n} مرفوعة`, failedN: (n: number) => `، ${n} فشلت`,
+      bytesOf: (a: string, b: string) => `${a} من ${b}`, noHandle: "(بلا معرّف handle)",
+      noCollections: "تم تسجيل الدخول، لكن هذا الحساب لا يستطيع الإيداع في أي مجموعة. اطلب من مسؤول المستودع صلاحيات الإيداع (أو صلاحيات مسؤول المجموعة).",
+      checking: "جارٍ التحقق مما هو موجود في المجموعة…", exists: "موجود مسبقًا في المجموعة", awaiting: "بانتظار المراجعة",
+      retrying: "مشكلة مؤقتة، جارٍ إعادة المحاولة:", repaired: "أُضيف الملف إلى العنصر الموجود",
+      secondPass: "ستُعاد محاولة الملفات الفاشلة بعد دقيقة…",
+      finished: "انتهى.", stopped: "توقّف. ابدأ من جديد للمتابعة من حيث توقّف.",
+      stopping: "جارٍ الإيقاف بعد الملف الحالي…",
+      loginFailed: "فشل تسجيل الدخول: تحقّق من البريد الإلكتروني وكلمة المرور.",
+      connectFailed: "تعذّر الوصول إلى المستودع: تحقّق من العنوان ومن الاتصال بالإنترنت.",
+      details: "التفاصيل",
+      updateAvailable: (v: string) => `الإصدار ${v} متاح.`, updateNow: "التحديث الآن",
+      updating: (pct: number) => `جارٍ تنزيل التحديث… ${pct}%`, updateAfterRun: "يمكنك التحديث عند انتهاء الرفع.",
+      updateFailed: "تعذّر تثبيت التحديث:", version: "الإصدار",
+      checkUpdates: "البحث عن تحديثات", checkingUpdates: "جارٍ البحث…", upToDate: "لديك أحدث إصدار.",
+      checkFailed: "تعذّر البحث عن تحديثات:",
+    },
   };
   type Lang = keyof typeof T;
   type Key = { [K in keyof typeof T.en]: (typeof T.en)[K] extends string ? K : never }[keyof typeof T.en];
-  const startLang = (localStorage.getItem("lang") as Lang | null) ?? (navigator.language.toLowerCase().startsWith("fr") ? "fr" : "en");
+  // the menu: each language named in itself
+  const LANGS: { code: Lang; name: string }[] = [
+    { code: "en", name: "English" }, { code: "fr", name: "Français" }, { code: "es", name: "Español" },
+    { code: "pt", name: "Português" }, { code: "sw", name: "Kiswahili" }, { code: "ar", name: "العربية" },
+  ];
+  const RTL: Lang[] = ["ar"];
+  const sysLang = navigator.language.toLowerCase().slice(0, 2);
+  const startLang = (localStorage.getItem("lang") as Lang | null) ?? (sysLang in T ? (sysLang as Lang) : "en");
   let lang = $state<Lang>(startLang in T ? startLang : "en");
   let t = $derived(T[lang]);
   function setLang(l: Lang) { lang = l; localStorage.setItem("lang", l); }
-  $effect(() => { document.documentElement.lang = lang; });
+  $effect(() => {
+    document.documentElement.lang = lang;
+    document.documentElement.dir = RTL.includes(lang) ? "rtl" : "ltr";
+  });
 
   // a message is a key (shown in the current language) and/or raw text from the server
   type Msg = { key?: Key; raw?: string };
@@ -233,10 +355,10 @@
 <main>
   <div class="row between">
     <h1>DSpace Upload</h1>
-    <div class="lang" role="group" aria-label="Language / Langue">
-      <button class:active={lang === "en"} onclick={() => setLang("en")} lang="en">English</button>
-      <button class:active={lang === "fr"} onclick={() => setLang("fr")} lang="fr">Français</button>
-    </div>
+    <select class="lang" aria-label="Language / Langue / Idioma / Lugha / اللغة" value={lang}
+            onchange={(e) => setLang((e.currentTarget as HTMLSelectElement).value as Lang)}>
+      {#each LANGS as l}<option value={l.code} lang={l.code}>{l.name}</option>{/each}
+    </select>
   </div>
   <p class="lead">{t.lead}</p>
 
@@ -258,9 +380,9 @@
         <button type="button" onclick={useUB} disabled={busy}>{t.ub}</button>
         <button type="button" onclick={useDemo} disabled={busy}>{t.demo}</button>
       </div>
-      <label>{t.repository} <input bind:value={base} placeholder="https://repository.example.org" required /></label>
-      <label>{t.email} <input bind:value={user} type="email" autocomplete="username" required /></label>
-      <label>{t.password} <input bind:value={password} type="password" autocomplete="current-password" required /></label>
+      <label>{t.repository} <input bind:value={base} placeholder="https://repository.example.org" required dir="ltr" /></label>
+      <label>{t.email} <input bind:value={user} type="email" autocomplete="username" required dir="ltr" /></label>
+      <label>{t.password} <input bind:value={password} type="password" autocomplete="current-password" required dir="ltr" /></label>
       <div class="row">
         <button type="submit" class="primary" disabled={busy}>{busy ? t.connecting : t.login}</button>
       </div>
@@ -269,7 +391,7 @@
   {:else}
     <section class="card">
       <div class="row between">
-        <span>{t.loggedInAs} <strong>{account.name}</strong> ({account.email})</span>
+        <span>{t.loggedInAs} <strong>{account.name}</strong> (<bdi dir="ltr">{account.email}</bdi>)</span>
         <button class="link" onclick={() => { account = null; scan = null; }} disabled={running}>{t.logout}</button>
       </div>
 
@@ -283,7 +405,7 @@
 
       <div class="row">
         <button onclick={pickFolder} disabled={running}>{t.chooseFolder}</button>
-        <span class="path">{folder || t.noFolder}</span>
+        <span class="path" dir={folder ? "ltr" : undefined}>{folder || t.noFolder}</span>
       </div>
 
       {#if scan}
@@ -311,19 +433,19 @@
           {:else if running && current.status === "second-pass"}
             {t.secondPass}
           {:else if running && current.status === "retrying"}
-            {t.nOfM(current.index, current.total)} {current.file}<br /><span class="warn">{t.retrying} {current.error}</span>
+            {t.nOfM(current.index, current.total)} <bdi dir="ltr">{current.file}</bdi><br /><span class="warn">{t.retrying} {current.error}</span>
           {:else if running && current.status === "uploading"}
-            {t.nOfM(current.index, current.total)} {current.file}
+            {t.nOfM(current.index, current.total)} <bdi dir="ltr">{current.file}</bdi>
           {/if}
           <br />{t.uploadedN(uploaded)}{errors ? t.failedN(errors) : ""} · {t.bytesOf(mb(current.bytes_done), mb(current.bytes_total))}
         </p>
         <ul class="log">
           {#each log as p}
             <li class={p.status}>
-              {#if p.status === "submitted"}✓ {p.file} → {p.handle ?? t.noHandle}{p.archived ? "" : ` (${t.awaiting})`} <span class="dim">{p.seconds} s</span>
-              {:else if p.status === "repaired"}✓ {p.file} → {p.handle ?? t.noHandle} <span class="dim">({t.repaired}) {p.seconds} s</span>
-              {:else if p.status === "exists"}= {p.file}: <span class="dim">{t.exists}</span>
-              {:else}✗ {p.file}: {p.error}{/if}
+              {#if p.status === "submitted"}✓ <bdi dir="ltr">{p.file}</bdi> → <bdi dir="ltr">{p.handle ?? t.noHandle}</bdi>{p.archived ? "" : ` (${t.awaiting})`} <span class="dim">{p.seconds} s</span>
+              {:else if p.status === "repaired"}✓ <bdi dir="ltr">{p.file}</bdi> → <bdi dir="ltr">{p.handle ?? t.noHandle}</bdi> <span class="dim">({t.repaired}) {p.seconds} s</span>
+              {:else if p.status === "exists"}= <bdi dir="ltr">{p.file}</bdi>: <span class="dim">{t.exists}</span>
+              {:else}✗ <bdi dir="ltr">{p.file}</bdi>: <bdi dir="ltr">{p.error}</bdi>{/if}
             </li>
           {/each}
         </ul>
@@ -373,11 +495,8 @@
   .hint { margin: 0; font-size: 13px; color: #6b7280; }
   .presets { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-bottom: 10px; border-bottom: 1px solid #eef0f3; }
   .presets button { padding: 4px 10px; font-size: 13px; }
-  .lang { display: flex; gap: 0; }
-  .lang button { padding: 3px 10px; font-size: 13px; border-radius: 0; }
-  .lang button:first-child { border-radius: 6px 0 0 6px; }
-  .lang button:last-child { border-radius: 0 6px 6px 0; border-left: none; }
-  .lang button.active { background: #1f5fbf; border-color: #1f5fbf; color: #fff; }
+  .lang { font-size: 13px; padding: 3px 8px; }
+  :global(html[dir="rtl"] body) { font-family: Ubuntu, "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif; }
   .row { display: flex; gap: 10px; align-items: center; }
   .between { justify-content: space-between; }
   .path { font-family: ui-monospace, monospace; font-size: 13px; color: #555c6b; word-break: break-all; }
