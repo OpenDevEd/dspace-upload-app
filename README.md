@@ -1,15 +1,11 @@
 # dspace-upload-app
 
-**DSpace Upload**: a small desktop app (Tauri 2 + Svelte) for institutions digitising large collections over variable-quality connections. Point it at a folder, and it uploads every file in it to a DSpace 7+ collection through the REST API. Started for the Université du Burundi's repository (DSpace 10), during Africa Evidence Week 2026, as part of OpenScholar==add link=='s work with African institutional repositories.
-
-## Rationale
-
-​		
+**DSpace Upload**: a small desktop app (Tauri 2 + Svelte) for institutions digitising large collections over slow connections. Point it at a folder, and it uploads every file in it to a DSpace 7+ collection through the REST API. Started for the Université du Burundi's repository (DSpace 10), as part of OpenDevEd/OpenScholar's work with African institutional repositories.
 
 ## What it does
 
-- The interface is in **English and French** ==update== (switch at the top right; it starts in French when the system language is French, and remembers the choice).
-- Log in with email and password (the server, email and last folder are remembered; the password is not). Two buttons fill in the server: **Université du Burundi** (address only; it clears the demo login) and **Use demo server** (demo.dspace.org with its public admin account, for trying the app with dummy files). ==Let us know if additional defaults are useful.==
+- The interface is in **English and French** (switch at the top right; it starts in French when the system language is French, and remembers the choice).
+- Log in with email and password (the server, email and last folder are remembered; the password is not). Two buttons fill in the server: **Université du Burundi** (address only; it clears the demo login) and **Use demo server** (demo.dspace.org with its public admin account, for trying the app with dummy files).
 - Choose one of the collections the account **administers**, and a folder.
 - Every file in the folder (and its subfolders; hidden files skipped) becomes one item:
   - `dc.title` = the file name without its extension;
