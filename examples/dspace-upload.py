@@ -88,7 +88,7 @@ def field_section(ds, wsi, field, cache={}):
         form = ds.get(f"/config/submissionforms/{sec}")
         for row in form.get("rows", []):
             for f in row.get("fields", []):
-                if field in (f.get("selectableMetadata") or [{}])[0].get("metadata", ""):
+                if any(m.get("metadata") == field for m in (f.get("selectableMetadata") or [])):
                     cache[key] = sec
                     return sec
     cache[key] = None
@@ -126,7 +126,7 @@ def upload_admin(ds, collection, path):
             "bitstream": bs.get("uuid"), "checksum": (bs.get("checkSum") or {}).get("value")}
 
 
-def upload_one(ds, collection, path, rel, fill_date):
+def upload_one(ds, collection, path, rel, fill_date, dtype=None, date=None):
     st = os.stat(path)
     mtime = datetime.datetime.fromtimestamp(st.st_mtime).astimezone()
     title = os.path.splitext(os.path.basename(path))[0]
@@ -137,9 +137,16 @@ def upload_one(ds, collection, path, rel, fill_date):
         fail(r, "create draft")
     wsi = r.json()
     wid = wsi["id"]
+    # the draft's item link stops working once submitted, so remember the item's own uuid now
+    item_uuid = ds.get(wsi["_links"]["item"]["href"]).get("uuid")
 
     ops = []
-    for field, value in [("dc.title", title), ("dc.description", desc)] + ([("dc.date.issued", mtime.date().isoformat())] if fill_date else []):
+    fields = [("dc.title", title), ("dc.description", desc)]
+    if date or fill_date:
+        fields.append(("dc.date.issued", date or mtime.date().isoformat()))
+    if dtype:
+        fields.append(("dc.type", dtype))
+    for field, value in fields:
         sec = field_section(ds, wsi, field)
         if sec is None:
             print(f"  note: {field} is not on this collection's form; skipped", file=sys.stderr)
@@ -162,12 +169,12 @@ def upload_one(ds, collection, path, rel, fill_date):
         return {"status": "draft-incomplete", "workspaceitem": wid, "errors": errs}
 
     r = ds.req("POST", "/workflow/workflowitems", data=ds.base + f"/submission/workspaceitems/{wid}", headers={"Content-Type": "text/uri-list"})
-    if r.status_code != 201:
+    if not r.ok:
         fail(r, "submit")
-    wf = r.json()
-    item = ds.get(wf["_links"]["item"]["href"])
+    wf = r.json() if r.content else {}
+    item = ds.get(f"/core/items/{item_uuid}") if item_uuid else {}
     return {"status": "submitted", "workspaceitem": wid, "workflowitem": wf.get("id"),
-            "item": item.get("uuid"), "handle": item.get("handle")}
+            "item": item.get("uuid"), "handle": item.get("handle"), "inArchive": item.get("inArchive")}
 
 
 def main():
@@ -180,6 +187,8 @@ def main():
     ap.add_argument("--mode", choices=["admin", "submit"], default="admin",
                     help="admin: create items directly (needs collection-admin rights); submit: through the submission form")
     ap.add_argument("--fill-date", action="store_true", help="submit mode: also set dc.date.issued from the file's mtime")
+    ap.add_argument("--type", dest="dtype", help="submit mode: dc.type for every item (e.g. Other)")
+    ap.add_argument("--date", help="submit mode: dc.date.issued for every item (e.g. 2211 as a placeholder)")
     ap.add_argument("--limit", type=int, default=0)
     a = ap.parse_args()
 
@@ -219,7 +228,7 @@ def main():
 
     for i, (p, rel, size, mt) in enumerate(todo, 1):
         t0 = time.time()
-        res = upload_admin(ds, a.collection, p) if a.mode == "admin" else upload_one(ds, a.collection, p, rel, a.fill_date)
+        res = upload_admin(ds, a.collection, p) if a.mode == "admin" else upload_one(ds, a.collection, p, rel, a.fill_date, a.dtype, a.date)
         res.update({"file": rel, "size": size, "mtime": mt, "collection": a.collection, "mode": a.mode,
                     "base": c["base"], "at": datetime.datetime.now().astimezone().isoformat(timespec="seconds"),
                     "seconds": round(time.time() - t0, 1)})
