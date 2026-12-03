@@ -13,8 +13,8 @@ async fn main() {
     println!("collections this account can submit to: {}", acc.collections.len());
     for c in acc.collections {
         let titles = ds.titles_in(&c.uuid).await.expect("titles");
-        println!("  {}  {}  ({} items visible)", c.uuid, c.name, titles.len());
-        for t in titles.iter().take(5) {
+        println!("  {}  {}  ({} titles/identifiers visible)", c.uuid, c.name, titles.len());
+        for (t, _) in titles.iter().take(5) {
             println!("      {t}");
         }
     }

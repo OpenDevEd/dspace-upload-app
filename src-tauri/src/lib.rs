@@ -13,7 +13,7 @@ use chrono::{DateTime, Local};
 use dspace::{Account, DSpace};
 use serde::Serialize;
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -53,7 +53,7 @@ struct Progress {
     index: usize,
     total: usize,
     file: String,
-    status: String, // "checking" | "uploading" | "submitted" | "exists" | "error" | "finished" | "cancelled"
+    status: String, // checking | uploading | retrying | submitted | repaired | exists | error | second-pass | finished | cancelled
     handle: Option<String>,
     archived: bool,
     error: Option<String>,
@@ -138,9 +138,44 @@ fn cancel(state: State<'_, AppState>) {
     state.cancel.store(true, Ordering::SeqCst);
 }
 
+/// Waits before each retry of a temporary error (network, timeout, 5xx, 408, 429).
+const RETRY_DELAYS: [u64; 3] = [15, 60, 180];
+
+enum Outcome {
+    Uploaded(dspace::Uploaded, bool), // bool: an existing item without its file was repaired
+    Exists(Option<String>),           // the item and its file are already there (handle)
+}
+
+/// One file, one attempt: skip it if it is already in the collection with its file, repair the
+/// item if it is there without its file, otherwise upload it.
+async fn attempt(ds: &mut DSpace, existing: &HashMap<String, String>, collection: &str, path: &Path,
+                 title: &str, description: &str) -> Result<Outcome, String> {
+    if let Some(item) = existing.get(title) {
+        let (has_file, bundle, handle) = ds.item_file(item).await?;
+        if has_file {
+            return Ok(Outcome::Exists(handle));
+        }
+        return Ok(Outcome::Uploaded(ds.attach_file(item, bundle, path).await?, true));
+    }
+    let extra = [("dc.date.issued", PLACEHOLDER_DATE), ("dc.type", PLACEHOLDER_TYPE)];
+    Ok(Outcome::Uploaded(ds.upload(collection, path, title, description, &extra).await?, false))
+}
+
+/// Sleep for `secs`, but give up early (false) if the person presses Stop.
+async fn wait(cancel: &AtomicBool, secs: u64) -> bool {
+    for _ in 0..secs {
+        if cancel.load(Ordering::SeqCst) {
+            return false;
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(1)).await;
+    }
+    true
+}
+
 #[tauri::command]
 async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: String, collection: String) -> Result<(), String> {
     state.cancel.store(false, Ordering::SeqCst);
+    let cancel = state.cancel.clone();
     let folder = PathBuf::from(folder);
     let mut guard = state.ds.lock().await;
     let ds = guard.as_mut().ok_or("not logged in")?;
@@ -149,87 +184,114 @@ async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: Strin
     let total = todo.len();
     let bytes_total: u64 = todo.iter().map(|f| f.size).sum();
     let mut bytes_done = 0u64;
-
-    // titles already in the collection (e.g. uploaded from another folder or computer)
-    let _ = app.emit("progress", &Progress {
-        index: 0, total, file: String::new(), status: "checking".into(), handle: None, archived: false,
+    let blank = |index: usize, status: &str, bytes_done: u64| Progress {
+        index, total, file: String::new(), status: status.into(), handle: None, archived: false,
         error: None, seconds: 0.0, bytes_done, bytes_total,
-    });
+    };
+
+    // items already in the collection (e.g. uploaded from another folder or computer)
+    let _ = app.emit("progress", &blank(0, "checking", 0));
     let existing = ds.titles_in(&collection).await?;
 
-    for (i, f) in todo.iter().enumerate() {
-        let mut p = Progress {
-            index: i + 1, total, file: f.rel.clone(), status: "uploading".into(),
-            handle: None, archived: false, error: None, seconds: 0.0, bytes_done, bytes_total,
-        };
-        if state.cancel.load(Ordering::SeqCst) {
-            p.status = "cancelled".into();
-            let _ = app.emit("progress", &p);
-            return Ok(());
+    // first pass over all files; a second pass over the ones that still failed
+    let mut queue: Vec<usize> = (0..todo.len()).collect();
+    for pass in 1..=2 {
+        let mut failed = vec![];
+        if pass == 2 {
+            if queue.is_empty() {
+                break;
+            }
+            let _ = app.emit("progress", &blank(0, "second-pass", bytes_done));
+            if !wait(&cancel, 60).await {
+                let _ = app.emit("progress", &blank(0, "cancelled", bytes_done));
+                return Ok(());
+            }
         }
-        let _ = app.emit("progress", &p);
+        for &i in &queue {
+            let f = &todo[i];
+            let mut p = Progress {
+                index: i + 1, total, file: f.rel.clone(), status: "uploading".into(),
+                handle: None, archived: false, error: None, seconds: 0.0, bytes_done, bytes_total,
+            };
+            if cancel.load(Ordering::SeqCst) {
+                p.status = "cancelled".into();
+                let _ = app.emit("progress", &p);
+                return Ok(());
+            }
+            let _ = app.emit("progress", &p);
 
-        let path = folder.join(&f.rel);
-        let title = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| f.rel.clone());
-        let mtime: DateTime<Local> = DateTime::from_timestamp(f.mtime, 0).unwrap_or_default().into();
-        let description = format!("File last modified: {}", mtime.to_rfc3339_opts(chrono::SecondsFormat::Secs, false));
+            let path = folder.join(&f.rel);
+            let title = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| f.rel.clone());
+            let mtime: DateTime<Local> = DateTime::from_timestamp(f.mtime, 0).unwrap_or_default().into();
+            let description = format!("File last modified: {}", mtime.to_rfc3339_opts(chrono::SecondsFormat::Secs, false));
 
-        if existing.contains(&title) {
-            bytes_done += f.size;
-            p.bytes_done = bytes_done;
-            p.status = "exists".into();
-            let entry = json!({
+            let t0 = std::time::Instant::now();
+            let mut tries = 0;
+            let res = loop {
+                tries += 1;
+                let r = attempt(ds, &existing, &collection, &path, &title, &description).await;
+                match &r {
+                    Err(e) if dspace::is_transient(e) && tries <= RETRY_DELAYS.len() => {
+                        let delay = RETRY_DELAYS[tries - 1];
+                        p.status = "retrying".into();
+                        p.error = Some(format!("{e} (retry {tries} of {} in {delay} s)", RETRY_DELAYS.len()));
+                        let _ = app.emit("progress", &p);
+                        if !wait(&cancel, delay).await {
+                            p.status = "cancelled".into();
+                            let _ = app.emit("progress", &p);
+                            return Ok(());
+                        }
+                    }
+                    _ => break r,
+                }
+            };
+            p.seconds = (t0.elapsed().as_secs_f64() * 10.0).round() / 10.0;
+            p.error = None;
+
+            let mut entry = json!({
                 "file": f.rel, "size": f.size, "mtime": f.mtime, "collection": collection, "base": base,
-                "status": "exists", "title": title, "at": Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false),
+                "title": title, "at": Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false),
+                "seconds": p.seconds, "attempts": tries, "pass": pass,
                 "app": concat!("dspace-upload-app/", env!("CARGO_PKG_VERSION")),
             });
+            match res {
+                Ok(Outcome::Uploaded(u, repaired)) => {
+                    bytes_done += f.size;
+                    p.status = if repaired { "repaired".into() } else { "submitted".into() };
+                    p.handle = u.handle.clone();
+                    p.archived = u.archived;
+                    entry["status"] = "submitted".into();
+                    entry["repaired"] = repaired.into();
+                    entry["archived"] = u.archived.into();
+                    entry["item"] = u.item.into();
+                    entry["handle"] = u.handle.into();
+                    entry["bitstream"] = u.bitstream.into();
+                    entry["checksum"] = u.checksum.into();
+                }
+                Ok(Outcome::Exists(handle)) => {
+                    bytes_done += f.size;
+                    p.status = "exists".into();
+                    p.handle = handle.clone();
+                    entry["status"] = "exists".into();
+                    entry["handle"] = handle.into();
+                }
+                Err(e) => {
+                    p.status = "error".into();
+                    p.error = Some(e.clone());
+                    entry["status"] = "error".into();
+                    entry["error"] = e.into();
+                    failed.push(i);
+                }
+            }
+            p.bytes_done = bytes_done;
             if let Ok(mut lf) = std::fs::OpenOptions::new().create(true).append(true).open(folder.join(LEDGER)) {
                 let _ = writeln!(lf, "{}", entry);
             }
             let _ = app.emit("progress", &p);
-            continue;
         }
-
-        let t0 = std::time::Instant::now();
-        let extra = [("dc.date.issued", PLACEHOLDER_DATE), ("dc.type", PLACEHOLDER_TYPE)];
-        let res = ds.upload(&collection, &path, &title, &description, &extra).await;
-        p.seconds = (t0.elapsed().as_secs_f64() * 10.0).round() / 10.0;
-
-        let mut entry = json!({
-            "file": f.rel, "size": f.size, "mtime": f.mtime, "collection": collection, "base": base,
-            "at": Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false),
-            "seconds": p.seconds, "app": concat!("dspace-upload-app/", env!("CARGO_PKG_VERSION")),
-        });
-        match res {
-            Ok(u) => {
-                bytes_done += f.size;
-                p.bytes_done = bytes_done;
-                p.status = "submitted".into();
-                p.handle = u.handle.clone();
-                p.archived = u.archived;
-                entry["status"] = "submitted".into();
-                entry["archived"] = u.archived.into();
-                entry["item"] = u.item.into();
-                entry["handle"] = u.handle.into();
-                entry["bitstream"] = u.bitstream.into();
-                entry["checksum"] = u.checksum.into();
-            }
-            Err(e) => {
-                p.status = "error".into();
-                p.error = Some(e.clone());
-                entry["status"] = "error".into();
-                entry["error"] = e.into();
-            }
-        }
-        if let Ok(mut lf) = std::fs::OpenOptions::new().create(true).append(true).open(folder.join(LEDGER)) {
-            let _ = writeln!(lf, "{}", entry);
-        }
-        let _ = app.emit("progress", &p);
+        queue = failed;
     }
-    let _ = app.emit("progress", &Progress {
-        index: total, total, file: String::new(), status: "finished".into(),
-        handle: None, archived: false, error: None, seconds: 0.0, bytes_done, bytes_total,
-    });
+    let _ = app.emit("progress", &blank(total, "finished", bytes_done));
     Ok(())
 }
 

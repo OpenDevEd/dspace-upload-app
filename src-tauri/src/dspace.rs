@@ -12,7 +12,7 @@
 use reqwest::{multipart, Client, Method, RequestBuilder, Response, StatusCode};
 use serde::Serialize;
 use serde_json::{json, Value};
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 use std::path::Path;
 
 const UA: &str = concat!("dspace-upload-app/", env!("CARGO_PKG_VERSION"));
@@ -50,6 +50,20 @@ pub struct Uploaded {
     pub archived: bool,
     pub bitstream: String,
     pub checksum: Option<String>,
+}
+
+/// Is this error worth retrying? Network problems, timeouts, server errors (5xx),
+/// 408 and 429. Not: 4xx such as 400, 403, 404, 413 (too large), 422.
+pub fn is_transient(e: &str) -> bool {
+    if e.starts_with("network:") || e.contains("timed out") || e.contains("connection") {
+        return true;
+    }
+    if let Some(i) = e.find("HTTP ") {
+        if let Ok(code) = e[i + 5..].chars().take(3).collect::<String>().parse::<u16>() {
+            return code >= 500 || code == 408 || code == 429;
+        }
+    }
+    false
 }
 
 /// Accept "https://host", "https://host/server" or "https://host/server/api".
@@ -153,7 +167,7 @@ impl DSpace {
     {
         for attempt in 0..2 {
             let rb = make(self.build(method.clone(), path)).await?;
-            let r = rb.send().await.map_err(err(path))?;
+            let r = rb.send().await.map_err(|e| format!("network: {path}: {e}"))?;
             self.track(&r);
             if r.status() == StatusCode::UNAUTHORIZED && attempt == 0 {
                 self.relogin().await?;
@@ -252,9 +266,10 @@ impl DSpace {
         Ok(map)
     }
 
-    /// Titles of the items already in a collection (as this account sees them, private ones included).
-    pub async fn titles_in(&mut self, collection: &str) -> Result<HashSet<String>, String> {
-        let mut out = HashSet::new();
+    /// Items already in a collection, by title and by dc.identifier.other (as this account sees
+    /// them, private ones included): name -> item uuid.
+    pub async fn titles_in(&mut self, collection: &str) -> Result<HashMap<String, String>, String> {
+        let mut out = HashMap::new();
         let mut page = 0;
         loop {
             let d = self
@@ -262,9 +277,13 @@ impl DSpace {
                 .await?;
             let sr = &d["_embedded"]["searchResult"];
             for o in sr["_embedded"]["objects"].as_array().cloned().unwrap_or_default() {
-                for t in o["_embedded"]["indexableObject"]["metadata"]["dc.title"].as_array().cloned().unwrap_or_default() {
-                    if let Some(v) = t["value"].as_str() {
-                        out.insert(v.to_string());
+                let it = &o["_embedded"]["indexableObject"];
+                let uuid = it["uuid"].as_str().unwrap_or_default().to_string();
+                for field in ["dc.title", "dc.identifier.other"] {
+                    for t in it["metadata"][field].as_array().cloned().unwrap_or_default() {
+                        if let Some(v) = t["value"].as_str() {
+                            out.entry(v.to_string()).or_insert_with(|| uuid.clone());
+                        }
                     }
                 }
             }
@@ -275,6 +294,61 @@ impl DSpace {
             }
         }
         Ok(out)
+    }
+
+    /// Does the item have a non-empty file in its ORIGINAL bundle? Also returns that bundle's uuid.
+    pub async fn item_file(&mut self, item: &str) -> Result<(bool, Option<String>, Option<String>), String> {
+        let it = self.get_json(&format!("/core/items/{item}?embed=bundles/bitstreams")).await?;
+        for b in it["_embedded"]["bundles"]["_embedded"]["bundles"].as_array().cloned().unwrap_or_default() {
+            if b["name"] == "ORIGINAL" {
+                let has = b["_embedded"]["bitstreams"]["_embedded"]["bitstreams"]
+                    .as_array()
+                    .is_some_and(|a| a.iter().any(|x| x["sizeBytes"].as_u64().unwrap_or(0) > 0));
+                return Ok((has, b["uuid"].as_str().map(String::from), it["handle"].as_str().map(String::from)));
+            }
+        }
+        Ok((false, None, it["handle"].as_str().map(String::from)))
+    }
+
+    async fn post_file(&mut self, bundle_id: &str, path: &Path) -> Result<Value, String> {
+        let fname = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
+        let p = format!("/core/bundles/{bundle_id}/bitstreams");
+        let r = self
+            .send(Method::POST, &p, |rb| {
+                let path = path.to_path_buf();
+                let fname = fname.clone();
+                async move {
+                    let f = tokio::fs::File::open(&path).await.map_err(err("open file"))?;
+                    let len = f.metadata().await.map_err(err("file size"))?.len();
+                    let stream = tokio_util::codec::FramedRead::new(f, tokio_util::codec::BytesCodec::new());
+                    let part = multipart::Part::stream_with_length(reqwest::Body::wrap_stream(stream), len).file_name(fname);
+                    Ok(rb.multipart(multipart::Form::new().part("file", part)))
+                }
+            })
+            .await?;
+        Self::expect_json(r, "upload file").await
+    }
+
+    /// Repair an item that exists without its file (an earlier upload broke off after creating
+    /// it): put the file into its ORIGINAL bundle, creating the bundle if needed. Keeps the handle.
+    pub async fn attach_file(&mut self, item: &str, bundle: Option<String>, path: &Path) -> Result<Uploaded, String> {
+        let bundle_id = match bundle {
+            Some(b) => b,
+            None => {
+                let p = format!("/core/items/{item}/bundles");
+                let r = self.send(Method::POST, &p, |rb| async { Ok(rb.json(&json!({"name": "ORIGINAL", "metadata": {}}))) }).await?;
+                Self::expect_json(r, "create bundle").await?["uuid"].as_str().ok_or("no bundle uuid")?.to_string()
+            }
+        };
+        let bs = self.post_file(&bundle_id, path).await?;
+        let it = self.get_json(&format!("/core/items/{item}")).await.unwrap_or(Value::Null);
+        Ok(Uploaded {
+            item: item.to_string(),
+            handle: it["handle"].as_str().map(String::from),
+            archived: it["inArchive"].as_bool().unwrap_or(true),
+            bitstream: bs["uuid"].as_str().unwrap_or_default().to_string(),
+            checksum: bs["checkSum"]["value"].as_str().map(String::from),
+        })
     }
 
     /// Upload one file: the direct route if the account may use it, else the submission route.
@@ -305,34 +379,15 @@ impl DSpace {
         let r = self.send(Method::POST, &p, |rb| { let b = body.clone(); async move { Ok(rb.json(&b)) } }).await?;
         let item = Self::expect_json(r, "create item").await?;
         let item_id = item["uuid"].as_str().ok_or("no item uuid")?.to_string();
-        let p = format!("/core/items/{item_id}/bundles");
-        let r = self.send(Method::POST, &p, |rb| async { Ok(rb.json(&json!({"name": "ORIGINAL", "metadata": {}}))) }).await?;
-        let bundle = Self::expect_json(r, "create bundle").await?;
-        let bundle_id = bundle["uuid"].as_str().ok_or("no bundle uuid")?.to_string();
-        let fname = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
-        let p = format!("/core/bundles/{bundle_id}/bitstreams");
-        let r = self
-            .send(Method::POST, &p, |rb| {
-                let path = path.to_path_buf();
-                let fname = fname.clone();
-                async move {
-                    let f = tokio::fs::File::open(&path).await.map_err(err("open file"))?;
-                    let len = f.metadata().await.map_err(err("file size"))?.len();
-                    let stream = tokio_util::codec::FramedRead::new(f, tokio_util::codec::BytesCodec::new());
-                    let part = multipart::Part::stream_with_length(reqwest::Body::wrap_stream(stream), len).file_name(fname);
-                    Ok(rb.multipart(multipart::Form::new().part("file", part)))
-                }
-            })
-            .await?;
-        let bs = Self::expect_json(r, "upload file").await?;
-        let item = self.get_json(&format!("/core/items/{item_id}")).await.unwrap_or(item);
-        Ok(Uploaded {
-            item: item_id,
-            handle: item["handle"].as_str().map(String::from),
-            archived: item["inArchive"].as_bool().unwrap_or(true),
-            bitstream: bs["uuid"].as_str().unwrap_or_default().to_string(),
-            checksum: bs["checkSum"]["value"].as_str().map(String::from),
-        })
+        match self.attach_file(&item_id, None, path).await {
+            Ok(u) => Ok(u),
+            Err(e) => {
+                // leave no empty item behind; the retry creates a fresh one
+                let p = format!("/core/items/{item_id}");
+                let _ = self.send(Method::DELETE, &p, |rb| async { Ok(rb) }).await;
+                Err(e)
+            }
+        }
     }
 
     /// Submission route.
@@ -419,5 +474,23 @@ impl DSpace {
             bitstream,
             checksum,
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_transient;
+
+    #[test]
+    fn classifies_errors() {
+        for e in ["network: /core/bundles/x/bitstreams: error sending request", "upload file: HTTP 502 Bad Gateway",
+                  "upload file: HTTP 504 ", "create item: HTTP 429 Too Many Requests", "upload file: HTTP 408 ",
+                  "operation timed out"] {
+            assert!(is_transient(e), "{e}");
+        }
+        for e in ["create item: HTTP 403 {}", "upload file: HTTP 413 Request Entity Too Large", "set metadata: HTTP 422 x",
+                  "GET /core/items/x: HTTP 404", "the collection's form needs more: x"] {
+            assert!(!is_transient(e), "{e}");
+        }
     }
 }

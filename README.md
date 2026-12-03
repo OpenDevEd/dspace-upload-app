@@ -14,7 +14,8 @@
   - **site administrators**: items are created directly (`POST /core/items`, ORIGINAL bundle, bitstream), bypassing the submission form, so nothing else is set;
   - **everyone else** (submit or collection-admin rights): after the server refuses the direct route (403), the app uses DSpace's normal submission route (draft, metadata, file, licence, submit). If the collection's form requires a date issued and a type, they get the placeholders `2211` and `Other`, to be corrected later (search for 2211). In a collection without a review step the items are archived at once.
 - The collection's default access rules apply, so a private collection gives private items.
-- Before uploading, the app reads the titles already in the collection and skips files with the same title (e.g. uploaded from another folder or computer). If a submission step fails, the half-made draft is deleted.
+- Before uploading, the app reads what is already in the collection (by title and by `dc.identifier.other`): a file whose item is there **with** its file is skipped; an item that is there **without** its file (an earlier upload broke off) gets the file added, keeping its handle.
+- **Failures:** temporary errors (network, timeouts, server errors 5xx, 408, 429) are retried after 15 s, 1 min and 3 min; permanent ones (e.g. 403, 413 file too large, 422) are not. Files that still fail get a second pass at the end of the run. A failed upload leaves nothing behind: the half-made item (direct route) or draft (submission route) is deleted. Running the folder again retries whatever is still missing.
 - A ledger, `.dspace-upload-ledger.jsonl` in the folder, records every file uploaded (path, size, mtime, handle, checksum). Stopping and starting again continues where it left off; a file that changes is uploaded again.
 - An expired login token (about 30 minutes) is renewed automatically during long runs.
 

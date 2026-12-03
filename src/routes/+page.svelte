@@ -32,6 +32,8 @@
       bytesOf: (a: string, b: string) => `${a} of ${b}`, noHandle: "(no handle)",
       noCollections: "Logged in, but this account cannot submit to any collection. Ask the repository administrator for submit (or collection-admin) rights.",
       checking: "Checking what is already in the collection…", exists: "already in the collection", awaiting: "awaiting review",
+      retrying: "Temporary problem, retrying:", repaired: "file added to the existing item",
+      secondPass: "Trying the failed files once more in a minute…",
       finished: "Finished.", stopped: "Stopped. Start again to continue where it left off.",
       stopping: "Stopping after the current file…",
       loginFailed: "Login failed: check the email address and password.",
@@ -53,6 +55,8 @@
       bytesOf: (a: string, b: string) => `${a} sur ${b}`, noHandle: "(pas de handle)",
       noCollections: "Connecté, mais ce compte ne peut déposer dans aucune collection. Demandez à l’administrateur du dépôt les droits de dépôt (ou d’administrateur de collection).",
       checking: "Vérification de ce qui se trouve déjà dans la collection…", exists: "déjà dans la collection", awaiting: "en attente de validation",
+      retrying: `Problème temporaire, nouvel essai${NB}:`, repaired: "fichier ajouté à l’élément existant",
+      secondPass: "Nouvel essai des fichiers en échec dans une minute…",
       finished: "Terminé.", stopped: "Arrêté. Relancez pour reprendre là où le téléversement s’est arrêté.",
       stopping: "Arrêt après le fichier en cours…",
       loginFailed: "Échec de la connexion : vérifiez l’adresse e-mail et le mot de passe.".replace(" :", NB + ":"),
@@ -90,8 +94,9 @@
   let busy = $state(false);
   let log = $state<Progress[]>([]);
   let current = $state<Progress | null>(null);
-  let errors = $derived(log.filter((p) => p.status === "error").length);
-  let uploaded = $derived(log.filter((p) => p.status === "submitted").length);
+  // a file that failed in the first pass and worked in the second counts as uploaded, not failed
+  let errors = $derived(log.filter((p) => p.status === "error" && !log.some((q) => q.file === p.file && q !== p && q.status !== "error")).length);
+  let uploaded = $derived(log.filter((p) => p.status === "submitted" || p.status === "repaired").length);
 
   const mb = (b: number) => (b / 1e6).toFixed(1) + " MB";
 
@@ -99,7 +104,7 @@
     const un = listen<Progress>("progress", (e) => {
       const p = e.payload;
       current = p;
-      if (p.status === "submitted" || p.status === "error" || p.status === "exists") log = [p, ...log].slice(0, 500);
+      if (["submitted", "repaired", "error", "exists"].includes(p.status)) log = [p, ...log].slice(0, 500);
       if (p.status === "finished" || p.status === "cancelled") {
         running = false;
         message = { key: p.status === "finished" ? "finished" : "stopped" };
@@ -241,6 +246,10 @@
         <p class="summary">
           {#if running && current.status === "checking"}
             {t.checking}
+          {:else if running && current.status === "second-pass"}
+            {t.secondPass}
+          {:else if running && current.status === "retrying"}
+            {t.nOfM(current.index, current.total)} {current.file}<br /><span class="warn">{t.retrying} {current.error}</span>
           {:else if running && current.status === "uploading"}
             {t.nOfM(current.index, current.total)} {current.file}
           {/if}
@@ -250,6 +259,7 @@
           {#each log as p}
             <li class={p.status}>
               {#if p.status === "submitted"}✓ {p.file} → {p.handle ?? t.noHandle}{p.archived ? "" : ` (${t.awaiting})`} <span class="dim">{p.seconds} s</span>
+              {:else if p.status === "repaired"}✓ {p.file} → {p.handle ?? t.noHandle} <span class="dim">({t.repaired}) {p.seconds} s</span>
               {:else if p.status === "exists"}= {p.file}: <span class="dim">{t.exists}</span>
               {:else}✗ {p.file}: {p.error}{/if}
             </li>
@@ -302,5 +312,6 @@
   .log li { padding: 2px 0; }
   .log li.error { color: #b3261e; }
   .dim { color: #8a90a0; }
+  .warn { color: #a15c00; font-size: 13px; }
   .message { background: #fff7e0; border: 1px solid #ecd48a; padding: 10px 12px; border-radius: 6px; }
 </style>
