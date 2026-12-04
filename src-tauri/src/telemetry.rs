@@ -14,9 +14,20 @@ pub fn available() -> bool {
 }
 
 /// Send one event in the background. `install` is the random installation id.
-pub fn send(event: &str, install: &str, mut props: Value) {
+pub fn send(event: &str, install: &str, props: Value) {
     if !available() || install.is_empty() {
         return;
+    }
+    let (event, install) = (event.to_string(), install.to_string());
+    tauri::async_runtime::spawn(async move {
+        let _ = send_now(&event, &install, props).await;
+    });
+}
+
+/// Send one event and wait for PostHog's answer (HTTP status), for tests.
+pub async fn send_now(event: &str, install: &str, mut props: Value) -> Result<u16, String> {
+    if !available() {
+        return Err("built without telemetry token".into());
     }
     if let Value::Object(m) = &mut props {
         m.insert("app".into(), env!("CARGO_PKG_VERSION").into());
@@ -26,10 +37,9 @@ pub fn send(event: &str, install: &str, mut props: Value) {
         m.insert("$geoip_disable".into(), true.into());
     }
     let body = json!({"api_key": TOKEN, "event": event, "distinct_id": install, "properties": props});
-    tauri::async_runtime::spawn(async move {
-        let Ok(client) = reqwest::Client::builder().timeout(std::time::Duration::from_secs(5)).build() else { return };
-        let _ = client.post(format!("{HOST}/i/v0/e/")).json(&body).send().await;
-    });
+    let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(5)).build().map_err(|e| e.to_string())?;
+    let r = client.post(format!("{HOST}/i/v0/e/")).json(&body).send().await.map_err(|e| e.to_string())?;
+    Ok(r.status().as_u16())
 }
 
 /// The class of an upload error, without its text: "HTTP 413", "network", "timeout", "form", "other".
