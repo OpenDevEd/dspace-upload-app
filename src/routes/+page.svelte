@@ -47,6 +47,7 @@
       updateFailed: "The update could not be installed:", version: "Version",
       checkUpdates: "Check for updates", checkingUpdates: "Checking…", upToDate: "You have the latest version.",
       checkFailed: "Could not check for updates:",
+      telemetry: "Enable telemetry",
     },
     fr: {
       lead: `Téléverse chaque fichier d’un dossier dans une collection DSpace. Chaque élément reçoit le nom du fichier comme titre et la date de modification du fichier comme description. Si le formulaire de la collection exige une date et un type, ils sont fixés à 2211 et «${NB}Other${NB}» comme valeurs provisoires, à corriger plus tard.`,
@@ -75,6 +76,7 @@
       updateFailed: `La mise à jour n’a pas pu être installée${NB}:`, version: "Version",
       checkUpdates: "Rechercher des mises à jour", checkingUpdates: "Recherche…", upToDate: "Vous avez la dernière version.",
       checkFailed: `Impossible de rechercher des mises à jour${NB}:`,
+      telemetry: "Activer la télémétrie",
     },
     es: {
       lead: "Sube todos los archivos de una carpeta a una colección de DSpace. Cada ítem recibe el nombre del archivo como título y la fecha de modificación del archivo como descripción. Si el formulario de la colección exige una fecha y un tipo, se rellenan provisionalmente con 2211 y «Other», para corregirlos más adelante.",
@@ -103,6 +105,7 @@
       updateFailed: "No se pudo instalar la actualización:", version: "Versión",
       checkUpdates: "Buscar actualizaciones", checkingUpdates: "Buscando…", upToDate: "Tiene la versión más reciente.",
       checkFailed: "No se pudieron buscar actualizaciones:",
+      telemetry: "Activar la telemetría",
     },
     pt: {
       lead: "Envia todos os ficheiros de uma pasta para uma coleção DSpace. Cada item recebe o nome do ficheiro como título e a data de modificação do ficheiro como descrição. Se o formulário da coleção exigir uma data e um tipo, são preenchidos provisoriamente com 2211 e «Other», a corrigir mais tarde.",
@@ -131,6 +134,7 @@
       updateFailed: "Não foi possível instalar a atualização:", version: "Versão",
       checkUpdates: "Procurar atualizações", checkingUpdates: "A procurar…", upToDate: "Tem a versão mais recente.",
       checkFailed: "Não foi possível procurar atualizações:",
+      telemetry: "Ativar a telemetria",
     },
     sw: {
       lead: "Hupakia kila faili lililo kwenye folda kwenye mkusanyiko wa DSpace. Kila kipengele hupewa jina la faili kama kichwa na tarehe ya mwisho faili lilipobadilishwa kama maelezo. Ikiwa fomu ya mkusanyiko inahitaji tarehe na aina, zinajazwa kwa muda kama 2211 na \"Other\", ili zirekebishwe baadaye.",
@@ -159,6 +163,7 @@
       updateFailed: "Sasisho halikuweza kusakinishwa:", version: "Toleo",
       checkUpdates: "Angalia masasisho", checkingUpdates: "Inaangalia…", upToDate: "Una toleo jipya zaidi.",
       checkFailed: "Haikuweza kuangalia masasisho:",
+      telemetry: "Washa telemetria",
     },
     ar: {
       lead: "يرفع كل ملفات مجلد إلى مجموعة في DSpace. يأخذ كل عنصر اسم الملف عنوانًا له، وتاريخ آخر تعديل للملف وصفًا له. إذا تطلّب نموذج المجموعة تاريخًا ونوعًا، يُملآن مؤقتًا بالقيمتين 2211 و\"Other\" لتصحيحهما لاحقًا.",
@@ -187,6 +192,7 @@
       updateFailed: "تعذّر تثبيت التحديث:", version: "الإصدار",
       checkUpdates: "البحث عن تحديثات", checkingUpdates: "جارٍ البحث…", upToDate: "لديك أحدث إصدار.",
       checkFailed: "تعذّر البحث عن تحديثات:",
+      telemetry: "تفعيل القياس عن بُعد",
     },
   };
   type Lang = keyof typeof T;
@@ -228,6 +234,9 @@
   let running = $state(false);
   let busy = $state(false);
   let log = $state<Progress[]>([]);
+  // telemetry: on unless switched off (nothing is sent yet; see TELEMETRY.md)
+  let telemetry = $state(localStorage.getItem("telemetry") !== "off");
+  $effect(() => { localStorage.setItem("telemetry", telemetry ? "on" : "off"); });
   let current = $state<Progress | null>(null);
   // a file that failed in the first pass and worked in the second counts as uploaded, not failed
   let errors = $derived(log.filter((p) => p.status === "error" && !log.some((q) => q.file === p.file && q !== p && q.status !== "error")).length);
@@ -471,6 +480,9 @@
       {:else if checkState && checkState !== "checking"}<br />{t.checkFailed} {checkState}{/if}
     </p>
   {/if}
+  <p class="footer">
+    <label class="check"><input type="checkbox" bind:checked={telemetry} /> {t.telemetry}</label>
+  </p>
 </main>
 
 <style>
@@ -510,5 +522,7 @@
   .update { background: #e8f0fd; border: 1px solid #b6cdf4; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; }
   .footer { color: #8a90a0; font-size: 12px; text-align: center; margin-top: 8px; }
   button.small { font-size: 12px; }
+  .check { display: inline-flex; gap: 6px; align-items: center; font-weight: normal; }
+  .check input { margin: 0; }
   .message { background: #fff7e0; border: 1px solid #ecd48a; padding: 10px 12px; border-radius: 6px; }
 </style>

@@ -23,14 +23,16 @@ So far, the connection seems good enough for this. On 2 December 2026 we measure
 - Choose one of the collections the account can **submit to**, and a folder.
 - Every file in the folder (and its subfolders; hidden files skipped) becomes one item:
   - `dc.title` = the file name without its extension;
-  - `dc.description` = `File last modified: <the file's modification time>`.
+  - `dc.description` = `File last modified: <the file's modification time>`;
+  - for a PDF, the metadata the scanning team typed into it (document properties) is kept: the **Subject** (the year) and the **Keywords** (the faculty). A year in the Subject becomes `dc.date.issued` (for an academic year such as `2014-2015`, the later year); the Keywords become `dc.subject`; and both are added, as written, to `dc.description` (`Embedded PDF metadata: Subject: …; Keywords: …`), so nothing is lost if a value does not fit a field. This matters because DSpace adds a citation cover page to PDFs on download, which rewrites the file and drops these properties.
 - Two routes, chosen automatically:
-  - **site administrators**: items are created directly (`POST /core/items`, ORIGINAL bundle, bitstream), bypassing the submission form, so nothing else is set;
-  - **everyone else** (submit or collection-admin rights): after the server refuses the direct route (403), the app uses DSpace's normal submission route (draft, metadata, file, licence, submit). If the collection's form requires a date issued and a type, they get the placeholders `2211` and `Other`, to be corrected later (search for 2211). In a collection without a review step the items are archived at once.
+  - **site administrators**: items are created directly (`POST /core/items`, ORIGINAL bundle, bitstream), bypassing the submission form, so nothing beyond the fields above is set;
+  - **everyone else** (submit or collection-admin rights): after the server refuses the direct route (403), the app uses DSpace's normal submission route (draft, metadata, file, licence, submit). Fields are set only where the collection's form has them. If the form requires a date issued and a type that the file does not give, they get the placeholders `2211` and `Other`, to be corrected later (search for 2211). In a collection without a review step the items are archived at once.
 - The collection's default access rules apply, so a private collection gives private items.
 - Before uploading, the app reads what is already in the collection (by title and by `dc.identifier.other`): a file whose item is there **with** its file is skipped; an item that is there **without** its file (an earlier upload broke off) gets the file added, keeping its handle.
 - **Failures:** temporary errors (network, timeouts, server errors 5xx, 408, 429) are retried after 15 s, 1 min and 3 min; permanent ones (e.g. 403, 413 file too large, 422) are not. Files that still fail get a second pass at the end of the run. A failed upload leaves nothing behind: the half-made item (direct route) or draft (submission route) is deleted. Running the folder again retries whatever is still missing.
-- A ledger, `.dspace-upload-ledger.jsonl` in the folder, records every file uploaded (path, size, mtime, handle, checksum). Stopping and starting again continues where it left off; a file that changes is uploaded again.
+- A ledger, `.dspace-upload-ledger.jsonl` in the folder, records every file uploaded (path, size, mtime, handle, checksum), and for PDFs the embedded Subject and Keywords and the year taken from them (`embedded`), plus any field the collection's form had no place for (`not_set`). Stopping and starting again continues where it left off; a file that changes is uploaded again.
+- **Telemetry** (planned, see [TELEMETRY.md](TELEMETRY.md)): a box at the bottom of the window, **Enable telemetry**, ticked by default. Nothing is sent yet.
 - An expired login token (about 30 minutes) is renewed automatically during long runs.
 
 ## Updates

@@ -1,11 +1,13 @@
 //! Minimal DSpace 7+ REST client: password login (with XSRF handling and
 //! automatic re-login), listing the collections the account can submit to,
 //! and upload. Two routes:
-//! - direct (POST /core/items, bundle, bitstream): only title and description,
-//!   no form; needs site-administrator rights;
+//! - direct (POST /core/items, bundle, bitstream): sets the given fields, no
+//!   form; needs site-administrator rights;
 //! - submission (draft -> metadata -> file -> licence -> submit): works with
-//!   submit or collection-admin rights; fields the collection's form requires
-//!   beyond title/description (date issued, type) get placeholder values.
+//!   submit or collection-admin rights; sets the given fields that the
+//!   collection's form has (the others are reported in `Uploaded::dropped`),
+//!   and fills required ones we do not know (date issued, type) with placeholders.
+//!
 //! `upload` tries the direct route first and, after a 403, uses the
 //! submission route for the rest of the session.
 
@@ -50,7 +52,12 @@ pub struct Uploaded {
     pub archived: bool,
     pub bitstream: String,
     pub checksum: Option<String>,
+    /// Fields that were not set because the collection's submission form has no place for them
+    pub dropped: Vec<String>,
 }
+
+/// Metadata for a new item: (field, value), one value per field.
+pub type Fields<'a> = [(&'a str, String)];
 
 /// Is this error worth retrying? Network problems, timeouts, server errors (5xx),
 /// 408 and 429. Not: 4xx such as 400, 403, 404, 413 (too large), 422.
@@ -348,16 +355,17 @@ impl DSpace {
             archived: it["inArchive"].as_bool().unwrap_or(true),
             bitstream: bs["uuid"].as_str().unwrap_or_default().to_string(),
             checksum: bs["checkSum"]["value"].as_str().map(String::from),
+            dropped: vec![],
         })
     }
 
     /// Upload one file: the direct route if the account may use it, else the submission route.
-    /// `extra` (placeholders for required form fields) are used only by the submission route,
-    /// and only for fields the collection's form has.
-    pub async fn upload(&mut self, collection: &str, path: &Path, title: &str, description: &str,
-                        extra: &[(&str, &str)]) -> Result<Uploaded, String> {
+    /// `fields` are set on both routes; `form_only` (placeholders for required fields) only
+    /// through the submission form, and only for fields not already in `fields`.
+    pub async fn upload(&mut self, collection: &str, path: &Path, title: &str, fields: &Fields<'_>,
+                        form_only: &[(&str, &str)]) -> Result<Uploaded, String> {
         if self.direct_ok != Some(false) {
-            match self.upload_direct(collection, path, title, description).await {
+            match self.upload_direct(collection, path, title, fields).await {
                 Ok(u) => {
                     self.direct_ok = Some(true);
                     return Ok(u);
@@ -366,14 +374,18 @@ impl DSpace {
                 Err(e) => return Err(e),
             }
         }
-        self.upload_submission(collection, path, title, description, extra).await
+        self.upload_submission(collection, path, fields, form_only).await
     }
 
     /// Direct route: needs site-administrator rights; bypasses the submission form.
-    async fn upload_direct(&mut self, collection: &str, path: &Path, title: &str, description: &str) -> Result<Uploaded, String> {
+    async fn upload_direct(&mut self, collection: &str, path: &Path, title: &str, fields: &Fields<'_>) -> Result<Uploaded, String> {
+        let mut metadata = serde_json::Map::new();
+        for (field, value) in fields {
+            metadata.insert(field.to_string(), json!([{"value": value}]));
+        }
         let body = json!({
             "name": title, "inArchive": true, "discoverable": true, "withdrawn": false, "type": "item",
-            "metadata": {"dc.title": [{"value": title}], "dc.description": [{"value": description}]}
+            "metadata": metadata
         });
         let p = format!("/core/items?owningCollection={collection}");
         let r = self.send(Method::POST, &p, |rb| { let b = body.clone(); async move { Ok(rb.json(&b)) } }).await?;
@@ -391,13 +403,13 @@ impl DSpace {
     }
 
     /// Submission route.
-    async fn upload_submission(&mut self, collection: &str, path: &Path, title: &str, description: &str,
-                               extra: &[(&str, &str)]) -> Result<Uploaded, String> {
+    async fn upload_submission(&mut self, collection: &str, path: &Path, fields: &Fields<'_>,
+                               form_only: &[(&str, &str)]) -> Result<Uploaded, String> {
         let p = format!("/submission/workspaceitems?owningCollection={collection}");
         let r = self.send(Method::POST, &p, |rb| async { Ok(rb.json(&json!({}))) }).await?;
         let wsi = Self::expect_json(r, "create draft").await?;
         let wid = wsi["id"].as_i64().ok_or("draft has no id")?;
-        let res = self.fill_and_submit(&wsi, wid, path, title, description, extra).await;
+        let res = self.fill_and_submit(&wsi, wid, path, fields, form_only).await;
         if res.is_err() {
             // leave nothing half-made behind
             let p = format!("/submission/workspaceitems/{wid}");
@@ -406,19 +418,22 @@ impl DSpace {
         res
     }
 
-    async fn fill_and_submit(&mut self, wsi: &Value, wid: i64, path: &Path, title: &str, description: &str,
-                             extra: &[(&str, &str)]) -> Result<Uploaded, String> {
+    async fn fill_and_submit(&mut self, wsi: &Value, wid: i64, path: &Path, fields: &Fields<'_>,
+                             form_only: &[(&str, &str)]) -> Result<Uploaded, String> {
         let item_href = wsi["_links"]["item"]["href"].as_str().ok_or("draft has no item link")?.to_string();
         let item_id = self.get_json(&item_href).await?["uuid"].as_str().ok_or("no item uuid")?.to_string();
         let def_href = wsi["_links"]["submissionDefinition"]["href"].as_str().ok_or("no submission definition")?.to_string();
         let sections = self.field_sections(&def_href).await?;
 
         let mut ops = vec![];
-        let mut fields: Vec<(&str, &str)> = vec![("dc.title", title), ("dc.description", description)];
-        fields.extend_from_slice(extra);
-        for (field, value) in fields {
+        let mut dropped = vec![];
+        let placeholders = form_only.iter().filter(|(f, _)| !fields.iter().any(|(g, _)| g == f));
+        let all = fields.iter().map(|(f, v)| (*f, v.as_str(), true)).chain(placeholders.map(|(f, v)| (*f, *v, false)));
+        for (field, value, given) in all {
             if let Some(sec) = sections.get(field) {
                 ops.push(json!({"op": "add", "path": format!("/sections/{sec}/{field}"), "value": [{"value": value}]}));
+            } else if given {
+                dropped.push(field.to_string());
             }
         }
         let p = format!("/submission/workspaceitems/{wid}");
@@ -473,6 +488,7 @@ impl DSpace {
             archived: item["inArchive"].as_bool().unwrap_or(false),
             bitstream,
             checksum,
+            dropped,
         })
     }
 }

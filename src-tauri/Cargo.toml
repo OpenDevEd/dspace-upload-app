@@ -32,6 +32,7 @@ tokio = { version = "1", features = ["fs", "sync", "time"] }
 tokio-util = { version = "0.7", features = ["codec"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 walkdir = "2"
+lopdf = { version = "0.48.0", default-features = false }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

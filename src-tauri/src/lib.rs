@@ -1,13 +1,17 @@
 //! DSpace Upload: point it at a folder, and it uploads every file to a DSpace
 //! collection, with title = file name and description = the file's
-//! modification time. Site administrators upload directly (nothing else is
-//! set); other accounts go through the submission form, and if it requires a
-//! date issued and a type, they get PLACEHOLDER_DATE and PLACEHOLDER_TYPE.
+//! modification time. For a PDF, the Subject and Keywords the scanning team
+//! typed into it (year and faculty) are kept: the year as date issued, the
+//! keywords as subject, and both as written in the description (see pdfmeta).
+//! Site administrators upload directly; other accounts go through the
+//! submission form, and if it requires a date issued and a type we do not
+//! know, they get PLACEHOLDER_DATE and PLACEHOLDER_TYPE.
 //! A ledger in the folder (.dspace-upload-ledger.jsonl, the same format as
 //! examples/dspace-upload.py) makes runs resumable, and files whose title is
 //! already in the collection are skipped.
 
 pub mod dspace;
+pub mod pdfmeta;
 
 use chrono::{DateTime, Local};
 use dspace::{Account, DSpace};
@@ -149,7 +153,7 @@ enum Outcome {
 /// One file, one attempt: skip it if it is already in the collection with its file, repair the
 /// item if it is there without its file, otherwise upload it.
 async fn attempt(ds: &mut DSpace, existing: &HashMap<String, String>, collection: &str, path: &Path,
-                 title: &str, description: &str) -> Result<Outcome, String> {
+                 title: &str, fields: &dspace::Fields<'_>) -> Result<Outcome, String> {
     if let Some(item) = existing.get(title) {
         let (has_file, bundle, handle) = ds.item_file(item).await?;
         if has_file {
@@ -157,8 +161,8 @@ async fn attempt(ds: &mut DSpace, existing: &HashMap<String, String>, collection
         }
         return Ok(Outcome::Uploaded(ds.attach_file(item, bundle, path).await?, true));
     }
-    let extra = [("dc.date.issued", PLACEHOLDER_DATE), ("dc.type", PLACEHOLDER_TYPE)];
-    Ok(Outcome::Uploaded(ds.upload(collection, path, title, description, &extra).await?, false))
+    let placeholders = [("dc.date.issued", PLACEHOLDER_DATE), ("dc.type", PLACEHOLDER_TYPE)];
+    Ok(Outcome::Uploaded(ds.upload(collection, path, title, fields, &placeholders).await?, false))
 }
 
 /// Sleep for `secs`, but give up early (false) if the person presses Stop.
@@ -223,13 +227,31 @@ async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: Strin
             let path = folder.join(&f.rel);
             let title = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| f.rel.clone());
             let mtime: DateTime<Local> = DateTime::from_timestamp(f.mtime, 0).unwrap_or_default().into();
-            let description = format!("File last modified: {}", mtime.to_rfc3339_opts(chrono::SecondsFormat::Secs, false));
+            let mut description = format!("File last modified: {}", mtime.to_rfc3339_opts(chrono::SecondsFormat::Secs, false));
+
+            // metadata typed into the PDF (not needed when the item is already there)
+            let embedded = if existing.contains_key(&title) {
+                pdfmeta::Embedded::default()
+            } else {
+                let pp = path.clone();
+                tauri::async_runtime::spawn_blocking(move || pdfmeta::read(&pp)).await.unwrap_or_default()
+            };
+            if let Some(note) = embedded.note() {
+                description = format!("{description}\n{note}");
+            }
+            let mut fields = vec![("dc.title", title.clone()), ("dc.description", description)];
+            if let Some(y) = &embedded.year {
+                fields.push(("dc.date.issued", y.clone()));
+            }
+            if let Some(k) = &embedded.keywords {
+                fields.push(("dc.subject", k.clone()));
+            }
 
             let t0 = std::time::Instant::now();
             let mut tries = 0;
             let res = loop {
                 tries += 1;
-                let r = attempt(ds, &existing, &collection, &path, &title, &description).await;
+                let r = attempt(ds, &existing, &collection, &path, &title, &fields).await;
                 match &r {
                     Err(e) if dspace::is_transient(e) && tries <= RETRY_DELAYS.len() => {
                         let delay = RETRY_DELAYS[tries - 1];
@@ -254,6 +276,9 @@ async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: Strin
                 "seconds": p.seconds, "attempts": tries, "pass": pass,
                 "app": concat!("dspace-upload-app/", env!("CARGO_PKG_VERSION")),
             });
+            if !embedded.is_empty() {
+                entry["embedded"] = json!(embedded);
+            }
             match res {
                 Ok(Outcome::Uploaded(u, repaired)) => {
                     bytes_done += f.size;
@@ -267,6 +292,10 @@ async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: Strin
                     entry["handle"] = u.handle.into();
                     entry["bitstream"] = u.bitstream.into();
                     entry["checksum"] = u.checksum.into();
+                    if !u.dropped.is_empty() {
+                        // fields the collection's submission form has no place for
+                        entry["not_set"] = u.dropped.into();
+                    }
                 }
                 Ok(Outcome::Exists(handle)) => {
                     bytes_done += f.size;
