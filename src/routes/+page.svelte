@@ -49,6 +49,10 @@
       checkFailed: "Could not check for updates:",
       telemetry: "Enable telemetry",
       telemetryHint: "Sends usage data to the app's developers (Open Development and Education): logins (server and email, never the password), file names, titles, PDF properties and upload results. Never the files themselves.",
+      consentTitle: "Help improve DSpace Upload",
+      consentLead: "May the app send usage data to its developers? This helps us see whether uploads work, and fix problems sooner.",
+      consentYes: "Yes, send usage data", consentNo: "No, thanks",
+      consentNote: "You can change this at any time with the box at the bottom of the window.",
     },
     fr: {
       lead: `Téléverse chaque fichier d’un dossier dans une collection DSpace. Chaque élément reçoit le nom du fichier comme titre et la date de modification du fichier comme description. Si le formulaire de la collection exige une date et un type, ils sont fixés à 2211 et «${NB}Other${NB}» comme valeurs provisoires, à corriger plus tard.`,
@@ -79,6 +83,10 @@
       checkFailed: `Impossible de rechercher des mises à jour${NB}:`,
       telemetry: "Activer la télémétrie",
       telemetryHint: "Envoie des données d’utilisation aux développeurs de l’application (Open Development and Education) : connexions (serveur et e-mail, jamais le mot de passe), noms de fichiers, titres, propriétés des PDF et résultats des envois. Jamais les fichiers eux-mêmes.",
+      consentTitle: "Aidez à améliorer DSpace Upload",
+      consentLead: "L’application peut-elle envoyer des données d’utilisation à ses développeurs ? Cela nous aide à vérifier que les envois fonctionnent et à corriger les problèmes plus vite.",
+      consentYes: "Oui, envoyer les données d’utilisation", consentNo: "Non, merci",
+      consentNote: "Vous pouvez modifier ce choix à tout moment avec la case en bas de la fenêtre.",
     },
     es: {
       lead: "Sube todos los archivos de una carpeta a una colección de DSpace. Cada ítem recibe el nombre del archivo como título y la fecha de modificación del archivo como descripción. Si el formulario de la colección exige una fecha y un tipo, se rellenan provisionalmente con 2211 y «Other», para corregirlos más adelante.",
@@ -109,6 +117,10 @@
       checkFailed: "No se pudieron buscar actualizaciones:",
       telemetry: "Activar la telemetría",
       telemetryHint: "Envía datos de uso a los desarrolladores de la aplicación (Open Development and Education): inicios de sesión (servidor y correo, nunca la contraseña), nombres de archivo, títulos, propiedades de los PDF y resultados de la subida. Nunca los archivos.",
+      consentTitle: "Ayude a mejorar DSpace Upload",
+      consentLead: "¿Puede la aplicación enviar datos de uso a sus desarrolladores? Así podemos comprobar que las subidas funcionan y corregir los problemas antes.",
+      consentYes: "Sí, enviar datos de uso", consentNo: "No, gracias",
+      consentNote: "Puede cambiarlo en cualquier momento con la casilla de la parte inferior de la ventana.",
     },
     pt: {
       lead: "Envia todos os ficheiros de uma pasta para uma coleção DSpace. Cada item recebe o nome do ficheiro como título e a data de modificação do ficheiro como descrição. Se o formulário da coleção exigir uma data e um tipo, são preenchidos provisoriamente com 2211 e «Other», a corrigir mais tarde.",
@@ -139,6 +151,10 @@
       checkFailed: "Não foi possível procurar atualizações:",
       telemetry: "Ativar a telemetria",
       telemetryHint: "Envia dados de utilização aos programadores da aplicação (Open Development and Education): inícios de sessão (servidor e e-mail, nunca a palavra-passe), nomes de ficheiros, títulos, propriedades dos PDF e resultados do envio. Nunca os próprios ficheiros.",
+      consentTitle: "Ajude a melhorar o DSpace Upload",
+      consentLead: "A aplicação pode enviar dados de utilização aos seus programadores? Isso ajuda-nos a verificar se os envios funcionam e a corrigir problemas mais cedo.",
+      consentYes: "Sim, enviar dados de utilização", consentNo: "Não, obrigado",
+      consentNote: "Pode alterar esta opção a qualquer momento na caixa no fundo da janela.",
     },
     sw: {
       lead: "Hupakia kila faili lililo kwenye folda kwenye mkusanyiko wa DSpace. Kila kipengele hupewa jina la faili kama kichwa na tarehe ya mwisho faili lilipobadilishwa kama maelezo. Ikiwa fomu ya mkusanyiko inahitaji tarehe na aina, zinajazwa kwa muda kama 2211 na \"Other\", ili zirekebishwe baadaye.",
@@ -169,6 +185,10 @@
       checkFailed: "Haikuweza kuangalia masasisho:",
       telemetry: "Washa telemetria",
       telemetryHint: "Hutuma data ya matumizi kwa watengenezaji wa programu (Open Development and Education): kuingia (seva na barua pepe, kamwe si nenosiri), majina ya faili, vichwa, sifa za PDF na matokeo ya kupakia. Kamwe si faili zenyewe.",
+      consentTitle: "Saidia kuboresha DSpace Upload",
+      consentLead: "Je, programu inaweza kutuma data ya matumizi kwa watengenezaji wake? Hii inatusaidia kuona kama upakiaji unafanya kazi, na kurekebisha matatizo mapema.",
+      consentYes: "Ndiyo, tuma data ya matumizi", consentNo: "Hapana, asante",
+      consentNote: "Unaweza kubadilisha hili wakati wowote kwa kisanduku kilicho chini ya dirisha.",
     },
     ar: {
       lead: "يرفع كل ملفات مجلد إلى مجموعة في DSpace. يأخذ كل عنصر اسم الملف عنوانًا له، وتاريخ آخر تعديل للملف وصفًا له. إذا تطلّب نموذج المجموعة تاريخًا ونوعًا، يُملآن مؤقتًا بالقيمتين 2211 و\"Other\" لتصحيحهما لاحقًا.",
@@ -199,6 +219,10 @@
       checkFailed: "تعذّر البحث عن تحديثات:",
       telemetry: "تفعيل القياس عن بُعد",
       telemetryHint: "يرسل بيانات الاستخدام إلى مطوّري التطبيق (Open Development and Education): عمليات تسجيل الدخول (الخادم والبريد الإلكتروني، وليس كلمة المرور أبدًا)، وأسماء الملفات، والعناوين، وخصائص ملفات PDF، ونتائج الرفع. وليس الملفات نفسها أبدًا.",
+      consentTitle: "ساعدنا في تحسين DSpace Upload",
+      consentLead: "هل يمكن للتطبيق إرسال بيانات الاستخدام إلى مطوّريه؟ يساعدنا ذلك على التحقق من أن عمليات الرفع تعمل، وعلى إصلاح المشكلات بسرعة أكبر.",
+      consentYes: "نعم، أرسل بيانات الاستخدام", consentNo: "لا، شكرًا",
+      consentNote: "يمكنك تغيير ذلك في أي وقت من خلال المربع أسفل النافذة.",
     },
   };
   type Lang = keyof typeof T;
@@ -240,16 +264,22 @@
   let running = $state(false);
   let busy = $state(false);
   let log = $state<Progress[]>([]);
-  // telemetry: on unless switched off (see TELEMETRY.md). A random installation id; on the
-  // very first start the app_started event is not sent, so the box can be unticked first.
-  let telemetry = $state(localStorage.getItem("telemetry") !== "off");
-  const firstStart = !localStorage.getItem("install");
-  if (firstStart) localStorage.setItem("install", crypto.randomUUID());
+  // telemetry is opt-in (see TELEMETRY.md): nothing is sent until the person agrees on the
+  // first-start screen (or later ticks the box at the bottom). A random installation id.
+  let consent = $state<string | null>(localStorage.getItem("telemetry-consent"));
+  let telemetry = $state(localStorage.getItem("telemetry-consent") !== null && localStorage.getItem("telemetry") === "on");
+  if (!localStorage.getItem("install")) localStorage.setItem("install", crypto.randomUUID());
   const install = localStorage.getItem("install") ?? "";
   let teleStarted = false;
+  function choose(yes: boolean) {
+    consent = yes ? "yes" : "no";
+    localStorage.setItem("telemetry-consent", consent);
+    telemetry = yes;
+  }
   $effect(() => {
+    if (consent === null) return;
     localStorage.setItem("telemetry", telemetry ? "on" : "off");
-    const started = telemetry && !firstStart && !teleStarted;
+    const started = telemetry && !teleStarted;
     if (started) teleStarted = true;
     invoke("set_telemetry", { enabled: telemetry, install, lang, started }).catch(() => {});
   });
@@ -387,6 +417,19 @@
   </div>
   <p class="lead">{t.lead}</p>
 
+  {#if consent === null}
+  <div class="card consent">
+    <h2>{t.consentTitle}</h2>
+    <p>{t.consentLead}</p>
+    <p class="hint">{t.telemetryHint}</p>
+    <div class="row">
+      <button class="primary" onclick={() => choose(true)}>{t.consentYes}</button>
+      <button onclick={() => choose(false)}>{t.consentNo}</button>
+    </div>
+    <p class="hint">{t.consentNote}</p>
+  </div>
+  {:else}
+
   {#if update}
     <div class="update row between">
       <span>
@@ -500,6 +543,7 @@
     <label class="check"><input type="checkbox" bind:checked={telemetry} /> {t.telemetry}</label>
     <br />{t.telemetryHint}
   </p>
+  {/if}
 </main>
 
 <style>
@@ -539,6 +583,8 @@
   .update { background: #e8f0fd; border: 1px solid #b6cdf4; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; }
   .footer { color: #8a90a0; font-size: 12px; text-align: center; margin-top: 8px; }
   button.small { font-size: 12px; }
+  .consent h2 { font-size: 18px; margin: 0; }
+  .consent p { margin: 0; }
   .check { display: inline-flex; gap: 6px; align-items: center; font-weight: normal; }
   .check input { margin: 0; }
   .message { background: #fff7e0; border: 1px solid #ecd48a; padding: 10px 12px; border-radius: 6px; }

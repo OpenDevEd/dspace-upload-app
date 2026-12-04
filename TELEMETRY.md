@@ -1,12 +1,12 @@
 # Telemetry
 
-The app sends usage events to a PostHog project (EU host) while **Enable telemetry**, at the bottom of the window, is ticked. It is ticked by default and the setting is remembered (`localStorage` key `telemetry`, `on`/`off`). A line under the box says what is sent, in the chosen language.
+The app sends usage events to a PostHog project (EU host), but only with the person's agreement. **Opt-in:** on first start, in place of the login form, the app asks whether it may send usage data. It explains what is sent and offers *Yes, send usage data* and *No, thanks*. Nothing is sent before that choice, or after *No*. The box **Enable telemetry** at the bottom of the window changes the choice at any time. The answer and the setting are remembered (`localStorage` keys `telemetry-consent`, `yes`/`no`, and `telemetry`, `on`/`off`).
 
 ## Events
 
 | Event | When | Properties |
 |---|---|---|
-| `app_started` | the app starts (not on the very first start, so the box can be unticked before anything is sent) | language |
+| `app_started` | the app starts, or the person agrees | language |
 | `login` | each login attempt | server, email, success, number of collections; on failure the error class and message. **Never the password.** |
 | `file` | each file, after each attempt | the ledger entry: file path within the folder, size, modification time, title, server, collection, status, handle, item and bitstream ids, checksum, seconds, attempts, pass; for PDFs the embedded Subject, Keywords and year; fields the form had no place for; the error message. **Never the file's contents.** |
 | `run_finished` | the end of each run (also when stopped or failed) | server, collection, folder path, counts (files, submitted, repaired, exists, errors), bytes, seconds, whether a second pass ran, route (direct or submission), error classes, PDFs with a year, with keywords, or unreadable, cancelled, and the error if the run failed |
@@ -30,4 +30,4 @@ The `phc_` project token can only send events, not read them, and PostHog intend
 
 ## Data protection
 
-Because the box is ticked by default and the events include email addresses, file names and titles, this is personal data collected on an opt-out basis. Under the GDPR (and similar laws elsewhere), that needs a lawful basis, normally legitimate interest for supporting the app's users. It also needs to be stated where users will see it, which the line under the box does, together with the README. Consider a retention period in PostHog, and tell the partner institutions.
+The events include email addresses, file names and titles, so this is personal data. Because collection is opt-in, with an explanation shown before the choice, consent is the basis. It is still worth setting a retention period in PostHog, turning on *Discard client IP data*, and telling the partner institutions.
