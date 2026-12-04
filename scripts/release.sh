@@ -9,7 +9,7 @@ ROOT="$(cd "$(dirname "$SELF")/.." && pwd)"
 V="${1:?usage: release.sh X.Y.Z}"
 [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "version must look like 1.2.3" >&2; exit 1; }
 cd "$ROOT"
-[ -z "$(git status --porcelain)" ] || { echo "commit or stash your changes first" >&2; exit 1; }
+[ -z "$(git status --porcelain --untracked-files=no)" ] || { echo "commit or stash your changes first" >&2; exit 1; }
 git rev-parse "v$V" >/dev/null 2>&1 && { echo "tag v$V exists already" >&2; exit 1; }
 python3 -I - "$V" <<'PY'
 import json, re, sys
