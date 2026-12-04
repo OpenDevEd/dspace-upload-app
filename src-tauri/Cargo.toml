@@ -1,6 +1,6 @@
 [package]
 name = "dspace-upload-app"
-version = "0.3.1"
+version = "0.3.2"
 description = "Upload a folder of files to a DSpace 7+ collection"
 authors = ["Open Development and Education"]
 edition = "2024"
