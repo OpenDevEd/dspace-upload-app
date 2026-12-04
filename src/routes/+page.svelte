@@ -6,6 +6,7 @@
   import { relaunch } from "@tauri-apps/plugin-process";
   import { getVersion } from "@tauri-apps/api/app";
   import { onMount } from "svelte";
+  import { openUrl } from "@tauri-apps/plugin-opener";
 
   type Collection = { uuid: string; name: string };
   type Account = { name: string; email: string; base: string; collections: Collection[] };
@@ -48,7 +49,7 @@
       checkUpdates: "Check for updates", checkingUpdates: "Checking…", upToDate: "You have the latest version.",
       checkFailed: "Could not check for updates:",
       telemetry: "Enable telemetry",
-      telemetryHint: "Sends usage data to the app's developers (Open Development and Education): logins (server and email, never the password), file names, titles, PDF properties and upload results. Never the files themselves.",
+      telemetryHint: "Sends usage data to the app's developers (Open Development and Education): logins (server and email, never the password), file names, titles, PDF properties, upload success and upload failure. Never the files themselves.",
       consentTitle: "Help improve DSpace Upload and let us support you if needed",
       consentLead: "May the app send usage data? This helps us see whether uploads work, and fix problems sooner.",
       consentYes: "Yes, send usage data", consentNo: "No, thanks",
@@ -82,7 +83,7 @@
       checkUpdates: "Rechercher des mises à jour", checkingUpdates: "Recherche…", upToDate: "Vous avez la dernière version.",
       checkFailed: `Impossible de rechercher des mises à jour${NB}:`,
       telemetry: "Activer la télémétrie",
-      telemetryHint: "Envoie des données d’utilisation aux développeurs de l’application (Open Development and Education) : connexions (serveur et e-mail, jamais le mot de passe), noms de fichiers, titres, propriétés des PDF et résultats des envois. Jamais les fichiers eux-mêmes.",
+      telemetryHint: "Envoie des données d’utilisation aux développeurs de l’application (Open Development and Education) : connexions (serveur et e-mail, jamais le mot de passe), noms de fichiers, titres, propriétés des PDF, envois réussis et envois échoués. Jamais les fichiers eux-mêmes.",
       consentTitle: "Aidez à améliorer DSpace Upload et permettez-nous de vous aider si besoin",
       consentLead: "L’application peut-elle envoyer des données d’utilisation ? Cela nous aide à vérifier que les envois fonctionnent et à corriger les problèmes plus vite.",
       consentYes: "Oui, envoyer les données d’utilisation", consentNo: "Non, merci",
@@ -116,7 +117,7 @@
       checkUpdates: "Buscar actualizaciones", checkingUpdates: "Buscando…", upToDate: "Tiene la versión más reciente.",
       checkFailed: "No se pudieron buscar actualizaciones:",
       telemetry: "Activar la telemetría",
-      telemetryHint: "Envía datos de uso a los desarrolladores de la aplicación (Open Development and Education): inicios de sesión (servidor y correo, nunca la contraseña), nombres de archivo, títulos, propiedades de los PDF y resultados de la subida. Nunca los archivos.",
+      telemetryHint: "Envía datos de uso a los desarrolladores de la aplicación (Open Development and Education): inicios de sesión (servidor y correo, nunca la contraseña), nombres de archivo, títulos, propiedades de los PDF, subidas correctas y subidas fallidas. Nunca los archivos.",
       consentTitle: "Ayude a mejorar DSpace Upload y permítanos ayudarle si lo necesita",
       consentLead: "¿Puede la aplicación enviar datos de uso? Así podemos comprobar que las subidas funcionan y corregir los problemas antes.",
       consentYes: "Sí, enviar datos de uso", consentNo: "No, gracias",
@@ -150,7 +151,7 @@
       checkUpdates: "Procurar atualizações", checkingUpdates: "A procurar…", upToDate: "Tem a versão mais recente.",
       checkFailed: "Não foi possível procurar atualizações:",
       telemetry: "Ativar a telemetria",
-      telemetryHint: "Envia dados de utilização aos programadores da aplicação (Open Development and Education): inícios de sessão (servidor e e-mail, nunca a palavra-passe), nomes de ficheiros, títulos, propriedades dos PDF e resultados do envio. Nunca os próprios ficheiros.",
+      telemetryHint: "Envia dados de utilização aos programadores da aplicação (Open Development and Education): inícios de sessão (servidor e e-mail, nunca a palavra-passe), nomes de ficheiros, títulos, propriedades dos PDF, envios bem-sucedidos e envios falhados. Nunca os próprios ficheiros.",
       consentTitle: "Ajude a melhorar o DSpace Upload e permita-nos apoiá-lo, se necessário",
       consentLead: "A aplicação pode enviar dados de utilização? Isso ajuda-nos a verificar se os envios funcionam e a corrigir problemas mais cedo.",
       consentYes: "Sim, enviar dados de utilização", consentNo: "Não, obrigado",
@@ -184,7 +185,7 @@
       checkUpdates: "Angalia masasisho", checkingUpdates: "Inaangalia…", upToDate: "Una toleo jipya zaidi.",
       checkFailed: "Haikuweza kuangalia masasisho:",
       telemetry: "Washa telemetria",
-      telemetryHint: "Hutuma data ya matumizi kwa watengenezaji wa programu (Open Development and Education): kuingia (seva na barua pepe, kamwe si nenosiri), majina ya faili, vichwa, sifa za PDF na matokeo ya kupakia. Kamwe si faili zenyewe.",
+      telemetryHint: "Hutuma data ya matumizi kwa watengenezaji wa programu (Open Development and Education): kuingia (seva na barua pepe, kamwe si nenosiri), majina ya faili, vichwa, sifa za PDF, upakiaji uliofanikiwa na upakiaji ulioshindwa. Kamwe si faili zenyewe.",
       consentTitle: "Saidia kuboresha DSpace Upload na uturuhusu kukusaidia inapohitajika",
       consentLead: "Je, programu inaweza kutuma data ya matumizi? Hii inatusaidia kuona kama upakiaji unafanya kazi, na kurekebisha matatizo mapema.",
       consentYes: "Ndiyo, tuma data ya matumizi", consentNo: "Hapana, asante",
@@ -218,7 +219,7 @@
       checkUpdates: "البحث عن تحديثات", checkingUpdates: "جارٍ البحث…", upToDate: "لديك أحدث إصدار.",
       checkFailed: "تعذّر البحث عن تحديثات:",
       telemetry: "تفعيل القياس عن بُعد",
-      telemetryHint: "يرسل بيانات الاستخدام إلى مطوّري التطبيق (Open Development and Education): عمليات تسجيل الدخول (الخادم والبريد الإلكتروني، وليس كلمة المرور أبدًا)، وأسماء الملفات، والعناوين، وخصائص ملفات PDF، ونتائج الرفع. وليس الملفات نفسها أبدًا.",
+      telemetryHint: "يرسل بيانات الاستخدام إلى مطوّري التطبيق (Open Development and Education): عمليات تسجيل الدخول (الخادم والبريد الإلكتروني، وليس كلمة المرور أبدًا)، وأسماء الملفات، والعناوين، وخصائص ملفات PDF، ونجاح الرفع وفشله. وليس الملفات نفسها أبدًا.",
       consentTitle: "ساعدنا في تحسين DSpace Upload واسمح لنا بدعمك عند الحاجة",
       consentLead: "هل يمكن للتطبيق إرسال بيانات الاستخدام؟ يساعدنا ذلك على التحقق من أن عمليات الرفع تعمل، وعلى إصلاح المشكلات بسرعة أكبر.",
       consentYes: "نعم، أرسل بيانات الاستخدام", consentNo: "لا، شكرًا",
@@ -295,6 +296,7 @@
   let updatePct = $state<number | null>(null);
   let updateError = $state("");
   let appVersion = $state("");
+  const REPO = "https://github.com/OpenDevEd/dspace-upload-app";
   // by hand: null = not asked, "checking", "latest", or an error text
   let checkState = $state<string | null>(null);
   async function checkForUpdates() {
@@ -534,7 +536,8 @@
       DSpace Upload · {t.version} {appVersion} ·
       <button class="link small" onclick={checkForUpdates} disabled={checkState === "checking"}>
         {checkState === "checking" ? t.checkingUpdates : t.checkUpdates}
-      </button>
+      </button> ·
+      <a href={REPO} onclick={(e) => { e.preventDefault(); openUrl(REPO).catch(() => {}); }}>GitHub</a>
       {#if checkState === "latest"}<br />{t.upToDate}
       {:else if checkState && checkState !== "checking"}<br />{t.checkFailed} {checkState}{/if}
     </p>
@@ -583,6 +586,7 @@
   .update { background: #e8f0fd; border: 1px solid #b6cdf4; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; }
   .footer { color: #8a90a0; font-size: 12px; text-align: center; margin-top: 8px; }
   button.small { font-size: 12px; }
+  .footer a { color: #1f5fbf; text-decoration: none; }
   .consent h2 { font-size: 18px; margin: 0; }
   .consent p { margin: 0; }
   .check { display: inline-flex; gap: 6px; align-items: center; font-weight: normal; }
