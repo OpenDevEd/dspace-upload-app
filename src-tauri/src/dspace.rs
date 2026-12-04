@@ -360,6 +360,11 @@ impl DSpace {
     }
 
     /// Upload one file: the direct route if the account may use it, else the submission route.
+    /// The upload route in use: "direct", "submission", or None before the first upload.
+    pub fn route(&self) -> Option<&'static str> {
+        self.direct_ok.map(|d| if d { "direct" } else { "submission" })
+    }
+
     /// `fields` are set on both routes; `form_only` (placeholders for required fields) only
     /// through the submission form, and only for fields not already in `fields`.
     pub async fn upload(&mut self, collection: &str, path: &Path, title: &str, fields: &Fields<'_>,

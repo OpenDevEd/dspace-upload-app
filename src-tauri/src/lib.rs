@@ -12,6 +12,7 @@
 
 pub mod dspace;
 pub mod pdfmeta;
+pub mod telemetry;
 
 use chrono::{DateTime, Local};
 use dspace::{Account, DSpace};
@@ -35,6 +36,29 @@ const PLACEHOLDER_TYPE: &str = "Other";
 struct AppState {
     ds: Mutex<Option<DSpace>>,
     cancel: Arc<AtomicBool>,
+    /// Some((installation id, language)) while "Enable telemetry" is ticked
+    tele: std::sync::Mutex<Option<(String, String)>>,
+}
+
+impl AppState {
+    /// Send a telemetry event if the person has telemetry on (see telemetry.rs).
+    fn tsend(&self, event: &str, mut props: Value) {
+        let Some((install, lang)) = self.tele.lock().ok().and_then(|t| t.clone()) else { return };
+        props["lang"] = lang.into();
+        telemetry::send(event, &install, props);
+    }
+}
+
+/// The front end reports the checkbox (and the installation id and language) at start and
+/// whenever they change; `started` sends the app_started event.
+#[tauri::command]
+fn set_telemetry(state: State<'_, AppState>, enabled: bool, install: String, lang: String, started: bool) {
+    if let Ok(mut t) = state.tele.lock() {
+        *t = enabled.then_some((install, lang));
+    }
+    if started {
+        state.tsend("app_started", json!({}));
+    }
 }
 
 #[derive(Serialize, Clone)]
@@ -124,10 +148,28 @@ fn pending(folder: &Path, base: &str, collection: &str) -> (usize, Vec<FileEntry
 
 #[tauri::command]
 async fn login(state: State<'_, AppState>, base: String, user: String, password: String) -> Result<Account, String> {
-    let mut ds = DSpace::login(&base, &user, &password).await?;
-    let acc = ds.account().await?;
-    *state.ds.lock().await = Some(ds);
-    Ok(acc)
+    // never the password
+    let res = async {
+        let mut ds = DSpace::login(&base, &user, &password).await?;
+        let acc = ds.account().await?;
+        Ok::<_, String>((ds, acc))
+    }
+    .await;
+    let mut props = json!({"server": dspace::normalise_base(&base), "email": user, "ok": res.is_ok()});
+    match res {
+        Ok((ds, acc)) => {
+            props["collections"] = acc.collections.len().into();
+            state.tsend("login", props);
+            *state.ds.lock().await = Some(ds);
+            Ok(acc)
+        }
+        Err(e) => {
+            props["error_class"] = telemetry::error_class(&e).into();
+            props["error"] = e.chars().take(300).collect::<String>().into();
+            state.tsend("login", props);
+            Err(e)
+        }
+    }
 }
 
 #[tauri::command]
@@ -176,8 +218,45 @@ async fn wait(cancel: &AtomicBool, secs: u64) -> bool {
     true
 }
 
+/// Counts for the run_finished telemetry event.
+#[derive(Default, Serialize)]
+struct RunStats {
+    files: usize,
+    submitted: usize,
+    repaired: usize,
+    exists: usize,
+    errors: usize,
+    bytes: u64,
+    second_pass: bool,
+    route: Option<String>,
+    error_classes: HashMap<String, usize>,
+    pdfs_with_year: usize,
+    pdfs_with_keywords: usize,
+    pdfs_unreadable: usize,
+}
+
 #[tauri::command]
 async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: String, collection: String) -> Result<(), String> {
+    let t0 = std::time::Instant::now();
+    let mut stats = RunStats::default();
+    let res = run_upload(&app, &state, &folder, &collection, &mut stats).await;
+    let base = state.ds.lock().await.as_ref().map(|d| d.base.clone()).unwrap_or_default();
+    let mut props = json!(stats);
+    props["server"] = base.into();
+    props["collection"] = collection.into();
+    props["folder"] = folder.into();
+    props["seconds"] = t0.elapsed().as_secs().into();
+    props["cancelled"] = state.cancel.load(Ordering::SeqCst).into();
+    if let Err(e) = &res {
+        props["error"] = e.chars().take(300).collect::<String>().into();
+    }
+    state.tsend("run_finished", props);
+    res
+}
+
+async fn run_upload(app: &tauri::AppHandle, state: &State<'_, AppState>, folder: &str, collection: &str,
+                    stats: &mut RunStats) -> Result<(), String> {
+    let collection = collection.to_string();
     state.cancel.store(false, Ordering::SeqCst);
     let cancel = state.cancel.clone();
     let folder = PathBuf::from(folder);
@@ -186,6 +265,7 @@ async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: Strin
     let base = ds.base.clone();
     let (_, todo) = pending(&folder, &base, &collection);
     let total = todo.len();
+    stats.files = total;
     let bytes_total: u64 = todo.iter().map(|f| f.size).sum();
     let mut bytes_done = 0u64;
     let blank = |index: usize, status: &str, bytes_done: u64| Progress {
@@ -205,6 +285,7 @@ async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: Strin
             if queue.is_empty() {
                 break;
             }
+            stats.second_pass = true;
             let _ = app.emit("progress", &blank(0, "second-pass", bytes_done));
             if !wait(&cancel, 60).await {
                 let _ = app.emit("progress", &blank(0, "cancelled", bytes_done));
@@ -279,9 +360,14 @@ async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: Strin
             if !embedded.is_empty() {
                 entry["embedded"] = json!(embedded);
             }
+            stats.pdfs_with_year += embedded.year.is_some() as usize;
+            stats.pdfs_with_keywords += embedded.keywords.is_some() as usize;
+            stats.pdfs_unreadable += embedded.error.is_some() as usize;
             match res {
                 Ok(Outcome::Uploaded(u, repaired)) => {
                     bytes_done += f.size;
+                    if repaired { stats.repaired += 1 } else { stats.submitted += 1 }
+                    stats.route = ds.route().map(String::from);
                     p.status = if repaired { "repaired".into() } else { "submitted".into() };
                     p.handle = u.handle.clone();
                     p.archived = u.archived;
@@ -299,12 +385,14 @@ async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: Strin
                 }
                 Ok(Outcome::Exists(handle)) => {
                     bytes_done += f.size;
+                    stats.exists += 1;
                     p.status = "exists".into();
                     p.handle = handle.clone();
                     entry["status"] = "exists".into();
                     entry["handle"] = handle.into();
                 }
                 Err(e) => {
+                    *stats.error_classes.entry(telemetry::error_class(&e)).or_default() += 1;
                     p.status = "error".into();
                     p.error = Some(e.clone());
                     entry["status"] = "error".into();
@@ -316,10 +404,14 @@ async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: Strin
             if let Ok(mut lf) = std::fs::OpenOptions::new().create(true).append(true).open(folder.join(LEDGER)) {
                 let _ = writeln!(lf, "{}", entry);
             }
+            // the ledger entry (file name, title, embedded metadata, outcome; not the file itself)
+            state.tsend("file", entry.clone());
             let _ = app.emit("progress", &p);
         }
         queue = failed;
     }
+    stats.errors = queue.len();
+    stats.bytes = bytes_done;
     let _ = app.emit("progress", &blank(total, "finished", bytes_done));
     Ok(())
 }
@@ -332,7 +424,7 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![login, scan, upload, cancel])
+        .invoke_handler(tauri::generate_handler![login, scan, upload, cancel, set_telemetry])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
