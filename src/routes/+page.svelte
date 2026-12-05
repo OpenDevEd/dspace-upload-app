@@ -1,7 +1,7 @@
 <script lang="ts">
   import { invoke } from "@tauri-apps/api/core";
   import { listen } from "@tauri-apps/api/event";
-  import { open } from "@tauri-apps/plugin-dialog";
+  import { open, save } from "@tauri-apps/plugin-dialog";
   import { check, type Update } from "@tauri-apps/plugin-updater";
   import { relaunch } from "@tauri-apps/plugin-process";
   import { getVersion } from "@tauri-apps/api/app";
@@ -54,6 +54,58 @@
       consentLead: "May the app send usage data? This helps us see whether uploads work, and fix problems sooner.",
       consentYes: "Yes, send usage data", consentNo: "No, thanks",
       consentNote: "You can change this at any time with the box at the bottom of the window.",
+      remember: "Remember the password on this computer",
+      tabLogin: "Login",
+      language: "Interface language",
+      loginFirst: "Log in first.",
+      tabUpload: "Upload",
+      tabDoi: "Crossref DOI",
+      doiLead: "Find items without a DOI and look them up in Crossref (Check: changes nothing). Then register DOIs for theses whose metadata is complete (Register). Try Register on Crossref's test system first.",
+      crSettings: "Crossref settings",
+      crTest: "Test system (test.crossref.org): nothing is published and DSpace is not changed",
+      crLive: "Live system: DOIs are registered and added to the items in DSpace",
+      crPrefix: "DOI prefix",
+      crStem: "Start of the DOI suffix",
+      crUser: "Crossref username",
+      crPassword: "Crossref password",
+      crDepositor: "Depositor name",
+      crEmail: "Depositor email",
+      crInstitution: "Institution (for theses)",
+      save: "Save",
+      saved: "Saved.",
+      scope: "Items in",
+      wholeRepo: "the whole repository",
+      kinds: "Which items",
+      kAll: "All",
+      kArticles: "Articles only",
+      kTheses: "Theses only",
+      check: "Check",
+      register: "Register DOIs",
+      atMost: "at most",
+      saveReport: "Save report (CSV)",
+      settingsMissing: "Fill in and save the Crossref settings first.",
+      depositing: "Sending to Crossref…",
+      waitingCr: "Waiting for Crossref's result (this can take a few minutes)…",
+      st_has_doi: "already has a DOI",
+      st_match: "found in Crossref",
+      st_possible: "possibly in Crossref (check by hand)",
+      st_none: "not in Crossref",
+      st_ready: "ready for a DOI",
+      st_not_ready: "missing",
+      st_unsupported: "type not supported yet",
+      st_lookup_failed: "Crossref lookup failed",
+      st_registered: "DOI registered",
+      st_test_ok: "accepted by the test system",
+      st_failed: "failed",
+      st_pending: "Crossref has not finished",
+      regLimit: "Theses to register, at most",
+      checkNote: "Check: nothing is changed, in Crossref or in DSpace.",
+      registerOn: "Register on",
+      st_uncatalogued: "uploaded, not catalogued yet (no author; the title is the file name)",
+      st_unknown_type: "no dc.type, and not recognisable as a thesis",
+      crExample: (d: string) => `DOIs will look like ${d}`,
+      itemNofM: (i: number, n: number) => `Item ${i} of ${n}`,
+      confirmLive: (n: number) => `Register up to ${n} DOIs on the live Crossref system, and add them to the items in DSpace? DOIs are permanent.`,
     },
     fr: {
       lead: `Téléverse chaque fichier d’un dossier dans une collection DSpace. Chaque élément reçoit le nom du fichier comme titre et la date de modification du fichier comme description. Pour un PDF, l’année et la faculté saisies dans ses propriétés (Sujet et Mots-clés) sont aussi conservées. Si le formulaire de la collection exige une date et un type, ils sont fixés à 2211 et «${NB}Other${NB}» comme valeurs provisoires, à corriger plus tard.`,
@@ -88,6 +140,58 @@
       consentLead: "L’application peut-elle envoyer des données d’utilisation ? Cela nous aide à vérifier que les envois fonctionnent et à corriger les problèmes plus vite.",
       consentYes: "Oui, envoyer les données d’utilisation", consentNo: "Non, merci",
       consentNote: "Vous pouvez modifier ce choix à tout moment avec la case en bas de la fenêtre.",
+      remember: "Mémoriser le mot de passe sur cet ordinateur",
+      tabLogin: "Connexion",
+      language: "Langue de l’interface",
+      loginFirst: "Connectez-vous d’abord.",
+      tabUpload: "Envoi",
+      tabDoi: "DOI Crossref",
+      doiLead: "Trouver les éléments sans DOI et les rechercher dans Crossref (Vérifier : ne modifie rien). Puis enregistrer des DOI pour les thèses et mémoires dont les métadonnées sont complètes (Enregistrer). Essayez d’abord Enregistrer sur le système de test de Crossref.",
+      crSettings: "Réglages Crossref",
+      crTest: "Système de test (test.crossref.org) : rien n’est publié et DSpace n’est pas modifié",
+      crLive: "Système réel : les DOI sont enregistrés et ajoutés aux éléments dans DSpace",
+      crPrefix: "Préfixe DOI",
+      crStem: "Début du suffixe DOI",
+      crUser: "Nom d’utilisateur Crossref",
+      crPassword: "Mot de passe Crossref",
+      crDepositor: "Nom du déposant",
+      crEmail: "E-mail du déposant",
+      crInstitution: "Établissement (pour les thèses)",
+      save: "Enregistrer les réglages",
+      saved: "Enregistré.",
+      scope: "Éléments de",
+      wholeRepo: "tout le dépôt",
+      kinds: "Quels éléments",
+      kAll: "Tous",
+      kArticles: "Articles seulement",
+      kTheses: "Thèses et mémoires seulement",
+      check: "Vérifier",
+      register: "Enregistrer des DOI",
+      atMost: "au plus",
+      saveReport: "Enregistrer le rapport (CSV)",
+      settingsMissing: "Remplissez et enregistrez d’abord les réglages Crossref.",
+      depositing: "Envoi à Crossref…",
+      waitingCr: "En attente du résultat de Crossref (cela peut prendre quelques minutes)…",
+      st_has_doi: "a déjà un DOI",
+      st_match: "trouvé dans Crossref",
+      st_possible: "peut-être dans Crossref (à vérifier)",
+      st_none: "absent de Crossref",
+      st_ready: "prêt pour un DOI",
+      st_not_ready: "manque",
+      st_unsupported: "type pas encore pris en charge",
+      st_lookup_failed: "échec de la recherche Crossref",
+      st_registered: "DOI enregistré",
+      st_test_ok: "accepté par le système de test",
+      st_failed: "échec",
+      st_pending: "Crossref n’a pas terminé",
+      regLimit: "Thèses à enregistrer, au plus",
+      checkNote: "Vérifier : rien n’est modifié, ni dans Crossref ni dans DSpace.",
+      registerOn: "Enregistrer sur",
+      st_uncatalogued: "envoyé, pas encore catalogué (pas d’auteur ; le titre est le nom du fichier)",
+      st_unknown_type: "pas de dc.type, et ne ressemble pas à une thèse",
+      crExample: (d: string) => `Les DOI seront de la forme ${d}`,
+      itemNofM: (i: number, n: number) => `Élément ${i} sur ${n}`,
+      confirmLive: (n: number) => `Enregistrer jusqu’à ${n} DOI sur le système réel de Crossref et les ajouter aux éléments dans DSpace ? Les DOI sont permanents.`,
     },
     es: {
       lead: "Sube todos los archivos de una carpeta a una colección de DSpace. Cada ítem recibe el nombre del archivo como título y la fecha de modificación del archivo como descripción. En un PDF, también se conservan el año y la facultad escritos en sus propiedades (Asunto y Palabras clave). Si el formulario de la colección exige una fecha y un tipo, se rellenan provisionalmente con 2211 y «Other», para corregirlos más adelante.",
@@ -122,6 +226,58 @@
       consentLead: "¿Puede la aplicación enviar datos de uso? Así podemos comprobar que las subidas funcionan y corregir los problemas antes.",
       consentYes: "Sí, enviar datos de uso", consentNo: "No, gracias",
       consentNote: "Puede cambiarlo en cualquier momento con la casilla de la parte inferior de la ventana.",
+      remember: "Recordar la contraseña en este ordenador",
+      tabLogin: "Inicio de sesión",
+      language: "Idioma de la interfaz",
+      loginFirst: "Inicie sesión primero.",
+      tabUpload: "Subida",
+      tabDoi: "DOI de Crossref",
+      doiLead: "Encontrar los ítems sin DOI y buscarlos en Crossref (Comprobar: no cambia nada). Después, registrar DOI para las tesis con metadatos completos (Registrar). Pruebe Registrar primero en el sistema de prueba de Crossref.",
+      crSettings: "Configuración de Crossref",
+      crTest: "Sistema de prueba (test.crossref.org): no se publica nada y DSpace no cambia",
+      crLive: "Sistema real: los DOI se registran y se añaden a los ítems en DSpace",
+      crPrefix: "Prefijo DOI",
+      crStem: "Inicio del sufijo DOI",
+      crUser: "Usuario de Crossref",
+      crPassword: "Contraseña de Crossref",
+      crDepositor: "Nombre del depositante",
+      crEmail: "Correo del depositante",
+      crInstitution: "Institución (para tesis)",
+      save: "Guardar",
+      saved: "Guardado.",
+      scope: "Ítems de",
+      wholeRepo: "todo el repositorio",
+      kinds: "Qué ítems",
+      kAll: "Todos",
+      kArticles: "Solo artículos",
+      kTheses: "Solo tesis",
+      check: "Comprobar",
+      register: "Registrar DOI",
+      atMost: "como máximo",
+      saveReport: "Guardar informe (CSV)",
+      settingsMissing: "Rellene y guarde primero la configuración de Crossref.",
+      depositing: "Enviando a Crossref…",
+      waitingCr: "Esperando el resultado de Crossref (puede tardar unos minutos)…",
+      st_has_doi: "ya tiene DOI",
+      st_match: "encontrado en Crossref",
+      st_possible: "quizá en Crossref (revisar a mano)",
+      st_none: "no está en Crossref",
+      st_ready: "listo para un DOI",
+      st_not_ready: "falta",
+      st_unsupported: "tipo aún no admitido",
+      st_lookup_failed: "falló la búsqueda en Crossref",
+      st_registered: "DOI registrado",
+      st_test_ok: "aceptado por el sistema de prueba",
+      st_failed: "falló",
+      st_pending: "Crossref no ha terminado",
+      regLimit: "Tesis que registrar, como máximo",
+      checkNote: "Comprobar: no se cambia nada, ni en Crossref ni en DSpace.",
+      registerOn: "Registrar en",
+      st_uncatalogued: "subido, aún sin catalogar (sin autor; el título es el nombre del archivo)",
+      st_unknown_type: "sin dc.type, y no parece una tesis",
+      crExample: (d: string) => `Los DOI tendrán la forma ${d}`,
+      itemNofM: (i: number, n: number) => `Ítem ${i} de ${n}`,
+      confirmLive: (n: number) => `¿Registrar hasta ${n} DOI en el sistema real de Crossref y añadirlos a los ítems en DSpace? Los DOI son permanentes.`,
     },
     pt: {
       lead: "Envia todos os ficheiros de uma pasta para uma coleção DSpace. Cada item recebe o nome do ficheiro como título e a data de modificação do ficheiro como descrição. Num PDF, o ano e a faculdade escritos nas suas propriedades (Assunto e Palavras-chave) também são mantidos. Se o formulário da coleção exigir uma data e um tipo, são preenchidos provisoriamente com 2211 e «Other», a corrigir mais tarde.",
@@ -156,6 +312,58 @@
       consentLead: "A aplicação pode enviar dados de utilização? Isso ajuda-nos a verificar se os envios funcionam e a corrigir problemas mais cedo.",
       consentYes: "Sim, enviar dados de utilização", consentNo: "Não, obrigado",
       consentNote: "Pode alterar esta opção a qualquer momento na caixa no fundo da janela.",
+      remember: "Memorizar a palavra-passe neste computador",
+      tabLogin: "Sessão",
+      language: "Idioma da interface",
+      loginFirst: "Inicie sessão primeiro.",
+      tabUpload: "Envio",
+      tabDoi: "DOI Crossref",
+      doiLead: "Encontrar os itens sem DOI e procurá-los no Crossref (Verificar: não altera nada). Depois, registar DOI para as teses com metadados completos (Registar). Experimente Registar primeiro no sistema de teste do Crossref.",
+      crSettings: "Definições do Crossref",
+      crTest: "Sistema de teste (test.crossref.org): nada é publicado e o DSpace não é alterado",
+      crLive: "Sistema real: os DOI são registados e acrescentados aos itens no DSpace",
+      crPrefix: "Prefixo DOI",
+      crStem: "Início do sufixo DOI",
+      crUser: "Utilizador do Crossref",
+      crPassword: "Palavra-passe do Crossref",
+      crDepositor: "Nome do depositante",
+      crEmail: "E-mail do depositante",
+      crInstitution: "Instituição (para teses)",
+      save: "Guardar",
+      saved: "Guardado.",
+      scope: "Itens de",
+      wholeRepo: "todo o repositório",
+      kinds: "Que itens",
+      kAll: "Todos",
+      kArticles: "Só artigos",
+      kTheses: "Só teses",
+      check: "Verificar",
+      register: "Registar DOI",
+      atMost: "no máximo",
+      saveReport: "Guardar relatório (CSV)",
+      settingsMissing: "Preencha e guarde primeiro as definições do Crossref.",
+      depositing: "A enviar para o Crossref…",
+      waitingCr: "À espera do resultado do Crossref (pode demorar alguns minutos)…",
+      st_has_doi: "já tem DOI",
+      st_match: "encontrado no Crossref",
+      st_possible: "talvez no Crossref (verificar à mão)",
+      st_none: "não está no Crossref",
+      st_ready: "pronto para um DOI",
+      st_not_ready: "falta",
+      st_unsupported: "tipo ainda não suportado",
+      st_lookup_failed: "falhou a pesquisa no Crossref",
+      st_registered: "DOI registado",
+      st_test_ok: "aceite pelo sistema de teste",
+      st_failed: "falhou",
+      st_pending: "o Crossref não terminou",
+      regLimit: "Teses a registar, no máximo",
+      checkNote: "Verificar: nada é alterado, nem no Crossref nem no DSpace.",
+      registerOn: "Registar em",
+      st_uncatalogued: "enviado, ainda não catalogado (sem autor; o título é o nome do ficheiro)",
+      st_unknown_type: "sem dc.type, e não parece uma tese",
+      crExample: (d: string) => `Os DOI terão a forma ${d}`,
+      itemNofM: (i: number, n: number) => `Item ${i} de ${n}`,
+      confirmLive: (n: number) => `Registar até ${n} DOI no sistema real do Crossref e acrescentá-los aos itens no DSpace? Os DOI são permanentes.`,
     },
     sw: {
       lead: "Hupakia kila faili lililo kwenye folda kwenye mkusanyiko wa DSpace. Kila kipengele hupewa jina la faili kama kichwa na tarehe ya mwisho faili lilipobadilishwa kama maelezo. Kwa PDF, mwaka na kitivo vilivyoandikwa kwenye sifa zake (Subject na Keywords) huhifadhiwa pia. Ikiwa fomu ya mkusanyiko inahitaji tarehe na aina, zinajazwa kwa muda kama 2211 na \"Other\", ili zirekebishwe baadaye.",
@@ -190,6 +398,58 @@
       consentLead: "Je, programu inaweza kutuma data ya matumizi? Hii inatusaidia kuona kama upakiaji unafanya kazi, na kurekebisha matatizo mapema.",
       consentYes: "Ndiyo, tuma data ya matumizi", consentNo: "Hapana, asante",
       consentNote: "Unaweza kubadilisha hili wakati wowote kwa kisanduku kilicho chini ya dirisha.",
+      remember: "Kumbuka nenosiri kwenye kompyuta hii",
+      tabLogin: "Ingia",
+      language: "Lugha ya kiolesura",
+      loginFirst: "Ingia kwanza.",
+      tabUpload: "Pakia",
+      tabDoi: "DOI za Crossref",
+      doiLead: "Tafuta vipengele visivyo na DOI na uvitafute kwenye Crossref (Hakiki: haibadilishi chochote). Kisha sajili DOI kwa tasnifu zenye metadata kamili (Sajili). Jaribu Sajili kwanza kwenye mfumo wa majaribio wa Crossref.",
+      crSettings: "Mipangilio ya Crossref",
+      crTest: "Mfumo wa majaribio (test.crossref.org): hakuna kinachochapishwa na DSpace haibadilishwi",
+      crLive: "Mfumo halisi: DOI husajiliwa na kuongezwa kwenye vipengele katika DSpace",
+      crPrefix: "Kiambishi awali cha DOI",
+      crStem: "Mwanzo wa kiambishi tamati cha DOI",
+      crUser: "Jina la mtumiaji la Crossref",
+      crPassword: "Nenosiri la Crossref",
+      crDepositor: "Jina la mwasilishaji",
+      crEmail: "Barua pepe ya mwasilishaji",
+      crInstitution: "Taasisi (kwa tasnifu)",
+      save: "Hifadhi",
+      saved: "Imehifadhiwa.",
+      scope: "Vipengele katika",
+      wholeRepo: "hazina yote",
+      kinds: "Vipengele vipi",
+      kAll: "Vyote",
+      kArticles: "Makala pekee",
+      kTheses: "Tasnifu pekee",
+      check: "Hakiki",
+      register: "Sajili DOI",
+      atMost: "kwa kiwango cha juu",
+      saveReport: "Hifadhi ripoti (CSV)",
+      settingsMissing: "Jaza na uhifadhi mipangilio ya Crossref kwanza.",
+      depositing: "Inatuma kwa Crossref…",
+      waitingCr: "Inasubiri matokeo ya Crossref (inaweza kuchukua dakika chache)…",
+      st_has_doi: "tayari ina DOI",
+      st_match: "imepatikana kwenye Crossref",
+      st_possible: "huenda iko kwenye Crossref (hakiki mwenyewe)",
+      st_none: "haiko kwenye Crossref",
+      st_ready: "tayari kwa DOI",
+      st_not_ready: "inakosa",
+      st_unsupported: "aina bado haitumiki",
+      st_lookup_failed: "utafutaji wa Crossref umeshindwa",
+      st_registered: "DOI imesajiliwa",
+      st_test_ok: "imekubaliwa na mfumo wa majaribio",
+      st_failed: "imeshindwa",
+      st_pending: "Crossref haijamaliza",
+      regLimit: "Tasnifu za kusajili, kwa kiwango cha juu",
+      checkNote: "Hakiki: hakuna kinachobadilishwa, wala kwenye Crossref wala kwenye DSpace.",
+      registerOn: "Sajili kwenye",
+      st_uncatalogued: "imepakiwa, bado haijaorodheshwa (hakuna mwandishi; kichwa ni jina la faili)",
+      st_unknown_type: "hakuna dc.type, na haionekani kuwa tasnifu",
+      crExample: (d: string) => `DOI zitakuwa kama ${d}`,
+      itemNofM: (i: number, n: number) => `Kipengele ${i} kati ya ${n}`,
+      confirmLive: (n: number) => `Sajili hadi DOI ${n} kwenye mfumo halisi wa Crossref na uziongeze kwenye vipengele katika DSpace? DOI ni za kudumu.`,
     },
     ar: {
       lead: "يرفع كل ملفات مجلد إلى مجموعة في DSpace. يأخذ كل عنصر اسم الملف عنوانًا له، وتاريخ آخر تعديل للملف وصفًا له. وفي ملفات PDF، يُحتفظ أيضًا بالسنة والكلية المكتوبتين في خصائص الملف (الموضوع والكلمات المفتاحية). إذا تطلّب نموذج المجموعة تاريخًا ونوعًا، يُملآن مؤقتًا بالقيمتين 2211 و\"Other\" لتصحيحهما لاحقًا.",
@@ -224,6 +484,58 @@
       consentLead: "هل يمكن للتطبيق إرسال بيانات الاستخدام؟ يساعدنا ذلك على التحقق من أن عمليات الرفع تعمل، وعلى إصلاح المشكلات بسرعة أكبر.",
       consentYes: "نعم، أرسل بيانات الاستخدام", consentNo: "لا، شكرًا",
       consentNote: "يمكنك تغيير ذلك في أي وقت من خلال المربع أسفل النافذة.",
+      remember: "تذكّر كلمة المرور على هذا الحاسوب",
+      tabLogin: "تسجيل الدخول",
+      language: "لغة الواجهة",
+      loginFirst: "سجّل الدخول أولًا.",
+      tabUpload: "الرفع",
+      tabDoi: "معرّفات DOI من Crossref",
+      doiLead: "ابحث عن العناصر التي ليس لها معرّف DOI وابحث عنها في Crossref (تحقّق: لا يغيّر شيئًا). ثم سجّل معرّفات DOI للأطروحات المكتملة البيانات الوصفية (تسجيل). جرّب التسجيل أولًا على نظام الاختبار في Crossref.",
+      crSettings: "إعدادات Crossref",
+      crTest: "نظام الاختبار (test.crossref.org): لا يُنشر شيء ولا يتغيّر DSpace",
+      crLive: "النظام الفعلي: تُسجَّل معرّفات DOI وتُضاف إلى العناصر في DSpace",
+      crPrefix: "بادئة DOI",
+      crStem: "بداية لاحقة DOI",
+      crUser: "اسم مستخدم Crossref",
+      crPassword: "كلمة مرور Crossref",
+      crDepositor: "اسم المودِع",
+      crEmail: "البريد الإلكتروني للمودِع",
+      crInstitution: "المؤسسة (للأطروحات)",
+      save: "حفظ",
+      saved: "تم الحفظ.",
+      scope: "العناصر في",
+      wholeRepo: "المستودع كله",
+      kinds: "أي العناصر",
+      kAll: "الكل",
+      kArticles: "المقالات فقط",
+      kTheses: "الأطروحات فقط",
+      check: "تحقّق",
+      register: "تسجيل معرّفات DOI",
+      atMost: "بحدّ أقصى",
+      saveReport: "حفظ التقرير (CSV)",
+      settingsMissing: "املأ إعدادات Crossref واحفظها أولًا.",
+      depositing: "جارٍ الإرسال إلى Crossref…",
+      waitingCr: "في انتظار نتيجة Crossref (قد يستغرق ذلك بضع دقائق)…",
+      st_has_doi: "لديه معرّف DOI بالفعل",
+      st_match: "موجود في Crossref",
+      st_possible: "ربما موجود في Crossref (تحقّق يدويًا)",
+      st_none: "غير موجود في Crossref",
+      st_ready: "جاهز لمعرّف DOI",
+      st_not_ready: "ينقصه",
+      st_unsupported: "النوع غير مدعوم بعد",
+      st_lookup_failed: "فشل البحث في Crossref",
+      st_registered: "تم تسجيل DOI",
+      st_test_ok: "قبِله نظام الاختبار",
+      st_failed: "فشل",
+      st_pending: "لم ينتهِ Crossref بعد",
+      regLimit: "عدد الأطروحات المراد تسجيلها، بحدّ أقصى",
+      checkNote: "تحقّق: لا يتغيّر شيء، لا في Crossref ولا في DSpace.",
+      registerOn: "التسجيل على",
+      st_uncatalogued: "مرفوع، ولم يُفهرس بعد (لا مؤلف؛ العنوان هو اسم الملف)",
+      st_unknown_type: "لا يوجد dc.type، ولا يبدو أنه أطروحة",
+      crExample: (d: string) => `ستكون معرّفات DOI بالشكل ${d}`,
+      itemNofM: (i: number, n: number) => `العنصر ${i} من ${n}`,
+      confirmLive: (n: number) => `هل تريد تسجيل ما يصل إلى ${n} من معرّفات DOI على نظام Crossref الفعلي وإضافتها إلى العناصر في DSpace؟ معرّفات DOI دائمة.`,
     },
   };
   type Lang = keyof typeof T;
@@ -254,10 +566,18 @@
     return { raw };
   }
 
-  // remembered between runs (never the password)
+  // remembered between runs, in the app's settings file (prefs.json; the password only if
+  // "Remember the password" is ticked); older versions kept server and email in localStorage
   let base = $state(localStorage.getItem("base") ?? "https://repository.ub.edu.bi");
   let user = $state(localStorage.getItem("user") ?? "");
   let password = $state("");
+  let remember = $state(true);
+  type CrossrefPrefs = { live: boolean; prefix: string; stem: string; user: string; password: string;
+                         depositor_name: string; email: string; institution: string };
+  type Prefs = { dspace: { base: string; user: string; password: string; remember: boolean }; crossref: CrossrefPrefs };
+  let prefs = $state<Prefs | null>(null);
+  let cr = $state<CrossrefPrefs>({ live: false, prefix: "", stem: "ubgsm", user: "", password: "", depositor_name: "", email: "", institution: "Université du Burundi" });
+  let crSaved = $state(false);
   let account = $state<Account | null>(null);
   let collection = $state(localStorage.getItem("collection") ?? "");
   let folder = $state(localStorage.getItem("folder") ?? "");
@@ -326,6 +646,15 @@
   }
 
   onMount(() => {
+    invoke<Prefs>("get_prefs").then((p) => {
+      prefs = p;
+      if (p.dspace.base) base = p.dspace.base;
+      if (p.dspace.user) user = p.dspace.user;
+      if (p.dspace.password) password = p.dspace.password;
+      remember = p.dspace.remember || !p.dspace.base;
+      cr = { ...cr, ...p.crossref };
+    }).catch(() => {});
+    const unDoi = listen<DoiRow>("doi", (e) => onDoi(e.payload));
     getVersion().then((v) => (appVersion = v)).catch(() => {});
     check().then((u) => (update = u)).catch(() => {}); // offline or no release yet: say nothing
     const un = listen<Progress>("progress", (e) => {
@@ -338,7 +667,7 @@
         rescan();
       }
     });
-    return () => { un.then((f) => f()); };
+    return () => { un.then((f) => f()); unDoi.then((f) => f()); };
   });
 
   // DSpace's public demo and its published administrator account
@@ -363,6 +692,8 @@
       account = await invoke<Account>("login", { base, user, password });
       localStorage.setItem("base", base);
       localStorage.setItem("user", user);
+      await savePrefs();
+      mode = lastTab();
       if (!account.collections.some((c) => c.uuid === collection)) collection = account.collections[0]?.uuid ?? "";
       if (account.collections.length === 0)
         message = { key: "noCollections" };
@@ -371,6 +702,90 @@
       message = fromError(err);
     } finally {
       busy = false;
+    }
+  }
+
+  async function savePrefs() {
+    const p: Prefs = { dspace: { base, user, password: remember ? password : "", remember }, crossref: { ...cr } };
+    await invoke("set_prefs", { prefs: p });
+    prefs = p;
+  }
+
+  // DOIs: Check (read-only) and Register, over a collection or the whole repository
+  type Found = { verdict: string; similarity: number; doi: string; title: string; type: string; container: string; year: string };
+  type DoiRow = { index: number; total: number; handle: string; title: string; kind: string; status: string;
+                  doi: string | null; detail: string | null; found: Found | null };
+  // tabs: Login, Upload, Crossref DOI. The app starts on Login; after login it goes to the
+  // work tab used last
+  let mode = $state<"login" | "upload" | "doi">("login");
+  const lastTab = () => (localStorage.getItem("mode") === "doi" ? "doi" : "upload");
+  $effect(() => { if (mode !== "login") localStorage.setItem("mode", mode); });
+  let doiScope = $state("");
+  let doiKinds = $state("all");
+  let doiLimit = $state(20);
+  let doiRunning = $state(false);
+  let doiRows = $state<DoiRow[]>([]);
+  let doiCurrent = $state<DoiRow | null>(null);
+  let doiCounts = $state<Record<string, number>>({});
+  let doiReport = $state("");
+  // what the shown results are from: a Check, or a Register on the test or live system
+  let doiAction = $state<{ kind: "check" | "register"; live: boolean } | null>(null);
+  const ITEM_STATUS = ["has_doi", "match", "possible", "none", "ready", "not_ready", "unsupported", "uncatalogued", "unknown_type", "lookup_failed",
+                       "registered", "test_ok", "failed", "pending"];
+  const stLabel = (st: string) => (t as Record<string, unknown>)["st_" + st] as string ?? st;
+  let crMissing = $derived(!/^10\.[^/]+$/.test(cr.prefix.trim()) || !cr.user.trim() || !cr.password || !cr.depositor_name.trim()
+                           || !cr.email.trim() || !cr.institution.trim());
+  let crExampleDoi = $derived(`${cr.prefix.trim() || "10.xxxxx"}/${cr.stem.trim() ? cr.stem.trim() + "." : ""}1095`);
+
+  function onDoi(r: DoiRow) {
+    if (ITEM_STATUS.includes(r.status)) {
+      // during Register, an item is first listed as "ready" and then replaced by its result
+      const i = r.status !== "ready" ? doiRows.findIndex((x) => x.handle === r.handle && x.status === "ready") : -1;
+      if (i >= 0) {
+        doiRows.splice(i, 1);
+        doiCounts.ready = Math.max(0, (doiCounts.ready ?? 1) - 1);
+      }
+      doiRows = [r, ...doiRows].slice(0, 400);
+      doiCounts[r.status] = (doiCounts[r.status] ?? 0) + 1;
+    }
+    doiCurrent = r;
+    if (r.status === "finished" || r.status === "cancelled") doiRunning = false;
+  }
+
+  async function saveCrossref() {
+    await savePrefs();
+    crSaved = true;
+    setTimeout(() => (crSaved = false), 2500);
+  }
+
+  async function doiRun(kind: "check" | "register") {
+    message = null;
+    if (kind === "register") {
+      if (crMissing) { message = { key: "settingsMissing" }; return; }
+      if (cr.live && !confirm(t.confirmLive(doiLimit))) return;
+      await savePrefs();
+    }
+    doiRunning = true; doiRows = []; doiCounts = {}; doiReport = ""; doiCurrent = null;
+    doiAction = { kind, live: cr.live };
+    try {
+      const scope = doiScope || null;
+      const res = kind === "check"
+        ? await invoke<{ counts: Record<string, number>; report: string }>("doi_check", { scope, kinds: doiKinds })
+        : await invoke<{ counts: Record<string, number>; report: string }>("doi_register", { scope, limit: Math.max(1, Math.floor(Number(doiLimit) || 1)), live: cr.live });
+      doiCounts = res.counts;
+      doiReport = res.report;
+    } catch (err) {
+      message = fromError(err);
+    } finally {
+      doiRunning = false;
+    }
+  }
+
+  async function saveReport() {
+    const name = doiReport.split(/[\\/]/).pop() || "doi-report.csv";
+    const dest = await save({ defaultPath: name, filters: [{ name: "CSV", extensions: ["csv"] }] });
+    if (dest) {
+      try { await invoke("doi_save_report", { dest }); } catch (err) { message = fromError(err); }
     }
   }
 
@@ -409,15 +824,18 @@
   }
 </script>
 
+{#snippet langMenu()}
+  <select class="lang" aria-label="Language / Langue / Idioma / Lugha / اللغة" value={lang}
+          onchange={(e) => setLang((e.currentTarget as HTMLSelectElement).value as Lang)}>
+    {#each LANGS as l}<option value={l.code} lang={l.code}>{l.name}</option>{/each}
+  </select>
+{/snippet}
+
 <main>
   <div class="row between">
     <h1>DSpace Upload</h1>
-    <select class="lang" aria-label="Language / Langue / Idioma / Lugha / اللغة" value={lang}
-            onchange={(e) => setLang((e.currentTarget as HTMLSelectElement).value as Lang)}>
-      {#each LANGS as l}<option value={l.code} lang={l.code}>{l.name}</option>{/each}
-    </select>
+    {#if consent === null}{@render langMenu()}{/if}
   </div>
-  <p class="lead">{t.lead}</p>
 
   {#if consent === null}
   <div class="card consent">
@@ -443,27 +861,46 @@
     </div>
   {/if}
 
-  {#if !account}
-    <form class="card" onsubmit={login}>
-      <div class="presets">
-        <span class="dim">{t.quick}</span>
-        <button type="button" onclick={useUB} disabled={busy}>{t.ub}</button>
-        <button type="button" onclick={useDemo} disabled={busy}>{t.demo}</button>
-      </div>
-      <label>{t.repository} <input bind:value={base} placeholder="https://repository.example.org" required dir="ltr" /></label>
-      <label>{t.email} <input bind:value={user} type="email" autocomplete="username" required dir="ltr" /></label>
-      <label>{t.password} <input bind:value={password} type="password" autocomplete="current-password" required dir="ltr" /></label>
-      <div class="row">
-        <button type="submit" class="primary" disabled={busy}>{busy ? t.connecting : t.login}</button>
-      </div>
-      <p class="hint">{t.demoHint}</p>
-    </form>
-  {:else}
+  <nav class="tabs">
+    <button class:active={mode === "login"} onclick={() => (mode = "login")}>{t.tabLogin}</button>
+    <button class:active={mode === "upload"} onclick={() => (mode = "upload")} disabled={doiRunning}>{t.tabUpload}</button>
+    <button class:active={mode === "doi"} onclick={() => (mode = "doi")} disabled={running}>{t.tabDoi}</button>
+  </nav>
+
+  {#if mode === "login"}
     <section class="card">
-      <div class="row between">
-        <span>{t.loggedInAs} <strong>{account.name}</strong> (<bdi dir="ltr">{account.email}</bdi>)</span>
-        <button class="link" onclick={() => { account = null; scan = null; }} disabled={running}>{t.logout}</button>
-      </div>
+      <label class="row">{t.language} {@render langMenu()}</label>
+      {#if !account}
+      <form class="grid" onsubmit={login}>
+        <div class="presets">
+          <span class="dim">{t.quick}</span>
+          <button type="button" onclick={useUB} disabled={busy}>{t.ub}</button>
+          <button type="button" onclick={useDemo} disabled={busy}>{t.demo}</button>
+        </div>
+        <label>{t.repository} <input bind:value={base} placeholder="https://repository.example.org" required dir="ltr" /></label>
+        <label>{t.email} <input bind:value={user} type="email" autocomplete="username" required dir="ltr" /></label>
+        <label>{t.password} <input bind:value={password} type="password" autocomplete="current-password" required dir="ltr" /></label>
+        <label class="check"><input type="checkbox" bind:checked={remember} /> {t.remember}</label>
+        <div class="row">
+          <button type="submit" class="primary" disabled={busy}>{busy ? t.connecting : t.login}</button>
+        </div>
+        <p class="hint">{t.demoHint}</p>
+      </form>
+      {:else}
+        <div class="row between">
+          <span>{t.loggedInAs} <strong>{account.name}</strong> (<bdi dir="ltr">{account.email}</bdi>)</span>
+          <button class="link" onclick={() => { account = null; scan = null; }} disabled={running || doiRunning}>{t.logout}</button>
+        </div>
+      {/if}
+    </section>
+  {:else if !account}
+    <section class="card">
+      <p class="summary">{t.loginFirst}</p>
+      <div class="row"><button class="primary" onclick={() => (mode = "login")}>{t.tabLogin}</button></div>
+    </section>
+  {:else if mode === "upload"}
+    <p class="lead">{t.lead}</p>
+    <section class="card">
 
       <label>{t.collection}
         <select bind:value={collection} onchange={rescan} disabled={running || account.collections.length === 0}>
@@ -516,6 +953,89 @@
               {:else if p.status === "repaired"}✓ <bdi dir="ltr">{p.file}</bdi> → <bdi dir="ltr">{p.handle ?? t.noHandle}</bdi> <span class="dim">({t.repaired}) {p.seconds} s</span>
               {:else if p.status === "exists"}= <bdi dir="ltr">{p.file}</bdi>: <span class="dim">{t.exists}</span>
               {:else}✗ <bdi dir="ltr">{p.file}</bdi>: <bdi dir="ltr">{p.error}</bdi>{/if}
+            </li>
+          {/each}
+        </ul>
+      </section>
+    {/if}
+    {:else}
+    <section class="card">
+      <p class="hint">{t.doiLead}</p>
+      <details open={crMissing}>
+        <summary>{t.crSettings}</summary>
+        <div class="grid">
+          <label class="check"><input type="radio" name="crsys" value={false} bind:group={cr.live} /> {t.crTest}</label>
+          <label class="check"><input type="radio" name="crsys" value={true} bind:group={cr.live} /> <strong>{t.crLive}</strong></label>
+          <label>{t.crPrefix} <input bind:value={cr.prefix} placeholder="10.12345" dir="ltr" /></label>
+          <label>{t.crStem} <input bind:value={cr.stem} placeholder="ubgsm" dir="ltr" /></label>
+          <p class="hint">{t.crExample(crExampleDoi)}</p>
+          <label>{t.crUser} <input bind:value={cr.user} autocomplete="off" dir="ltr" /></label>
+          <label>{t.crPassword} <input bind:value={cr.password} type="password" autocomplete="off" dir="ltr" /></label>
+          <label>{t.crDepositor} <input bind:value={cr.depositor_name} /></label>
+          <label>{t.crEmail} <input bind:value={cr.email} type="email" dir="ltr" /></label>
+          <label>{t.crInstitution} <input bind:value={cr.institution} /></label>
+          <div class="row"><button onclick={saveCrossref} disabled={doiRunning}>{t.save}</button>{#if crSaved}<span class="dim">{t.saved}</span>{/if}</div>
+        </div>
+      </details>
+
+      <label>{t.scope}
+        <select bind:value={doiScope} disabled={doiRunning}>
+          <option value="">{t.wholeRepo}</option>
+          {#each account.collections as c}<option value={c.uuid}>{c.name}</option>{/each}
+        </select>
+      </label>
+      <label>{t.kinds}
+        <select bind:value={doiKinds} disabled={doiRunning}>
+          <option value="all">{t.kAll}</option>
+          <option value="articles">{t.kArticles}</option>
+          <option value="theses">{t.kTheses}</option>
+        </select>
+      </label>
+      {#if !doiRunning}
+        <div class="row wrap">
+          <button onclick={() => doiRun("check")}>{t.check}</button>
+          <span class="dim">{t.checkNote}</span>
+        </div>
+        <div class="row wrap">
+          <button class={cr.live ? "danger" : "primary"} onclick={() => doiRun("register")}>{t.register}</button>
+          <label class="check">{t.regLimit} <input class="num" type="number" min="1" max="1000" bind:value={doiLimit} /></label>
+        </div>
+        <p class={cr.live ? "warn" : "hint"}>{cr.live ? t.crLive : t.crTest}</p>
+      {:else}
+        <div class="row"><button class="danger" onclick={stop}>{t.stop}</button></div>
+      {/if}
+    </section>
+
+    {#if doiCurrent || doiRows.length}
+      <section class="card">
+        {#if doiAction}
+          <p class={doiAction.kind === "register" && doiAction.live ? "warn" : "summary"}><strong>
+            {#if doiAction.kind === "check"}{t.checkNote}
+            {:else}{t.registerOn} {doiAction.live ? "doi.crossref.org" : "test.crossref.org"}: {doiAction.live ? t.crLive : t.crTest}{/if}
+          </strong></p>
+        {/if}
+        {#if doiRunning && doiCurrent}
+          <p class="summary">
+            {#if doiCurrent.status === "depositing"}{t.depositing}
+            {:else if doiCurrent.status === "waiting"}{t.waitingCr}
+            {:else if doiCurrent.total}{t.itemNofM(doiCurrent.index, doiCurrent.total)} <bdi>{doiCurrent.title}</bdi>{/if}
+          </p>
+        {/if}
+        <p class="summary">
+          {#each Object.entries(doiCounts).filter(([, n]) => n > 0) as [st, n]}<span class="chip {st}">{stLabel(st)}: {n}</span> {/each}
+        </p>
+        {#if doiReport && !doiRunning}<div class="row"><button onclick={saveReport}>{t.saveReport}</button></div>{/if}
+        <ul class="log">
+          {#each doiRows as r}
+            <li class={r.status === "failed" || r.status === "lookup_failed" ? "error" : ""}>
+              <bdi dir="ltr">{r.handle}</bdi> <span class="dim">({r.kind})</span> <bdi>{r.title}</bdi>:
+              <strong>{stLabel(r.status)}</strong>
+              {#if r.doi}
+                {#if r.status === "test_ok" || r.status === "ready" || r.status === "pending"}<bdi dir="ltr">{r.doi}</bdi>
+                {:else}<a href={"https://doi.org/" + r.doi} dir="ltr" onclick={(e) => { e.preventDefault(); openUrl("https://doi.org/" + r.doi).catch(() => {}); }}>{r.doi}</a>{/if}
+              {/if}
+              {#if r.found && r.status !== "has_doi"}<span class="dim">({r.found.type}{r.found.container ? ", " + r.found.container : ""}{r.found.year ? ", " + r.found.year : ""})</span>{/if}
+              {#if r.detail}<span class="dim"><bdi dir="ltr">{r.detail}</bdi></span>{/if}
             </li>
           {/each}
         </ul>
@@ -589,6 +1109,16 @@
   .footer a { color: #1f5fbf; text-decoration: none; }
   .consent h2 { font-size: 18px; margin: 0; }
   .consent p { margin: 0; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .tabs button.active { background: #1f5fbf; border-color: #1f5fbf; color: #fff; }
+  .grid { display: grid; gap: 10px; margin-top: 10px; }
+  details summary { cursor: pointer; font-weight: 500; }
+  .wrap { flex-wrap: wrap; }
+  input.num { width: 5em; }
+  .chip { display: inline-block; background: #eef0f3; border-radius: 10px; padding: 1px 8px; margin: 2px 2px 2px 0; font-size: 13px; }
+  .chip.registered, .chip.test_ok, .chip.ready { background: #e3f4e8; }
+  .chip.failed, .chip.lookup_failed { background: #fde7e5; }
+  .chip.match, .chip.possible { background: #fff3d6; }
   .check { display: inline-flex; gap: 6px; align-items: center; font-weight: normal; }
   .check input { margin: 0; }
   .message { background: #fff7e0; border: 1px solid #ecd48a; padding: 10px 12px; border-radius: 6px; }

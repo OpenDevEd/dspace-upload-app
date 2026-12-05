@@ -10,7 +10,10 @@
 //! examples/dspace-upload.py) makes runs resumable, and files whose title is
 //! already in the collection are skipped.
 
+pub mod crossref;
+mod doi;
 pub mod dspace;
+pub mod prefs;
 pub mod pdfmeta;
 pub mod telemetry;
 
@@ -33,16 +36,18 @@ const PLACEHOLDER_DATE: &str = "2211";
 const PLACEHOLDER_TYPE: &str = "Other";
 
 #[derive(Default)]
-struct AppState {
+pub(crate) struct AppState {
     ds: Mutex<Option<DSpace>>,
     cancel: Arc<AtomicBool>,
+    /// the last DOI report written (for "Save report")
+    last_report: std::sync::Mutex<Option<PathBuf>>,
     /// Some((installation id, language)) while "Enable telemetry" is ticked
     tele: std::sync::Mutex<Option<(String, String)>>,
 }
 
 impl AppState {
     /// Send a telemetry event if the person has telemetry on (see telemetry.rs).
-    fn tsend(&self, event: &str, mut props: Value) {
+    pub(crate) fn tsend(&self, event: &str, mut props: Value) {
         let Some((install, lang)) = self.tele.lock().ok().and_then(|t| t.clone()) else { return };
         props["lang"] = lang.into();
         telemetry::send(event, &install, props);
@@ -208,7 +213,7 @@ async fn attempt(ds: &mut DSpace, existing: &HashMap<String, String>, collection
 }
 
 /// Sleep for `secs`, but give up early (false) if the person presses Stop.
-async fn wait(cancel: &AtomicBool, secs: u64) -> bool {
+pub(crate) async fn wait(cancel: &AtomicBool, secs: u64) -> bool {
     for _ in 0..secs {
         if cancel.load(Ordering::SeqCst) {
             return false;
@@ -424,7 +429,8 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![login, scan, upload, cancel, set_telemetry])
+        .invoke_handler(tauri::generate_handler![login, scan, upload, cancel, set_telemetry,
+            doi::get_prefs, doi::set_prefs, doi::doi_check, doi::doi_register, doi::doi_save_report])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
