@@ -1,8 +1,9 @@
-//! Usage telemetry to PostHog, only when the person leaves "Enable telemetry" ticked and
-//! the app was built with a token (see build.rs). Fire-and-forget: one event at start and
-//! one per run, a 5-second timeout, failures ignored, nothing queued. Never sent: file
-//! names, titles, folder paths, metadata values, handles, email, password, error text
-//! (only its class). See TELEMETRY.md.
+//! Usage telemetry to PostHog, only after the person has agreed (opt-in) and while
+//! "Enable telemetry" is ticked, and only if the app was built with a token (see build.rs).
+//! Events: app_started, login, one per file, run_finished. They carry personal data
+//! (email, file names, titles, folder paths, error messages); never the password or the
+//! files' contents. Fire-and-forget: a 5-second timeout, failures ignored, nothing
+//! queued. See TELEMETRY.md for the full list of properties.
 
 use serde_json::{json, Value};
 
