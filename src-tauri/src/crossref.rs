@@ -171,7 +171,22 @@ pub fn settings_missing(cfg: &CrossrefPrefs) -> Vec<&'static str> {
             out.push(name);
         }
     }
+    if !cfg.user.trim().is_empty() && !user_ok(&cfg.user) {
+        out.push("user (a personal login is email/role)");
+    }
     out
+}
+
+/// A role name, or a personal login with its role: email/role (or email:role).
+pub fn user_ok(user: &str) -> bool {
+    let id = login_id(&CrossrefPrefs { user: user.to_string(), ..Default::default() });
+    if id.chars().any(char::is_whitespace) {
+        return false;
+    }
+    match id.split_once('/') {
+        Some((email, role)) => !email.is_empty() && !role.is_empty(),
+        None => !id.contains('@'),
+    }
 }
 
 fn esc(s: &str) -> String {
@@ -626,6 +641,9 @@ mod tests {
         assert!(login_refused(&k, 401).contains("ubrole"));
         k.user = "me@example.org".into();
         assert!(login_refused(&k, 401).contains("needs its role"));
+        assert!(!user_ok("me@example.org") && !user_ok("me@example.org/") && !user_ok("me@example.org /role"));
+        assert!(user_ok("me@example.org/role") && user_ok("me@example.org:role") && user_ok("ubrole"));
+        assert!(settings_missing(&k).iter().any(|m| m.starts_with("user")));
         assert_eq!(strip_tags("<html><style>p { color: red }</style><p>Wrong <b>login</b></p><script>x()</script></html>"), "Wrong login");
         let mut i2 = item();
         i2["metadata"]["dc.date.issued"] = json!([{"value": "2019-06-30"}]);
