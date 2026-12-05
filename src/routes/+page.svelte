@@ -106,6 +106,22 @@
       crExample: (d: string) => `DOIs will look like ${d}`,
       itemNofM: (i: number, n: number) => `Item ${i} of ${n}`,
       confirmLive: (n: number) => `Register up to ${n} DOIs on the live Crossref system, and add them to the items in DSpace? DOIs are permanent.`,
+      moreInfo: "More information",
+      iRepository: "The address of the DSpace repository, as you open it in a browser, for example https://repository.ub.edu.bi. The app adds /server/api itself.",
+      iRemember: "The password is saved in the app's settings file on this computer, readable only by your user account. Leave this unticked on a shared computer.",
+      iCollection: "Only the collections this account may submit to are listed. If one is missing, ask the repository administrator for submit rights.",
+      iFolder: "Every file in the folder and its subfolders is uploaded; hidden files (names starting with a dot) are skipped. The app keeps a list of what it has uploaded (.dspace-upload-ledger.jsonl, in the folder) and also checks the collection, so no file is uploaded twice: you can stop and start again at any time.",
+      iCrSystem: "Use the test system first: it checks the records as the live system would, but publishes nothing and does not change DSpace. Switch to the live system only after a test run has succeeded.",
+      iCrPrefix: "Your organisation's DOI prefix, given by Crossref with membership. It starts with 10. (for example 10.12345).",
+      iCrStem: "The start of each DOI after the prefix, to keep these DOIs apart from others under the same prefix. The item's handle number is added: prefix/start.number. A DOI registered on the live system cannot be changed.",
+      iCrUser: "The login for Crossref's deposit system. For a role account, the role name. For a personal account, your email, a slash and the role: me@example.org/myrole.",
+      iCrDepositor: "Who sends the records (a person or the library), as Crossref shows it in its reports.",
+      iCrEmail: "Crossref sends the result of every batch to this address, including any errors.",
+      iCrInstitution: "The awarding institution, written into every thesis record. The faculty or institute in the item's dc.publisher is added as the department.",
+      iScope: "The whole repository, or one of the collections this account may submit to.",
+      iKinds: "The kind comes from the item's dc.type. All kinds can be looked up in Crossref; only theses can be registered at the moment.",
+      iCheck: "Check looks up every item without a DOI in Crossref, by title, authors and year, and writes a report you can save as CSV. \"Found in Crossref\" means a close match: the work probably has a DOI from its publisher already.",
+      iRegLimit: "Register sends at most this many theses per run, in batches of 20, and waits for Crossref's answer to each batch (usually a few minutes). Theses that Crossref seems to know already, or that lack an author, year or handle, are skipped. Start with a small number.",
     },
     fr: {
       lead: `Téléverse chaque fichier d’un dossier dans une collection DSpace. Chaque élément reçoit le nom du fichier comme titre et la date de modification du fichier comme description. Pour un PDF, l’année et la faculté saisies dans ses propriétés (Sujet et Mots-clés) sont aussi conservées. Si le formulaire de la collection exige une date et un type, ils sont fixés à 2211 et «${NB}Other${NB}» comme valeurs provisoires, à corriger plus tard.`,
@@ -192,6 +208,22 @@
       crExample: (d: string) => `Les DOI seront de la forme ${d}`,
       itemNofM: (i: number, n: number) => `Élément ${i} sur ${n}`,
       confirmLive: (n: number) => `Enregistrer jusqu’à ${n} DOI sur le système réel de Crossref et les ajouter aux éléments dans DSpace ? Les DOI sont permanents.`,
+      moreInfo: "Plus d’informations",
+      iRepository: "L’adresse du dépôt DSpace, telle que vous l’ouvrez dans un navigateur, par exemple https://repository.ub.edu.bi. L’application ajoute elle-même /server/api.",
+      iRemember: "Le mot de passe est enregistré dans le fichier de réglages de l’application sur cet ordinateur, lisible seulement par votre compte. Ne cochez pas cette case sur un ordinateur partagé.",
+      iCollection: "Seules les collections dans lesquelles ce compte peut déposer sont proposées. S’il en manque une, demandez les droits de dépôt à l’administrateur du dépôt.",
+      iFolder: "Tous les fichiers du dossier et de ses sous-dossiers sont envoyés ; les fichiers cachés (dont le nom commence par un point) sont ignorés. L’application tient la liste de ce qu’elle a envoyé (.dspace-upload-ledger.jsonl, dans le dossier) et vérifie aussi la collection : aucun fichier n’est envoyé deux fois, vous pouvez arrêter et reprendre à tout moment.",
+      iCrSystem: "Commencez par le système de test : il vérifie les notices comme le système réel, mais ne publie rien et ne modifie pas DSpace. Passez au système réel seulement après un essai réussi.",
+      iCrPrefix: "Le préfixe DOI de votre organisation, attribué par Crossref avec l’adhésion. Il commence par 10. (par exemple 10.12345).",
+      iCrStem: "Le début de chaque DOI après le préfixe, pour distinguer ces DOI des autres sous le même préfixe. Le numéro du handle de l’item est ajouté : préfixe/début.numéro. Un DOI enregistré sur le système réel ne peut plus être modifié.",
+      iCrUser: "L’identifiant du système de dépôt de Crossref. Pour un compte de rôle, le nom du rôle. Pour un compte personnel, votre e-mail, une barre oblique et le rôle : moi@exemple.org/monrole.",
+      iCrDepositor: "Qui envoie les notices (une personne ou la bibliothèque), tel que Crossref l’indique dans ses rapports.",
+      iCrEmail: "Crossref envoie le résultat de chaque lot à cette adresse, y compris les erreurs.",
+      iCrInstitution: "L’établissement qui délivre le diplôme, inscrit dans chaque notice de thèse. La faculté ou l’institut indiqué dans dc.publisher est ajouté comme département.",
+      iScope: "Tout le dépôt, ou l’une des collections dans lesquelles ce compte peut déposer.",
+      iKinds: "Le genre vient du dc.type de l’item. Tous les genres peuvent être recherchés dans Crossref ; pour l’instant, seules les thèses peuvent être enregistrées.",
+      iCheck: "Vérifier recherche dans Crossref chaque item sans DOI, par titre, auteurs et année, et produit un rapport à enregistrer en CSV. « Trouvé dans Crossref » signifie une correspondance proche : l’œuvre a probablement déjà un DOI de son éditeur.",
+      iRegLimit: "Enregistrer envoie au plus ce nombre de thèses par passage, par lots de 20, et attend la réponse de Crossref pour chaque lot (en général quelques minutes). Les thèses que Crossref semble déjà connaître, ou sans auteur, année ou handle, sont ignorées. Commencez par un petit nombre.",
     },
     es: {
       lead: "Sube todos los archivos de una carpeta a una colección de DSpace. Cada ítem recibe el nombre del archivo como título y la fecha de modificación del archivo como descripción. En un PDF, también se conservan el año y la facultad escritos en sus propiedades (Asunto y Palabras clave). Si el formulario de la colección exige una fecha y un tipo, se rellenan provisionalmente con 2211 y «Other», para corregirlos más adelante.",
@@ -278,6 +310,22 @@
       crExample: (d: string) => `Los DOI tendrán la forma ${d}`,
       itemNofM: (i: number, n: number) => `Ítem ${i} de ${n}`,
       confirmLive: (n: number) => `¿Registrar hasta ${n} DOI en el sistema real de Crossref y añadirlos a los ítems en DSpace? Los DOI son permanentes.`,
+      moreInfo: "Más información",
+      iRepository: "La dirección del repositorio DSpace, tal como la abre en un navegador, por ejemplo https://repository.ub.edu.bi. La aplicación añade /server/api por sí misma.",
+      iRemember: "La contraseña se guarda en el archivo de configuración de la aplicación en este ordenador, legible solo por su cuenta de usuario. No marque la casilla en un ordenador compartido.",
+      iCollection: "Solo aparecen las colecciones en las que esta cuenta puede depositar. Si falta alguna, pida permisos de depósito al administrador del repositorio.",
+      iFolder: "Se suben todos los archivos de la carpeta y sus subcarpetas; los archivos ocultos (cuyo nombre empieza por un punto) se omiten. La aplicación lleva una lista de lo que ha subido (.dspace-upload-ledger.jsonl, en la carpeta) y comprueba también la colección, así que ningún archivo se sube dos veces: puede parar y volver a empezar cuando quiera.",
+      iCrSystem: "Use primero el sistema de prueba: comprueba los registros igual que el sistema real, pero no publica nada ni cambia DSpace. Pase al sistema real solo después de una prueba correcta.",
+      iCrPrefix: "El prefijo DOI de su organización, que Crossref asigna con la membresía. Empieza por 10. (por ejemplo 10.12345).",
+      iCrStem: "El inicio de cada DOI tras el prefijo, para distinguir estos DOI de otros con el mismo prefijo. Se añade el número del handle del ítem: prefijo/inicio.número. Un DOI registrado en el sistema real no se puede cambiar.",
+      iCrUser: "El usuario del sistema de depósito de Crossref. Para una cuenta de rol, el nombre del rol. Para una cuenta personal, su correo, una barra y el rol: yo@ejemplo.org/mirol.",
+      iCrDepositor: "Quién envía los registros (una persona o la biblioteca), tal como Crossref lo muestra en sus informes.",
+      iCrEmail: "Crossref envía el resultado de cada lote a esta dirección, incluidos los errores.",
+      iCrInstitution: "La institución que otorga el título, que figura en cada registro de tesis. La facultad o el instituto de dc.publisher se añade como departamento.",
+      iScope: "Todo el repositorio, o una de las colecciones en las que esta cuenta puede depositar.",
+      iKinds: "El tipo viene del dc.type del ítem. Todos los tipos se pueden buscar en Crossref; por ahora solo se pueden registrar tesis.",
+      iCheck: "Comprobar busca en Crossref cada ítem sin DOI, por título, autores y año, y crea un informe que puede guardar en CSV. «Encontrado en Crossref» indica una coincidencia cercana: probablemente la obra ya tiene un DOI de su editorial.",
+      iRegLimit: "Registrar envía como máximo este número de tesis por ejecución, en lotes de 20, y espera la respuesta de Crossref a cada lote (normalmente unos minutos). Se omiten las tesis que Crossref parece conocer ya o que no tienen autor, año o handle. Empiece con un número pequeño.",
     },
     pt: {
       lead: "Envia todos os ficheiros de uma pasta para uma coleção DSpace. Cada item recebe o nome do ficheiro como título e a data de modificação do ficheiro como descrição. Num PDF, o ano e a faculdade escritos nas suas propriedades (Assunto e Palavras-chave) também são mantidos. Se o formulário da coleção exigir uma data e um tipo, são preenchidos provisoriamente com 2211 e «Other», a corrigir mais tarde.",
@@ -364,6 +412,22 @@
       crExample: (d: string) => `Os DOI terão a forma ${d}`,
       itemNofM: (i: number, n: number) => `Item ${i} de ${n}`,
       confirmLive: (n: number) => `Registar até ${n} DOI no sistema real do Crossref e acrescentá-los aos itens no DSpace? Os DOI são permanentes.`,
+      moreInfo: "Mais informações",
+      iRepository: "O endereço do repositório DSpace, tal como o abre num navegador, por exemplo https://repository.ub.edu.bi. A aplicação acrescenta /server/api automaticamente.",
+      iRemember: "A palavra-passe fica guardada no ficheiro de definições da aplicação neste computador, legível apenas pela sua conta de utilizador. Não marque esta opção num computador partilhado.",
+      iCollection: "Só aparecem as coleções em que esta conta pode depositar. Se faltar alguma, peça permissões de depósito ao administrador do repositório.",
+      iFolder: "São enviados todos os ficheiros da pasta e das subpastas; os ficheiros ocultos (cujo nome começa por um ponto) são ignorados. A aplicação mantém uma lista do que enviou (.dspace-upload-ledger.jsonl, na pasta) e verifica também a coleção, por isso nenhum ficheiro é enviado duas vezes: pode parar e recomeçar quando quiser.",
+      iCrSystem: "Use primeiro o sistema de teste: verifica os registos como o sistema real, mas não publica nada nem altera o DSpace. Passe ao sistema real só depois de um teste bem-sucedido.",
+      iCrPrefix: "O prefixo DOI da sua organização, atribuído pelo Crossref com a adesão. Começa por 10. (por exemplo 10.12345).",
+      iCrStem: "O início de cada DOI depois do prefixo, para distinguir estes DOI de outros com o mesmo prefixo. É acrescentado o número do handle do item: prefixo/início.número. Um DOI registado no sistema real não pode ser alterado.",
+      iCrUser: "O utilizador do sistema de depósito do Crossref. Para uma conta de função, o nome da função. Para uma conta pessoal, o seu e-mail, uma barra e a função: eu@exemplo.org/minhafuncao.",
+      iCrDepositor: "Quem envia os registos (uma pessoa ou a biblioteca), tal como o Crossref o mostra nos seus relatórios.",
+      iCrEmail: "O Crossref envia o resultado de cada lote para este endereço, incluindo os erros.",
+      iCrInstitution: "A instituição que confere o grau, escrita em cada registo de tese. A faculdade ou o instituto em dc.publisher é acrescentado como departamento.",
+      iScope: "Todo o repositório, ou uma das coleções em que esta conta pode depositar.",
+      iKinds: "O tipo vem do dc.type do item. Todos os tipos podem ser procurados no Crossref; por agora só as teses podem ser registadas.",
+      iCheck: "Verificar procura no Crossref cada item sem DOI, por título, autores e ano, e cria um relatório que pode guardar em CSV. «Encontrado no Crossref» indica uma correspondência próxima: a obra provavelmente já tem um DOI da sua editora.",
+      iRegLimit: "Registar envia no máximo este número de teses por execução, em lotes de 20, e espera pela resposta do Crossref a cada lote (normalmente alguns minutos). São ignoradas as teses que o Crossref parece já conhecer ou sem autor, ano ou handle. Comece com um número pequeno.",
     },
     sw: {
       lead: "Hupakia kila faili lililo kwenye folda kwenye mkusanyiko wa DSpace. Kila kipengele hupewa jina la faili kama kichwa na tarehe ya mwisho faili lilipobadilishwa kama maelezo. Kwa PDF, mwaka na kitivo vilivyoandikwa kwenye sifa zake (Subject na Keywords) huhifadhiwa pia. Ikiwa fomu ya mkusanyiko inahitaji tarehe na aina, zinajazwa kwa muda kama 2211 na \"Other\", ili zirekebishwe baadaye.",
@@ -450,6 +514,22 @@
       crExample: (d: string) => `DOI zitakuwa kama ${d}`,
       itemNofM: (i: number, n: number) => `Kipengele ${i} kati ya ${n}`,
       confirmLive: (n: number) => `Sajili hadi DOI ${n} kwenye mfumo halisi wa Crossref na uziongeze kwenye vipengele katika DSpace? DOI ni za kudumu.`,
+      moreInfo: "Maelezo zaidi",
+      iRepository: "Anwani ya hazina ya DSpace, kama unavyoifungua kwenye kivinjari, kwa mfano https://repository.ub.edu.bi. Programu inaongeza /server/api yenyewe.",
+      iRemember: "Nenosiri linahifadhiwa kwenye faili la mipangilio la programu kwenye kompyuta hii, na linasomeka na akaunti yako tu. Usichague hili kwenye kompyuta inayotumiwa na watu wengi.",
+      iCollection: "Ni mikusanyiko tu ambayo akaunti hii inaruhusiwa kuwasilisha ndani yake inayoonyeshwa. Ukikosa mmoja, omba ruhusa ya kuwasilisha kwa msimamizi wa hazina.",
+      iFolder: "Kila faili kwenye folda na folda zake ndogo hupakiwa; faili zilizofichwa (majina yanayoanza na nukta) zinarukwa. Programu huweka orodha ya ilichopakia (.dspace-upload-ledger.jsonl, ndani ya folda) na pia hukagua mkusanyiko, kwa hivyo hakuna faili linalopakiwa mara mbili: unaweza kusimamisha na kuanza tena wakati wowote.",
+      iCrSystem: "Tumia mfumo wa majaribio kwanza: unakagua rekodi kama mfumo halisi, lakini hauchapishi chochote wala haubadilishi DSpace. Hamia mfumo halisi tu baada ya jaribio kufanikiwa.",
+      iCrPrefix: "Kiambishi awali cha DOI cha shirika lako, kinachotolewa na Crossref pamoja na uanachama. Kinaanza na 10. (kwa mfano 10.12345).",
+      iCrStem: "Mwanzo wa kila DOI baada ya kiambishi awali, ili kutenganisha DOI hizi na nyingine zenye kiambishi hicho hicho. Namba ya handle ya kipengee huongezwa: kiambishi/mwanzo.namba. DOI iliyosajiliwa kwenye mfumo halisi haiwezi kubadilishwa.",
+      iCrUser: "Jina la kuingia kwenye mfumo wa uwasilishaji wa Crossref. Kwa akaunti ya jukumu, jina la jukumu. Kwa akaunti binafsi, barua pepe yako, mkwaju na jukumu: mimi@mfano.org/jukumulangu.",
+      iCrDepositor: "Anayetuma rekodi (mtu au maktaba), kama Crossref inavyoonyesha kwenye ripoti zake.",
+      iCrEmail: "Crossref hutuma matokeo ya kila kundi kwa anwani hii, pamoja na makosa yoyote.",
+      iCrInstitution: "Taasisi inayotoa shahada, inayoandikwa kwenye kila rekodi ya tasnifu. Kitivo au taasisi iliyo kwenye dc.publisher ya kipengee huongezwa kama idara.",
+      iScope: "Hazina yote, au mmoja wa mikusanyiko ambayo akaunti hii inaruhusiwa kuwasilisha ndani yake.",
+      iKinds: "Aina inatoka kwenye dc.type ya kipengee. Aina zote zinaweza kutafutwa kwenye Crossref; kwa sasa ni tasnifu tu zinazoweza kusajiliwa.",
+      iCheck: "Kagua hutafuta kwenye Crossref kila kipengee kisicho na DOI, kwa kichwa, waandishi na mwaka, na huandika ripoti unayoweza kuhifadhi kama CSV. \"Imepatikana kwenye Crossref\" inamaanisha ulinganifu wa karibu: huenda kazi hiyo tayari ina DOI kutoka kwa mchapishaji wake.",
+      iRegLimit: "Sajili hutuma tasnifu zisizozidi idadi hii kwa kila mzunguko, kwa makundi ya 20, na husubiri jibu la Crossref kwa kila kundi (kwa kawaida dakika chache). Tasnifu ambazo Crossref inaonekana kuzijua tayari, au zisizo na mwandishi, mwaka au handle, zinarukwa. Anza na idadi ndogo.",
     },
     ar: {
       lead: "يرفع كل ملفات مجلد إلى مجموعة في DSpace. يأخذ كل عنصر اسم الملف عنوانًا له، وتاريخ آخر تعديل للملف وصفًا له. وفي ملفات PDF، يُحتفظ أيضًا بالسنة والكلية المكتوبتين في خصائص الملف (الموضوع والكلمات المفتاحية). إذا تطلّب نموذج المجموعة تاريخًا ونوعًا، يُملآن مؤقتًا بالقيمتين 2211 و\"Other\" لتصحيحهما لاحقًا.",
@@ -536,6 +616,22 @@
       crExample: (d: string) => `ستكون معرّفات DOI بالشكل ${d}`,
       itemNofM: (i: number, n: number) => `العنصر ${i} من ${n}`,
       confirmLive: (n: number) => `هل تريد تسجيل ما يصل إلى ${n} من معرّفات DOI على نظام Crossref الفعلي وإضافتها إلى العناصر في DSpace؟ معرّفات DOI دائمة.`,
+      moreInfo: "مزيد من المعلومات",
+      iRepository: "عنوان مستودع DSpace كما تفتحه في المتصفح، مثل https://repository.ub.edu.bi. يضيف التطبيق ‎/server/api‎ بنفسه.",
+      iRemember: "تُحفظ كلمة المرور في ملف إعدادات التطبيق على هذا الحاسوب، ولا يقرؤها إلا حساب المستخدم الخاص بك. لا تحدد هذا الخيار على حاسوب مشترك.",
+      iCollection: "لا تظهر إلا المجموعات التي يحق لهذا الحساب الإيداع فيها. إذا كانت إحداها مفقودة، فاطلب صلاحية الإيداع من مسؤول المستودع.",
+      iFolder: "يُرفع كل ملف في المجلد ومجلداته الفرعية، وتُتخطى الملفات المخفية (التي يبدأ اسمها بنقطة). يحتفظ التطبيق بقائمة بما رفعه (‎.dspace-upload-ledger.jsonl‎ داخل المجلد) ويتحقق من المجموعة أيضًا، فلا يُرفع أي ملف مرتين: يمكنك الإيقاف والاستئناف في أي وقت.",
+      iCrSystem: "استخدم نظام الاختبار أولًا: فهو يتحقق من السجلات كما يفعل النظام الفعلي، لكنه لا ينشر شيئًا ولا يغيّر DSpace. انتقل إلى النظام الفعلي فقط بعد نجاح تجربة على نظام الاختبار.",
+      iCrPrefix: "بادئة DOI الخاصة بمؤسستك، تمنحها Crossref مع العضوية. تبدأ بـ ‎10.‎ (مثل ‎10.12345‎).",
+      iCrStem: "بداية كل DOI بعد البادئة، لتمييز هذه المعرّفات عن غيرها تحت البادئة نفسها. يُضاف رقم الـ handle الخاص بالعنصر: البادئة/البداية.الرقم. لا يمكن تغيير DOI بعد تسجيله على النظام الفعلي.",
+      iCrUser: "اسم الدخول إلى نظام الإيداع في Crossref. لحساب الدور: اسم الدور. للحساب الشخصي: بريدك الإلكتروني ثم شرطة مائلة ثم الدور: ‎me@example.org/myrole‎.",
+      iCrDepositor: "الجهة التي ترسل السجلات (شخص أو المكتبة)، كما تظهر في تقارير Crossref.",
+      iCrEmail: "ترسل Crossref نتيجة كل دفعة إلى هذا العنوان، بما في ذلك أي أخطاء.",
+      iCrInstitution: "المؤسسة المانحة للشهادة، وتُكتب في كل سجل أطروحة. وتُضاف الكلية أو المعهد الوارد في dc.publisher للعنصر بوصفه القسم.",
+      iScope: "المستودع كله، أو إحدى المجموعات التي يحق لهذا الحساب الإيداع فيها.",
+      iKinds: "يُؤخذ النوع من dc.type للعنصر. يمكن البحث عن كل الأنواع في Crossref، أما التسجيل فمتاح للأطروحات فقط حاليًا.",
+      iCheck: "يبحث «تحقق» في Crossref عن كل عنصر بلا DOI، بالعنوان والمؤلفين والسنة، ويُعدّ تقريرًا يمكنك حفظه بصيغة CSV. «موجود في Crossref» يعني تطابقًا قريبًا: من المرجح أن للعمل DOI من ناشره بالفعل.",
+      iRegLimit: "يرسل «تسجيل» هذا العدد من الأطروحات على الأكثر في كل تشغيل، في دفعات من 20، وينتظر رد Crossref على كل دفعة (عادةً بضع دقائق). تُتخطى الأطروحات التي يبدو أن Crossref تعرفها، أو التي ينقصها مؤلف أو سنة أو handle. ابدأ بعدد صغير.",
     },
   };
   type Lang = keyof typeof T;
@@ -550,6 +646,13 @@
   const startLang = (localStorage.getItem("lang") as Lang | null) ?? (sysLang in T ? (sysLang as Lang) : "en");
   let lang = $state<Lang>(startLang in T ? startLang : "en");
   let t = $derived(T[lang]);
+  // the (i) notes: one open at a time; a click elsewhere or Escape closes it
+  let openInfo = $state<string | null>(null);
+  function toggleInfo(e: Event, text: string) {
+    e.preventDefault(); // inside a <label> or <summary>: do not focus the field or fold the section
+    e.stopPropagation();
+    openInfo = openInfo === text ? null : text;
+  }
   function setLang(l: Lang) { lang = l; localStorage.setItem("lang", l); }
   $effect(() => {
     document.documentElement.lang = lang;
@@ -831,6 +934,20 @@
   </select>
 {/snippet}
 
+<svelte:window onclick={() => (openInfo = null)} onkeydown={(e) => { if (e.key === "Escape") openInfo = null; }} />
+
+{#snippet info(text: string)}
+  <span class="info">
+    <span class="i" role="button" tabindex="0" aria-label={t.moreInfo} title={t.moreInfo} aria-expanded={openInfo === text}
+      onclick={(e) => toggleInfo(e, text)}
+      onkeydown={(e) => { if (e.key === "Enter" || e.key === " ") toggleInfo(e, text); }}>i</span>
+    {#if openInfo === text}
+      <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions (the click only keeps the note from folding the section or focusing the field) -->
+      <span class="bubble" role="note" onclick={(e) => { e.preventDefault(); e.stopPropagation(); }}>{text}</span>
+    {/if}
+  </span>
+{/snippet}
+
 <main>
   <div class="row between">
     <h1>DSpace Upload</h1>
@@ -877,10 +994,10 @@
           <button type="button" onclick={useUB} disabled={busy}>{t.ub}</button>
           <button type="button" onclick={useDemo} disabled={busy}>{t.demo}</button>
         </div>
-        <label>{t.repository} <input bind:value={base} placeholder="https://repository.example.org" required dir="ltr" /></label>
+        <label><span>{t.repository} {@render info(t.iRepository)}</span> <input bind:value={base} placeholder="https://repository.example.org" required dir="ltr" /></label>
         <label>{t.email} <input bind:value={user} type="email" autocomplete="username" required dir="ltr" /></label>
         <label>{t.password} <input bind:value={password} type="password" autocomplete="current-password" required dir="ltr" /></label>
-        <label class="check"><input type="checkbox" bind:checked={remember} /> {t.remember}</label>
+        <label class="check"><input type="checkbox" bind:checked={remember} /> {t.remember} {@render info(t.iRemember)}</label>
         <div class="row">
           <button type="submit" class="primary" disabled={busy}>{busy ? t.connecting : t.login}</button>
         </div>
@@ -902,7 +1019,7 @@
     <p class="lead">{t.lead}</p>
     <section class="card">
 
-      <label>{t.collection}
+      <label><span>{t.collection} {@render info(t.iCollection)}</span>
         <select bind:value={collection} onchange={rescan} disabled={running || account.collections.length === 0}>
           {#each account.collections as c}
             <option value={c.uuid}>{c.name}</option>
@@ -912,6 +1029,7 @@
 
       <div class="row">
         <button onclick={pickFolder} disabled={running}>{t.chooseFolder}</button>
+        {@render info(t.iFolder)}
         <span class="path" dir={folder ? "ltr" : undefined}>{folder || t.noFolder}</span>
       </div>
 
@@ -962,29 +1080,29 @@
     <section class="card">
       <p class="hint">{t.doiLead}</p>
       <details open={crMissing}>
-        <summary>{t.crSettings}</summary>
+        <summary>{t.crSettings} {@render info(t.iCrSystem)}</summary>
         <div class="grid">
           <label class="check"><input type="radio" name="crsys" value={false} bind:group={cr.live} /> {t.crTest}</label>
           <label class="check"><input type="radio" name="crsys" value={true} bind:group={cr.live} /> <strong>{t.crLive}</strong></label>
-          <label>{t.crPrefix} <input bind:value={cr.prefix} placeholder="10.12345" dir="ltr" /></label>
-          <label>{t.crStem} <input bind:value={cr.stem} placeholder="ubgsm" dir="ltr" /></label>
-          <p class="hint">{t.crExample(crExampleDoi)}</p>
-          <label>{t.crUser} <input bind:value={cr.user} autocomplete="off" dir="ltr" /></label>
+          <label><span>{t.crPrefix} {@render info(t.iCrPrefix)}</span> <input bind:value={cr.prefix} placeholder="10.12345" dir="ltr" /></label>
+          <label><span>{t.crStem} {@render info(t.iCrStem)}</span> <input bind:value={cr.stem} placeholder="ubgsm" dir="ltr" /></label>
+          <p class="hint">{t.crExample(String.fromCodePoint(0x2066) + crExampleDoi + String.fromCodePoint(0x2069))}</p>
+          <label><span>{t.crUser} {@render info(t.iCrUser)}</span> <input bind:value={cr.user} autocomplete="off" dir="ltr" /></label>
           <label>{t.crPassword} <input bind:value={cr.password} type="password" autocomplete="off" dir="ltr" /></label>
-          <label>{t.crDepositor} <input bind:value={cr.depositor_name} /></label>
-          <label>{t.crEmail} <input bind:value={cr.email} type="email" dir="ltr" /></label>
-          <label>{t.crInstitution} <input bind:value={cr.institution} /></label>
+          <label><span>{t.crDepositor} {@render info(t.iCrDepositor)}</span> <input bind:value={cr.depositor_name} /></label>
+          <label><span>{t.crEmail} {@render info(t.iCrEmail)}</span> <input bind:value={cr.email} type="email" dir="ltr" /></label>
+          <label><span>{t.crInstitution} {@render info(t.iCrInstitution)}</span> <input bind:value={cr.institution} /></label>
           <div class="row"><button onclick={saveCrossref} disabled={doiRunning}>{t.save}</button>{#if crSaved}<span class="dim">{t.saved}</span>{/if}</div>
         </div>
       </details>
 
-      <label>{t.scope}
+      <label><span>{t.scope} {@render info(t.iScope)}</span>
         <select bind:value={doiScope} disabled={doiRunning}>
           <option value="">{t.wholeRepo}</option>
           {#each account.collections as c}<option value={c.uuid}>{c.name}</option>{/each}
         </select>
       </label>
-      <label>{t.kinds}
+      <label><span>{t.kinds} {@render info(t.iKinds)}</span>
         <select bind:value={doiKinds} disabled={doiRunning}>
           <option value="all">{t.kAll}</option>
           <option value="articles">{t.kArticles}</option>
@@ -994,11 +1112,11 @@
       {#if !doiRunning}
         <div class="row wrap">
           <button onclick={() => doiRun("check")}>{t.check}</button>
-          <span class="dim">{t.checkNote}</span>
+          <span class="dim">{t.checkNote}</span> {@render info(t.iCheck)}
         </div>
         <div class="row wrap">
           <button class={cr.live ? "danger" : "primary"} onclick={() => doiRun("register")}>{t.register}</button>
-          <label class="check">{t.regLimit} <input class="num" type="number" min="1" max="1000" bind:value={doiLimit} /></label>
+          <label class="check">{t.regLimit} <input class="num" type="number" min="1" max="1000" bind:value={doiLimit} /> {@render info(t.iRegLimit)}</label>
         </div>
         <p class={cr.live ? "warn" : "hint"}>{cr.live ? t.crLive : t.crTest}</p>
       {:else}
@@ -1121,5 +1239,12 @@
   .chip.match, .chip.possible { background: #fff3d6; }
   .check { display: inline-flex; gap: 6px; align-items: center; font-weight: normal; }
   .check input { margin: 0; }
+  .info { position: relative; display: inline-block; vertical-align: middle; }
+  .info .i { display: inline-flex; align-items: center; justify-content: center; width: 16px; height: 16px; border: 1.5px solid #1f5fbf; border-radius: 50%;
+    color: #1f5fbf; font: italic 600 11px/1 Georgia, "Times New Roman", serif; cursor: pointer; user-select: none; }
+  .info .i:hover, .info .i:focus-visible, .info .i[aria-expanded="true"] { background: #1f5fbf; color: #fff; outline: none; }
+  .info .bubble { position: absolute; top: 22px; inset-inline-start: -8px; z-index: 10; width: min(340px, 80vw); padding: 8px 10px;
+    background: #1d2330; color: #fff; border-radius: 6px; font-size: 13px; font-weight: normal; line-height: 1.4; white-space: normal;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); cursor: auto; }
   .message { background: #fff7e0; border: 1px solid #ecd48a; padding: 10px 12px; border-radius: 6px; }
 </style>
