@@ -299,6 +299,9 @@ pub async fn deposit(client: &reqwest::Client, cfg: &CrossrefPrefs, batch_id: &s
     let st = r.status();
     let body = r.text().await.unwrap_or_default();
     // Crossref answers a received batch with a page saying SUCCESS
+    if st.as_u16() == 401 || st.as_u16() == 403 {
+        return Err(login_refused(cfg, st.as_u16()));
+    }
     if !st.is_success() || !body.to_uppercase().contains("SUCCESS") {
         let text: String = strip_tags(&body).chars().take(300).collect();
         return Err(format!("Crossref deposit: HTTP {} {}", st.as_u16(), text.trim()));
@@ -306,7 +309,28 @@ pub async fn deposit(client: &reqwest::Client, cfg: &CrossrefPrefs, batch_id: &s
     Ok(())
 }
 
+/// Crossref refused the login: say what to check, in place of its login page.
+fn login_refused(cfg: &CrossrefPrefs, code: u16) -> String {
+    let id = login_id(cfg);
+    let hint = if id.contains('@') && !id.contains('/') {
+        " A personal login needs its role: email/role (for example me@example.org/myrole)."
+    } else {
+        ""
+    };
+    let system = if cfg.live { "live" } else { "test" };
+    format!("Crossref ({system} system) refused the login {id} (HTTP {code}): check the user and password in the Crossref settings.{hint}")
+}
+
+/// The text of an HTML page: tags removed, and the contents of <style> and <script> too.
 fn strip_tags(s: &str) -> String {
+    let mut s = s.to_string();
+    for tag in ["style", "script"] {
+        while let Some(i) = s.to_lowercase().find(&format!("<{tag}")) {
+            let close = format!("</{tag}>");
+            let end = s.to_lowercase()[i..].find(&close).map(|j| i + j + close.len()).unwrap_or(s.len());
+            s.replace_range(i..end, " ");
+        }
+    }
     let mut o = String::new();
     let mut inside = false;
     for c in s.chars() {
@@ -389,6 +413,9 @@ pub async fn result(client: &reqwest::Client, cfg: &CrossrefPrefs, batch_id: &st
         .map_err(|e| format!("network: Crossref result: {e}"))?;
     let st = r.status();
     let body = r.text().await.unwrap_or_default();
+    if st.as_u16() == 401 || st.as_u16() == 403 {
+        return Err(login_refused(cfg, st.as_u16()));
+    }
     if !st.is_success() {
         return Err(format!("Crossref result: HTTP {} {}", st.as_u16(), strip_tags(&body).chars().take(200).collect::<String>()));
     }
@@ -596,6 +623,10 @@ mod tests {
         assert_eq!(login_id(&k), "me@example.org/ubrole");
         k.user = "ubrole".into();
         assert_eq!(login_id(&k), "ubrole");
+        assert!(login_refused(&k, 401).contains("ubrole"));
+        k.user = "me@example.org".into();
+        assert!(login_refused(&k, 401).contains("needs its role"));
+        assert_eq!(strip_tags("<html><style>p { color: red }</style><p>Wrong <b>login</b></p><script>x()</script></html>"), "Wrong login");
         let mut i2 = item();
         i2["metadata"]["dc.date.issued"] = json!([{"value": "2019-06-30"}]);
         assert_eq!(candidate(&i2).month_day, Some(("06".into(), Some("30".into()))));
