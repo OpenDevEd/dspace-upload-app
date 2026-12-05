@@ -303,6 +303,29 @@ impl DSpace {
         Ok(out)
     }
 
+    /// One page (100) of the items in a collection, or in the whole repository if `scope` is
+    /// None, as this account sees them. Returns the items and the number of pages.
+    pub async fn items_page(&mut self, scope: Option<&str>, page: usize) -> Result<(Vec<Value>, usize, usize), String> {
+        let sc = scope.map(|s| format!("&scope={s}")).unwrap_or_default();
+        let d = self
+            .get_json(&format!("/discover/search/objects?dsoType=ITEM&size=100&page={page}{sc}"))
+            .await?;
+        let sr = &d["_embedded"]["searchResult"];
+        let items = sr["_embedded"]["objects"]
+            .as_array()
+            .map(|a| a.iter().map(|o| o["_embedded"]["indexableObject"].clone()).collect())
+            .unwrap_or_default();
+        let pages = sr["page"]["totalPages"].as_u64().unwrap_or(1) as usize;
+        let total = sr["page"]["totalElements"].as_u64().unwrap_or(0) as usize;
+        Ok((items, pages, total))
+    }
+
+    /// Add one value to a metadata field of an item (needs the right to edit the item).
+    pub async fn add_metadata(&mut self, item: &str, field: &str, value: &str) -> Result<(), String> {
+        let ops = json!([{"op": "add", "path": format!("/metadata/{field}/-"), "value": {"value": value}}]);
+        self.json_patch(&format!("/core/items/{item}"), ops, "add metadata").await.map(|_| ())
+    }
+
     /// Does the item have a non-empty file in its ORIGINAL bundle? Also returns that bundle's uuid.
     pub async fn item_file(&mut self, item: &str) -> Result<(bool, Option<String>, Option<String>), String> {
         let it = self.get_json(&format!("/core/items/{item}?embed=bundles/bitstreams")).await?;
