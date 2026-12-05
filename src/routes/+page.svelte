@@ -55,8 +55,11 @@
       consentYes: "Yes, send usage data", consentNo: "No, thanks",
       consentNote: "You can change this at any time with the box at the bottom of the window.",
       remember: "Remember the password on this computer",
-      tabUpload: "Upload files",
-      tabDoi: "DOIs",
+      tabLogin: "Login",
+      language: "Interface language",
+      loginFirst: "Log in first.",
+      tabUpload: "Upload",
+      tabDoi: "Crossref DOI",
       doiLead: "Find items without a DOI and look them up in Crossref (Check: changes nothing). Then register DOIs for theses whose metadata is complete (Register). Try Register on Crossref's test system first.",
       crSettings: "Crossref settings",
       crTest: "Test system (test.crossref.org): nothing is published and DSpace is not changed",
@@ -133,8 +136,11 @@
       consentYes: "Oui, envoyer les données d’utilisation", consentNo: "Non, merci",
       consentNote: "Vous pouvez modifier ce choix à tout moment avec la case en bas de la fenêtre.",
       remember: "Mémoriser le mot de passe sur cet ordinateur",
-      tabUpload: "Envoyer des fichiers",
-      tabDoi: "DOI",
+      tabLogin: "Connexion",
+      language: "Langue de l’interface",
+      loginFirst: "Connectez-vous d’abord.",
+      tabUpload: "Envoi",
+      tabDoi: "DOI Crossref",
       doiLead: "Trouver les éléments sans DOI et les rechercher dans Crossref (Vérifier : ne modifie rien). Puis enregistrer des DOI pour les thèses et mémoires dont les métadonnées sont complètes (Enregistrer). Essayez d’abord Enregistrer sur le système de test de Crossref.",
       crSettings: "Réglages Crossref",
       crTest: "Système de test (test.crossref.org) : rien n’est publié et DSpace n’est pas modifié",
@@ -211,8 +217,11 @@
       consentYes: "Sí, enviar datos de uso", consentNo: "No, gracias",
       consentNote: "Puede cambiarlo en cualquier momento con la casilla de la parte inferior de la ventana.",
       remember: "Recordar la contraseña en este ordenador",
-      tabUpload: "Subir archivos",
-      tabDoi: "DOI",
+      tabLogin: "Inicio de sesión",
+      language: "Idioma de la interfaz",
+      loginFirst: "Inicie sesión primero.",
+      tabUpload: "Subida",
+      tabDoi: "DOI de Crossref",
       doiLead: "Encontrar los ítems sin DOI y buscarlos en Crossref (Comprobar: no cambia nada). Después, registrar DOI para las tesis con metadatos completos (Registrar). Pruebe Registrar primero en el sistema de prueba de Crossref.",
       crSettings: "Configuración de Crossref",
       crTest: "Sistema de prueba (test.crossref.org): no se publica nada y DSpace no cambia",
@@ -289,8 +298,11 @@
       consentYes: "Sim, enviar dados de utilização", consentNo: "Não, obrigado",
       consentNote: "Pode alterar esta opção a qualquer momento na caixa no fundo da janela.",
       remember: "Memorizar a palavra-passe neste computador",
-      tabUpload: "Enviar ficheiros",
-      tabDoi: "DOI",
+      tabLogin: "Sessão",
+      language: "Idioma da interface",
+      loginFirst: "Inicie sessão primeiro.",
+      tabUpload: "Envio",
+      tabDoi: "DOI Crossref",
       doiLead: "Encontrar os itens sem DOI e procurá-los no Crossref (Verificar: não altera nada). Depois, registar DOI para as teses com metadados completos (Registar). Experimente Registar primeiro no sistema de teste do Crossref.",
       crSettings: "Definições do Crossref",
       crTest: "Sistema de teste (test.crossref.org): nada é publicado e o DSpace não é alterado",
@@ -367,8 +379,11 @@
       consentYes: "Ndiyo, tuma data ya matumizi", consentNo: "Hapana, asante",
       consentNote: "Unaweza kubadilisha hili wakati wowote kwa kisanduku kilicho chini ya dirisha.",
       remember: "Kumbuka nenosiri kwenye kompyuta hii",
-      tabUpload: "Pakia faili",
-      tabDoi: "DOI",
+      tabLogin: "Ingia",
+      language: "Lugha ya kiolesura",
+      loginFirst: "Ingia kwanza.",
+      tabUpload: "Pakia",
+      tabDoi: "DOI za Crossref",
       doiLead: "Tafuta vipengele visivyo na DOI na uvitafute kwenye Crossref (Hakiki: haibadilishi chochote). Kisha sajili DOI kwa tasnifu zenye metadata kamili (Sajili). Jaribu Sajili kwanza kwenye mfumo wa majaribio wa Crossref.",
       crSettings: "Mipangilio ya Crossref",
       crTest: "Mfumo wa majaribio (test.crossref.org): hakuna kinachochapishwa na DSpace haibadilishwi",
@@ -445,8 +460,11 @@
       consentYes: "نعم، أرسل بيانات الاستخدام", consentNo: "لا، شكرًا",
       consentNote: "يمكنك تغيير ذلك في أي وقت من خلال المربع أسفل النافذة.",
       remember: "تذكّر كلمة المرور على هذا الحاسوب",
-      tabUpload: "رفع الملفات",
-      tabDoi: "معرّفات DOI",
+      tabLogin: "تسجيل الدخول",
+      language: "لغة الواجهة",
+      loginFirst: "سجّل الدخول أولًا.",
+      tabUpload: "الرفع",
+      tabDoi: "معرّفات DOI من Crossref",
       doiLead: "ابحث عن العناصر التي ليس لها معرّف DOI وابحث عنها في Crossref (تحقّق: لا يغيّر شيئًا). ثم سجّل معرّفات DOI للأطروحات المكتملة البيانات الوصفية (تسجيل). جرّب التسجيل أولًا على نظام الاختبار في Crossref.",
       crSettings: "إعدادات Crossref",
       crTest: "نظام الاختبار (test.crossref.org): لا يُنشر شيء ولا يتغيّر DSpace",
@@ -645,6 +663,7 @@
       localStorage.setItem("base", base);
       localStorage.setItem("user", user);
       await savePrefs();
+      mode = lastTab();
       if (!account.collections.some((c) => c.uuid === collection)) collection = account.collections[0]?.uuid ?? "";
       if (account.collections.length === 0)
         message = { key: "noCollections" };
@@ -666,8 +685,11 @@
   type Found = { verdict: string; similarity: number; doi: string; title: string; type: string; container: string; year: string };
   type DoiRow = { index: number; total: number; handle: string; title: string; kind: string; status: string;
                   doi: string | null; detail: string | null; found: Found | null };
-  let mode = $state(localStorage.getItem("mode") === "doi" ? "doi" : "upload");
-  $effect(() => { localStorage.setItem("mode", mode); });
+  // tabs: Login, Upload, Crossref DOI. The app starts on Login; after login it goes to the
+  // work tab used last
+  let mode = $state<"login" | "upload" | "doi">("login");
+  const lastTab = () => (localStorage.getItem("mode") === "doi" ? "doi" : "upload");
+  $effect(() => { if (mode !== "login") localStorage.setItem("mode", mode); });
   let doiScope = $state("");
   let doiKinds = $state("all");
   let doiLimit = $state(20);
@@ -769,15 +791,18 @@
   }
 </script>
 
+{#snippet langMenu()}
+  <select class="lang" aria-label="Language / Langue / Idioma / Lugha / اللغة" value={lang}
+          onchange={(e) => setLang((e.currentTarget as HTMLSelectElement).value as Lang)}>
+    {#each LANGS as l}<option value={l.code} lang={l.code}>{l.name}</option>{/each}
+  </select>
+{/snippet}
+
 <main>
   <div class="row between">
     <h1>DSpace Upload</h1>
-    <select class="lang" aria-label="Language / Langue / Idioma / Lugha / اللغة" value={lang}
-            onchange={(e) => setLang((e.currentTarget as HTMLSelectElement).value as Lang)}>
-      {#each LANGS as l}<option value={l.code} lang={l.code}>{l.name}</option>{/each}
-    </select>
+    {#if consent === null}{@render langMenu()}{/if}
   </div>
-  <p class="lead">{t.lead}</p>
 
   {#if consent === null}
   <div class="card consent">
@@ -803,35 +828,45 @@
     </div>
   {/if}
 
-  {#if !account}
-    <form class="card" onsubmit={login}>
-      <div class="presets">
-        <span class="dim">{t.quick}</span>
-        <button type="button" onclick={useUB} disabled={busy}>{t.ub}</button>
-        <button type="button" onclick={useDemo} disabled={busy}>{t.demo}</button>
-      </div>
-      <label>{t.repository} <input bind:value={base} placeholder="https://repository.example.org" required dir="ltr" /></label>
-      <label>{t.email} <input bind:value={user} type="email" autocomplete="username" required dir="ltr" /></label>
-      <label>{t.password} <input bind:value={password} type="password" autocomplete="current-password" required dir="ltr" /></label>
-      <label class="check"><input type="checkbox" bind:checked={remember} /> {t.remember}</label>
-      <div class="row">
-        <button type="submit" class="primary" disabled={busy}>{busy ? t.connecting : t.login}</button>
-      </div>
-      <p class="hint">{t.demoHint}</p>
-    </form>
-  {:else}
-    <section class="card">
-      <div class="row between">
-        <span>{t.loggedInAs} <strong>{account.name}</strong> (<bdi dir="ltr">{account.email}</bdi>)</span>
-        <button class="link" onclick={() => { account = null; scan = null; }} disabled={running || doiRunning}>{t.logout}</button>
-      </div>
-      <div class="tabs">
-        <button class:active={mode === "upload"} onclick={() => (mode = "upload")} disabled={doiRunning}>{t.tabUpload}</button>
-        <button class:active={mode === "doi"} onclick={() => (mode = "doi")} disabled={running}>{t.tabDoi}</button>
-      </div>
-    </section>
+  <nav class="tabs">
+    <button class:active={mode === "login"} onclick={() => (mode = "login")}>{t.tabLogin}</button>
+    <button class:active={mode === "upload"} onclick={() => (mode = "upload")} disabled={doiRunning}>{t.tabUpload}</button>
+    <button class:active={mode === "doi"} onclick={() => (mode = "doi")} disabled={running}>{t.tabDoi}</button>
+  </nav>
 
-    {#if mode === "upload"}
+  {#if mode === "login"}
+    <section class="card">
+      <label class="row">{t.language} {@render langMenu()}</label>
+      {#if !account}
+      <form class="grid" onsubmit={login}>
+        <div class="presets">
+          <span class="dim">{t.quick}</span>
+          <button type="button" onclick={useUB} disabled={busy}>{t.ub}</button>
+          <button type="button" onclick={useDemo} disabled={busy}>{t.demo}</button>
+        </div>
+        <label>{t.repository} <input bind:value={base} placeholder="https://repository.example.org" required dir="ltr" /></label>
+        <label>{t.email} <input bind:value={user} type="email" autocomplete="username" required dir="ltr" /></label>
+        <label>{t.password} <input bind:value={password} type="password" autocomplete="current-password" required dir="ltr" /></label>
+        <label class="check"><input type="checkbox" bind:checked={remember} /> {t.remember}</label>
+        <div class="row">
+          <button type="submit" class="primary" disabled={busy}>{busy ? t.connecting : t.login}</button>
+        </div>
+        <p class="hint">{t.demoHint}</p>
+      </form>
+      {:else}
+        <div class="row between">
+          <span>{t.loggedInAs} <strong>{account.name}</strong> (<bdi dir="ltr">{account.email}</bdi>)</span>
+          <button class="link" onclick={() => { account = null; scan = null; }} disabled={running || doiRunning}>{t.logout}</button>
+        </div>
+      {/if}
+    </section>
+  {:else if !account}
+    <section class="card">
+      <p class="summary">{t.loginFirst}</p>
+      <div class="row"><button class="primary" onclick={() => (mode = "login")}>{t.tabLogin}</button></div>
+    </section>
+  {:else if mode === "upload"}
+    <p class="lead">{t.lead}</p>
     <section class="card">
 
       <label>{t.collection}
@@ -964,7 +999,6 @@
         </ul>
       </section>
     {/if}
-    {/if}
   {/if}
 
   {#if message}
@@ -1033,7 +1067,7 @@
   .footer a { color: #1f5fbf; text-decoration: none; }
   .consent h2 { font-size: 18px; margin: 0; }
   .consent p { margin: 0; }
-  .tabs { display: flex; gap: 6px; }
+  .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
   .tabs button.active { background: #1f5fbf; border-color: #1f5fbf; color: #fff; }
   .grid { display: grid; gap: 10px; margin-top: 10px; }
   details summary { cursor: pointer; font-weight: 500; }

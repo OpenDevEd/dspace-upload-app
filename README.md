@@ -20,7 +20,7 @@ So far, the connection seems good enough for this. On 2 December 2026 we measure
 ## What it does
 
 - The interface is in **English, French, Spanish, Portuguese, Swahili and Arabic** (language menu at the top right; Arabic is shown right to left). It starts in the computer's language if it is one of these, and remembers the choice.
-- Log in with email and password. The server, email, collection and last folder are remembered; so is the password, unless **Remember the password on this computer** is unticked. The login and the Crossref settings are kept in `prefs.json` in the app's settings folder, readable only by the person's own account (passwords in plain text, so untick the box on a shared computer). A row at the top of the login form, **Fill in default settings**, has two buttons: **Université du Burundi** (the address only; it clears the demo login) and **Use demo server** (demo.dspace.org with its public admin account, for trying the app with dummy files). If other default settings would be useful, for example for your own repository, let us know by [opening an issue](https://github.com/OpenDevEd/dspace-upload-app/issues).
+- The window has three tabs: **Login** (with the interface language), **Upload** and **Crossref DOI**; the last two ask you to log in first. Log in with email and password. The server, email, collection and last folder are remembered; so is the password, unless **Remember the password on this computer** is unticked. The login and the Crossref settings are kept in `prefs.json` in the app's settings folder, readable only by the person's own account (passwords in plain text, so untick the box on a shared computer). A row at the top of the login form, **Fill in default settings**, has two buttons: **Université du Burundi** (the address only; it clears the demo login) and **Use demo server** (demo.dspace.org with its public admin account, for trying the app with dummy files). If other default settings would be useful, for example for your own repository, let us know by [opening an issue](https://github.com/OpenDevEd/dspace-upload-app/issues).
 - Choose one of the collections the account can **submit to**, and a folder.
 - Every file in the folder (and its subfolders; hidden files skipped) becomes one item:
   - `dc.title` = the file name without its extension;
@@ -38,7 +38,7 @@ So far, the connection seems good enough for this. On 2 December 2026 we measure
 
 ## DOIs
 
-After login, the **DOIs** tab registers Crossref DOIs for items that have none, through the DSpace REST API (no change to the DSpace server is needed).
+The **Crossref DOI** tab (after logging in on the **Login** tab) registers Crossref DOIs for items that have none, through the DSpace REST API (no change to the DSpace server is needed).
 
 - **Crossref settings:** test system (`test.crossref.org`: nothing is published, DSpace is not changed) or live system; DOI prefix; the start of the suffix (default `ubgsm`); Crossref username (a role, or `email/role` for a personal account) and password; depositor name and email; and the institution named in thesis records. DOIs have the form `10.PREFIX/ubgsm.<handle number>`: handle `123456789/1095` gets `10.PREFIX/ubgsm.1095`, so registering an item again updates its record and never makes a second DOI.
 - **Check** (changes nothing) goes through a collection or the whole repository, optionally articles or theses only. For each item without a DOI in DSpace it searches Crossref by title and first author, and reports **found** (very likely the same work; the DOI and Crossref's metadata, such as the journal, volume and pages, are shown), **possibly found** (to check by hand), or not found. For theses it also says whether the metadata is complete.
@@ -74,7 +74,7 @@ Examples in `src-tauri/examples/` exercise the app's code without the window (ru
 - `cargo run --example repair_demo -- BASE USER PASSWORD ITEM_UUID FILE`: add a file to an item that lacks it;
 - `cargo run --example check -- BASE USER PASSWORD_FILE`: log in and list the collections the account administers (read-only);
 - `cargo run --example telemetry_demo`: send one test event of each kind to PostHog and print the answers;
-- `cargo run --example crossref_check -- BASE_SERVER_URL [all|articles|theses] [N]`: what the DOIs tab's Check reports, for the first N items of a public repository, without logging in;
+- `cargo run --example crossref_check -- BASE_SERVER_URL [all|articles|theses] [N]`: what the Crossref DOI tab's Check reports, for the first N items of a public repository, without logging in;
 - `cargo run --example add_doi_demo -- BASE USER PASSWORD ITEM_UUID DOI`: add a DOI to an item, as Register does on the live system.
 
 ## Python examples
