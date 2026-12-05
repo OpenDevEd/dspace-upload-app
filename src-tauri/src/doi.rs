@@ -124,6 +124,7 @@ pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope:
     let mut guard = state.ds.lock().await;
     let ds = guard.as_mut().ok_or("not logged in")?;
     let client = crossref::client();
+    let cfg = prefs::load(&app).crossref;
     let mut report = Report::new(&app, "check")?;
     *state.last_report.lock().map_err(|e| e.to_string())? = Some(report.path.clone());
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
@@ -145,6 +146,14 @@ pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope:
             if let Some(d) = &c.doi {
                 row.status = "has_doi".into();
                 row.doi = Some(d.clone());
+                // a DOI under our own prefix: is it really registered?
+                if crossref::has_prefix(&cfg, d) {
+                    match crossref::doi_registered(&client, d).await {
+                        Ok(true) => row.detail = Some("registered (checked at doi.org)".into()),
+                        Ok(false) => row.status = "doi_not_registered".into(),
+                        Err(e) => row.detail = Some(format!("could not check at doi.org: {e}")),
+                    }
+                }
             } else if c.uncatalogued {
                 // the title is a file name: nothing for Crossref to find, and nothing to register yet
                 row.status = "uncatalogued".into();
@@ -244,12 +253,41 @@ pub async fn doi_register(app: tauri::AppHandle, state: State<'_, AppState>, sco
                 return Ok(Summary { counts, report: report.path.display().to_string() });
             }
             let c = crossref::candidate(&it);
-            if c.kind != Kind::Dissertation || c.doi.is_some() {
+            if c.kind != Kind::Dissertation {
                 continue;
             }
             let mut row = Row { index, total, handle: c.handle.clone(), title: c.title.clone(), kind: "thesis".into(), ..Default::default() };
             let miss = crossref::missing(&c);
-            if !miss.is_empty() {
+            if let Some(d) = c.doi.clone() {
+                // a DOI from elsewhere is left alone; one under our prefix must really be registered
+                if !crossref::has_prefix(&cfg, &d) {
+                    continue;
+                }
+                let _ = app.emit("doi", &Row { status: "scanning".into(), ..row.clone() });
+                row.doi = Some(d.clone());
+                match crossref::doi_registered(&client, &d).await {
+                    Ok(true) => continue,
+                    Ok(false) if miss.is_empty() => {
+                        // register it with the DOI it already has; DSpace already shows it
+                        row.status = "ready".into();
+                        row.detail = Some("has this DOI in DSpace, but it is not registered: registering it".into());
+                        let _ = app.emit("doi", &row);
+                        chosen.push((c, d));
+                        if chosen.len() >= limit {
+                            break 'pages;
+                        }
+                        continue;
+                    }
+                    Ok(false) => {
+                        row.status = "doi_not_registered".into();
+                        row.detail = Some(format!("cannot register it yet, missing: {}", miss.join(", ")));
+                    }
+                    Err(e) => {
+                        row.status = "lookup_failed".into();
+                        row.detail = Some(format!("could not check at doi.org: {e}"));
+                    }
+                }
+            } else if !miss.is_empty() {
                 row.status = "not_ready".into();
                 row.detail = Some(miss.join(", "));
             } else {
@@ -367,8 +405,10 @@ pub async fn doi_register(app: tauri::AppHandle, state: State<'_, AppState>, sco
                                 doi: Some(doi.clone()), ..Default::default() };
             match outcome.as_ref().map(|rs| rs.iter().find(|r| r.doi.eq_ignore_ascii_case(doi))) {
                 Some(Some(r)) if r.ok => {
-                    // DSpace is changed only on the live system
-                    if cfg.live {
+                    // DSpace is changed only on the live system, and only if it lacks the DOI
+                    if cfg.live && c.doi.is_some() {
+                        row.status = "registered".into();
+                    } else if cfg.live {
                         match ds.add_metadata(&c.uuid, "dc.identifier.doi", &format!("https://doi.org/{doi}")).await {
                             Ok(()) => row.status = "registered".into(),
                             Err(e) => {

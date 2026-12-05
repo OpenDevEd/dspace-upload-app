@@ -538,6 +538,12 @@ pub fn judge(c: &Candidate, w: &Value) -> Option<Found> {
     })
 }
 
+/// Is this DOI under the prefix in the settings (case does not matter in DOIs)?
+pub fn has_prefix(cfg: &CrossrefPrefs, doi: &str) -> bool {
+    let p = cfg.prefix.trim().trim_end_matches('/').to_lowercase();
+    p.starts_with("10.") && doi.to_lowercase().starts_with(&format!("{p}/"))
+}
+
 /// Is this DOI registered (live system)? Asks the DOI resolver, which knows a DOI as soon
 /// as Crossref has accepted it (Crossref's search can take longer to list it). Test-system
 /// DOIs are never registered there.
@@ -660,6 +666,8 @@ mod tests {
         assert!(!user_ok("me@example.org") && !user_ok("me@example.org/") && !user_ok("me@example.org /role"));
         assert!(user_ok("me@example.org/role") && user_ok("me@example.org:role") && user_ok("ubrole"));
         assert!(settings_missing(&k).iter().any(|m| m.starts_with("user")));
+        assert!(has_prefix(&cfg(), "10.99999/UBGSM.1") && !has_prefix(&cfg(), "10.999999/x") && !has_prefix(&cfg(), "10.1234/x"));
+        assert!(!has_prefix(&CrossrefPrefs { prefix: String::new(), ..cfg() }, "10.99999/x"));
         assert_eq!(strip_tags("<html><style>p { color: red }</style><p>Wrong <b>login</b></p><script>x()</script></html>"), "Wrong login");
         let mut i2 = item();
         i2["metadata"]["dc.date.issued"] = json!([{"value": "2019-06-30"}]);

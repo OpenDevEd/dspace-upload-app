@@ -123,6 +123,7 @@
       iCheck: "Check looks up every item without a DOI in Crossref, by title, authors and year, and writes a report you can save as CSV. \"Found in Crossref\" means a close match: the work probably has a DOI from its publisher already.",
       iRegLimit: "Register sends at most this many theses per run, in batches of 20, and waits for Crossref's answer to each batch (usually a few minutes). Theses that Crossref seems to know already, or that lack an author, year or handle, are skipped. Start with a small number.",
       crUserBad: "The Crossref username is not entered correctly. A personal login is your email, a slash and the role, for example me@example.org/myrole.",
+      st_doi_not_registered: "has a DOI with your prefix that is not registered",
     },
     fr: {
       lead: `Téléverse chaque fichier d’un dossier dans une collection DSpace. Chaque élément reçoit le nom du fichier comme titre et la date de modification du fichier comme description. Pour un PDF, l’année et la faculté saisies dans ses propriétés (Sujet et Mots-clés) sont aussi conservées. Si le formulaire de la collection exige une date et un type, ils sont fixés à 2211 et «${NB}Other${NB}» comme valeurs provisoires, à corriger plus tard.`,
@@ -226,6 +227,7 @@
       iCheck: "Vérifier recherche dans Crossref chaque item sans DOI, par titre, auteurs et année, et produit un rapport à enregistrer en CSV. « Trouvé dans Crossref » signifie une correspondance proche : l’œuvre a probablement déjà un DOI de son éditeur.",
       iRegLimit: "Enregistrer envoie au plus ce nombre de thèses par passage, par lots de 20, et attend la réponse de Crossref pour chaque lot (en général quelques minutes). Les thèses que Crossref semble déjà connaître, ou sans auteur, année ou handle, sont ignorées. Commencez par un petit nombre.",
       crUserBad: "Le nom d’utilisateur Crossref n’est pas saisi correctement. Un identifiant personnel s’écrit e-mail, barre oblique et rôle, par exemple moi@exemple.org/monrole.",
+      st_doi_not_registered: "a un DOI de votre préfixe qui n’est pas enregistré",
     },
     es: {
       lead: "Sube todos los archivos de una carpeta a una colección de DSpace. Cada ítem recibe el nombre del archivo como título y la fecha de modificación del archivo como descripción. En un PDF, también se conservan el año y la facultad escritos en sus propiedades (Asunto y Palabras clave). Si el formulario de la colección exige una fecha y un tipo, se rellenan provisionalmente con 2211 y «Other», para corregirlos más adelante.",
@@ -329,6 +331,7 @@
       iCheck: "Comprobar busca en Crossref cada ítem sin DOI, por título, autores y año, y crea un informe que puede guardar en CSV. «Encontrado en Crossref» indica una coincidencia cercana: probablemente la obra ya tiene un DOI de su editorial.",
       iRegLimit: "Registrar envía como máximo este número de tesis por ejecución, en lotes de 20, y espera la respuesta de Crossref a cada lote (normalmente unos minutos). Se omiten las tesis que Crossref parece conocer ya o que no tienen autor, año o handle. Empiece con un número pequeño.",
       crUserBad: "El usuario de Crossref no está bien escrito. Un usuario personal es su correo, una barra y el rol, por ejemplo yo@ejemplo.org/mirol.",
+      st_doi_not_registered: "tiene un DOI de su prefijo que no está registrado",
     },
     pt: {
       lead: "Envia todos os ficheiros de uma pasta para uma coleção DSpace. Cada item recebe o nome do ficheiro como título e a data de modificação do ficheiro como descrição. Num PDF, o ano e a faculdade escritos nas suas propriedades (Assunto e Palavras-chave) também são mantidos. Se o formulário da coleção exigir uma data e um tipo, são preenchidos provisoriamente com 2211 e «Other», a corrigir mais tarde.",
@@ -432,6 +435,7 @@
       iCheck: "Verificar procura no Crossref cada item sem DOI, por título, autores e ano, e cria um relatório que pode guardar em CSV. «Encontrado no Crossref» indica uma correspondência próxima: a obra provavelmente já tem um DOI da sua editora.",
       iRegLimit: "Registar envia no máximo este número de teses por execução, em lotes de 20, e espera pela resposta do Crossref a cada lote (normalmente alguns minutos). São ignoradas as teses que o Crossref parece já conhecer ou sem autor, ano ou handle. Comece com um número pequeno.",
       crUserBad: "O utilizador do Crossref não está escrito corretamente. Um utilizador pessoal é o seu e-mail, uma barra e a função, por exemplo eu@exemplo.org/minhafuncao.",
+      st_doi_not_registered: "tem um DOI do seu prefixo que não está registado",
     },
     sw: {
       lead: "Hupakia kila faili lililo kwenye folda kwenye mkusanyiko wa DSpace. Kila kipengele hupewa jina la faili kama kichwa na tarehe ya mwisho faili lilipobadilishwa kama maelezo. Kwa PDF, mwaka na kitivo vilivyoandikwa kwenye sifa zake (Subject na Keywords) huhifadhiwa pia. Ikiwa fomu ya mkusanyiko inahitaji tarehe na aina, zinajazwa kwa muda kama 2211 na \"Other\", ili zirekebishwe baadaye.",
@@ -535,6 +539,7 @@
       iCheck: "Kagua hutafuta kwenye Crossref kila kipengee kisicho na DOI, kwa kichwa, waandishi na mwaka, na huandika ripoti unayoweza kuhifadhi kama CSV. \"Imepatikana kwenye Crossref\" inamaanisha ulinganifu wa karibu: huenda kazi hiyo tayari ina DOI kutoka kwa mchapishaji wake.",
       iRegLimit: "Sajili hutuma tasnifu zisizozidi idadi hii kwa kila mzunguko, kwa makundi ya 20, na husubiri jibu la Crossref kwa kila kundi (kwa kawaida dakika chache). Tasnifu ambazo Crossref inaonekana kuzijua tayari, au zisizo na mwandishi, mwaka au handle, zinarukwa. Anza na idadi ndogo.",
       crUserBad: "Jina la mtumiaji la Crossref halijaandikwa ipasavyo. Jina binafsi ni barua pepe yako, mkwaju na jukumu, kwa mfano mimi@mfano.org/jukumulangu.",
+      st_doi_not_registered: "ina DOI ya kiambishi chako ambayo haijasajiliwa",
     },
     ar: {
       lead: "يرفع كل ملفات مجلد إلى مجموعة في DSpace. يأخذ كل عنصر اسم الملف عنوانًا له، وتاريخ آخر تعديل للملف وصفًا له. وفي ملفات PDF، يُحتفظ أيضًا بالسنة والكلية المكتوبتين في خصائص الملف (الموضوع والكلمات المفتاحية). إذا تطلّب نموذج المجموعة تاريخًا ونوعًا، يُملآن مؤقتًا بالقيمتين 2211 و\"Other\" لتصحيحهما لاحقًا.",
@@ -638,6 +643,7 @@
       iCheck: "يبحث «تحقق» في Crossref عن كل عنصر بلا DOI، بالعنوان والمؤلفين والسنة، ويُعدّ تقريرًا يمكنك حفظه بصيغة CSV. «موجود في Crossref» يعني تطابقًا قريبًا: من المرجح أن للعمل DOI من ناشره بالفعل.",
       iRegLimit: "يرسل «تسجيل» هذا العدد من الأطروحات على الأكثر في كل تشغيل، في دفعات من 20، وينتظر رد Crossref على كل دفعة (عادةً بضع دقائق). تُتخطى الأطروحات التي يبدو أن Crossref تعرفها، أو التي ينقصها مؤلف أو سنة أو handle. ابدأ بعدد صغير.",
       crUserBad: "اسم مستخدم Crossref غير مكتوب بشكل صحيح. اسم الدخول الشخصي هو بريدك الإلكتروني ثم شرطة مائلة ثم الدور، مثل ‎me@example.org/myrole‎.",
+      st_doi_not_registered: "لديه DOI ببادئتك لكنه غير مسجَّل",
     },
   };
   type Lang = keyof typeof T;
@@ -840,7 +846,7 @@
   // what the shown results are from: a Check, or a Register on the test or live system
   let doiAction = $state<{ kind: "check" | "register"; live: boolean } | null>(null);
   const ITEM_STATUS = ["has_doi", "match", "possible", "none", "ready", "not_ready", "unsupported", "uncatalogued", "unknown_type", "lookup_failed",
-                       "registered", "test_ok", "failed", "pending"];
+                       "registered", "test_ok", "failed", "pending", "doi_not_registered"];
   const stLabel = (st: string) => (t as Record<string, unknown>)["st_" + st] as string ?? st;
   // a personal Crossref login needs its role: email/role (email:role is accepted too)
   let crUserBad = $derived.by(() => {
@@ -1160,7 +1166,7 @@
         {#if doiReport && !doiRunning}<div class="row"><button onclick={saveReport}>{t.saveReport}</button></div>{/if}
         <ul class="log">
           {#each doiRows as r}
-            <li class={r.status === "failed" || r.status === "lookup_failed" ? "error" : ""}>
+            <li class={r.status === "failed" || r.status === "lookup_failed" || r.status === "doi_not_registered" ? "error" : ""}>
               <bdi dir="ltr">{r.handle}</bdi> <span class="dim">({r.kind})</span> <bdi>{r.title}</bdi>:
               <strong>{stLabel(r.status)}</strong>
               {#if r.doi}
@@ -1250,7 +1256,7 @@
   input.num { width: 5em; }
   .chip { display: inline-block; background: #eef0f3; border-radius: 10px; padding: 1px 8px; margin: 2px 2px 2px 0; font-size: 13px; }
   .chip.registered, .chip.test_ok, .chip.ready { background: #e3f4e8; }
-  .chip.failed, .chip.lookup_failed { background: #fde7e5; }
+  .chip.failed, .chip.lookup_failed, .chip.doi_not_registered { background: #fde7e5; }
   .chip.match, .chip.possible { background: #fff3d6; }
   .check { display: inline-flex; gap: 6px; align-items: center; font-weight: normal; }
   .check input { margin: 0; }
