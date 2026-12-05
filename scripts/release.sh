@@ -20,7 +20,10 @@ for p in ("package.json", "src-tauri/tauri.conf.json"):
 p = "src-tauri/Cargo.toml"; s = open(p).read()
 s = re.sub(r'(?m)^version = "[^"]+"', f'version = "{v}"', s, count=1); open(p, "w").write(s)
 PY
-(cd src-tauri && { cargo update -p dspace-upload-app --offline >/dev/null 2>&1 || true; })
+# the repo-local Cargo home if there is one (in a sandbox ~/.cargo may be read-only)
+if [ -d .cargo-home ]; then export CARGO_HOME="$ROOT/.cargo-home"; fi
+(cd src-tauri && cargo update -p dspace-upload-app --offline >/dev/null 2>&1) \
+  || echo "warning: Cargo.lock not updated; run: cd src-tauri && cargo update -p dspace-upload-app" >&2
 git add package.json src-tauri/tauri.conf.json src-tauri/Cargo.toml src-tauri/Cargo.lock
 git commit -m "Release v$V"
 git tag -a "v$V" -m "DSpace Upload $V"
