@@ -12,10 +12,10 @@ async fn main() {
     println!("logged in as {} <{}> at {} ({:.1} s)", acc.name, acc.email, acc.base, t0.elapsed().as_secs_f64());
     println!("collections this account can submit to: {}", acc.collections.len());
     for c in acc.collections {
-        let titles = ds.titles_in(&c.uuid).await.expect("titles");
-        println!("  {}  {}  ({} titles/identifiers visible)", c.uuid, c.name, titles.len());
-        for (t, _) in titles.iter().take(5) {
-            println!("      {t}");
+        let items = ds.items_in(&c.uuid).await.expect("items");
+        println!("  {}  {}  ({} items visible)", c.uuid, c.name, items.len());
+        for e in items.iter().take(5) {
+            println!("      {}  sources {:?}", e.title, e.sources);
         }
     }
 }

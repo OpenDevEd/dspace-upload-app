@@ -8,14 +8,21 @@
 //!   collection's form has (the others are reported in `Uploaded::dropped`),
 //!   and fills required ones we do not know (date issued, type) with placeholders.
 //!
-//! `upload` tries the direct route first and, after a 403, uses the
-//! submission route for the rest of the session.
+//! `upload` tries the direct route first and, if the very first attempt gets a 403,
+//! uses the submission route for the rest of the session.
+//!
+//! On bad networks: no overall time limit on a request (a large file may take hours), but
+//! one that sends or receives nothing for 5 minutes is given up; Stop interrupts a file
+//! being sent; an item left without its file (or a draft left behind) because the
+//! connection broke is repaired (or deleted) on the next attempt instead of piling up.
 
 use reqwest::{multipart, Client, Method, RequestBuilder, Response, StatusCode};
 use serde::Serialize;
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
 
 const UA: &str = concat!("dspace-upload-app/", env!("CARGO_PKG_VERSION"));
 
@@ -26,9 +33,37 @@ pub struct DSpace {
     client: Client,
     xsrf: Option<String>,
     bearer: Option<String>,
-    sections_cache: HashMap<String, HashMap<String, String>>,
+    forms_cache: HashMap<String, FormInfo>,
     /// None = not tried yet; Some(false) = the server refused the direct route (403)
     direct_ok: Option<bool>,
+    /// Stop, as pressed in the window: interrupts a file being sent
+    cancel: Arc<AtomicBool>,
+    /// an item the direct route created but could not delete after its file failed:
+    /// (file, item uuid); the next attempt for that file puts the file into it
+    orphan: Option<(PathBuf, String)>,
+    /// drafts that could not be deleted after a failed submission; deleted later
+    stale_drafts: Vec<i64>,
+}
+
+/// What a collection's submission form has: for each metadata field its section and whether
+/// it is required; and the ids of the upload and licence sections.
+#[derive(Clone, Default)]
+struct FormInfo {
+    fields: HashMap<String, (String, bool)>,
+    upload: Option<String>,
+    license: Option<String>,
+}
+
+/// An item already in a collection: what matching a file against it needs.
+#[derive(Clone, Debug, Default)]
+pub struct Existing {
+    pub uuid: String,
+    pub title: String,
+    /// the files it was made from: the "Source file:" line this app writes into the
+    /// description, and dc.identifier.other (used by the older upload script)
+    pub sources: Vec<String>,
+    /// made by this app or its script: its description has "File last modified:"
+    pub ours: bool,
 }
 
 #[derive(Serialize, Clone)]
@@ -60,17 +95,32 @@ pub struct Uploaded {
 pub type Fields<'a> = [(&'a str, String)];
 
 /// Is this error worth retrying? Network problems, timeouts, server errors (5xx),
-/// 408 and 429. Not: 4xx such as 400, 403, 404, 413 (too large), 422.
+/// 408 and 429. Not: 4xx such as 400, 403, 404, 413 (too large), 422, whatever the server's
+/// message says.
 pub fn is_transient(e: &str) -> bool {
-    if e.starts_with("network:") || e.contains("timed out") || e.contains("connection") {
-        return true;
+    if let Some(i) = e.find("HTTP ")
+        && let Ok(code) = e[i + 5..].chars().take(3).collect::<String>().parse::<u16>()
+    {
+        return code >= 500 || code == 408 || code == 429;
     }
-    if let Some(i) = e.find("HTTP ") {
-        if let Ok(code) = e[i + 5..].chars().take(3).collect::<String>().parse::<u16>() {
-            return code >= 500 || code == 408 || code == 429;
-        }
+    e.starts_with("network:") || e.contains("timed out")
+}
+
+/// The answer to a request that may have been carried out although its reply was lost
+/// (creating an item): worth looking for what it made before trying again.
+pub fn may_have_created(e: &str) -> bool {
+    e.starts_with("network:") && e.contains("/core/items?owningCollection=")
+}
+
+/// The password must not go out unencrypted: https only (http only on this computer).
+pub fn check_secure(base: &str) -> Result<(), String> {
+    let b = base.trim().to_lowercase();
+    let local = ["http://localhost", "http://127.0.0.1", "http://[::1]"].iter().any(|l| b.starts_with(l));
+    if b.starts_with("https://") || local {
+        Ok(())
+    } else {
+        Err("the repository address must start with https:// (otherwise the password would be sent unencrypted)".into())
     }
-    false
 }
 
 /// Accept "https://host", "https://host/server" or "https://host/server/api".
@@ -91,11 +141,16 @@ fn err<E: std::fmt::Display>(what: &str) -> impl FnOnce(E) -> String + '_ {
 
 impl DSpace {
     pub async fn login(base: &str, user: &str, password: &str) -> Result<Self, String> {
+        check_secure(base)?;
         let client = Client::builder()
             .user_agent(UA)
             .cookie_store(true)
-            .timeout(std::time::Duration::from_secs(1800))
+            // no overall limit (a large file on a slow line can take hours), but give up on a
+            // connection that has sent or received nothing for 5 minutes
+            .read_timeout(std::time::Duration::from_secs(300))
             .connect_timeout(std::time::Duration::from_secs(60))
+            // a redirect would turn the login POST into a GET
+            .redirect(reqwest::redirect::Policy::none())
             .build()
             .map_err(err("http client"))?;
         let mut ds = DSpace {
@@ -105,11 +160,19 @@ impl DSpace {
             client,
             xsrf: None,
             bearer: None,
-            sections_cache: HashMap::new(),
+            forms_cache: HashMap::new(),
             direct_ok: None,
+            cancel: Arc::new(AtomicBool::new(false)),
+            orphan: None,
+            stale_drafts: vec![],
         };
         ds.relogin().await?;
         Ok(ds)
+    }
+
+    /// Let Stop (this flag) interrupt a file being sent.
+    pub fn set_cancel(&mut self, cancel: Arc<AtomicBool>) {
+        self.cancel = cancel;
     }
 
     fn track(&mut self, r: &Response) {
@@ -125,8 +188,12 @@ impl DSpace {
             .get(format!("{}/authn/status", self.base))
             .send()
             .await
-            .map_err(err("connect"))?;
+            .map_err(|e| format!("network: connect: {e}"))?;
         self.track(&r);
+        if r.status().is_redirection() {
+            let to = r.headers().get("location").and_then(|v| v.to_str().ok()).unwrap_or("?");
+            return Err(format!("the server redirects to {to}: use that address"));
+        }
         let xsrf = self.xsrf.clone().ok_or("server sent no DSPACE-XSRF-TOKEN (is this a DSpace 7+ REST API?)")?;
         let r = self
             .client
@@ -135,10 +202,14 @@ impl DSpace {
             .form(&[("user", self.user.as_str()), ("password", self.password.as_str())])
             .send()
             .await
-            .map_err(err("login"))?;
+            .map_err(|e| format!("network: login: {e}"))?;
         self.track(&r);
-        if r.status() != StatusCode::OK {
-            return Err(format!("login failed (HTTP {}): check the email address and password", r.status().as_u16()));
+        let st = r.status();
+        if st.is_server_error() {
+            return Err(format!("login: HTTP {} (a problem on the server, not with the password)", st.as_u16()));
+        }
+        if st != StatusCode::OK {
+            return Err(format!("login failed (HTTP {}): check the email address and password", st.as_u16()));
         }
         let auth = r
             .headers()
@@ -172,9 +243,37 @@ impl DSpace {
         F: Fn(RequestBuilder) -> Fut,
         Fut: std::future::Future<Output = Result<RequestBuilder, String>>,
     {
+        self.send_inner(method, path, make, false).await
+    }
+
+    /// The same, for sending a file: Stop interrupts it ("cancelled").
+    async fn send_file<F, Fut>(&mut self, method: Method, path: &str, make: F) -> Result<Response, String>
+    where
+        F: Fn(RequestBuilder) -> Fut,
+        Fut: std::future::Future<Output = Result<RequestBuilder, String>>,
+    {
+        self.send_inner(method, path, make, true).await
+    }
+
+    async fn send_inner<F, Fut>(&mut self, method: Method, path: &str, make: F, stoppable: bool) -> Result<Response, String>
+    where
+        F: Fn(RequestBuilder) -> Fut,
+        Fut: std::future::Future<Output = Result<RequestBuilder, String>>,
+    {
         for attempt in 0..2 {
             let rb = make(self.build(method.clone(), path)).await?;
-            let r = rb.send().await.map_err(|e| format!("network: {path}: {e}"))?;
+            let r = if stoppable {
+                let cancel = self.cancel.clone();
+                tokio::select! {
+                    r = rb.send() => r,
+                    _ = async move { while !cancel.load(Ordering::SeqCst) { tokio::time::sleep(std::time::Duration::from_millis(300)).await } } => {
+                        return Err("cancelled".into());
+                    }
+                }
+            } else {
+                rb.send().await
+            }
+            .map_err(|e| format!("network: {path}: {e}"))?;
             self.track(&r);
             if r.status() == StatusCode::UNAUTHORIZED && attempt == 0 {
                 self.relogin().await?;
@@ -245,54 +344,57 @@ impl DSpace {
         Self::expect_json(r, what).await
     }
 
-    /// For each metadata field, the form section of this submission definition that holds it.
-    async fn field_sections(&mut self, definition_href: &str) -> Result<HashMap<String, String>, String> {
-        if let Some(m) = self.sections_cache.get(definition_href) {
+    /// What this submission definition's forms hold (see FormInfo).
+    async fn form_info(&mut self, definition_href: &str) -> Result<FormInfo, String> {
+        if let Some(m) = self.forms_cache.get(definition_href) {
             return Ok(m.clone());
         }
         let def = self.get_json(&format!("{definition_href}?embed=sections")).await?;
-        let mut map = HashMap::new();
+        let mut info = FormInfo::default();
         let secs = def["_embedded"]["sections"]["_embedded"]["sections"].as_array().cloned().unwrap_or_default();
         for sec in secs {
-            if sec["sectionType"] != "submission-form" {
-                continue;
-            }
             let id = sec["id"].as_str().unwrap_or_default().to_string();
-            let form = self.get_json(&format!("/config/submissionforms/{id}")).await?;
-            for row in form["rows"].as_array().cloned().unwrap_or_default() {
-                for f in row["fields"].as_array().cloned().unwrap_or_default() {
-                    for m in f["selectableMetadata"].as_array().cloned().unwrap_or_default() {
-                        if let Some(md) = m["metadata"].as_str() {
-                            map.entry(md.to_string()).or_insert_with(|| id.clone());
+            match sec["sectionType"].as_str() {
+                Some("upload") => info.upload = info.upload.or(Some(id)),
+                Some("license") => info.license = info.license.or(Some(id)),
+                Some("submission-form") => {
+                    let form = self.get_json(&format!("/config/submissionforms/{id}")).await?;
+                    for row in form["rows"].as_array().cloned().unwrap_or_default() {
+                        for f in row["fields"].as_array().cloned().unwrap_or_default() {
+                            let required = f["mandatory"].as_bool().unwrap_or(false);
+                            for m in f["selectableMetadata"].as_array().cloned().unwrap_or_default() {
+                                if let Some(md) = m["metadata"].as_str() {
+                                    info.fields.entry(md.to_string()).or_insert_with(|| (id.clone(), required));
+                                }
+                            }
                         }
                     }
                 }
+                _ => {}
             }
         }
-        self.sections_cache.insert(definition_href.to_string(), map.clone());
-        Ok(map)
+        self.forms_cache.insert(definition_href.to_string(), info.clone());
+        Ok(info)
     }
 
-    /// Items already in a collection, by title and by dc.identifier.other (as this account sees
-    /// them, private ones included): name -> item uuid.
-    pub async fn titles_in(&mut self, collection: &str) -> Result<HashMap<String, String>, String> {
-        let mut out = HashMap::new();
+    /// GET a Discovery search, sorted by accession date so that paging is stable while items
+    /// are added; without the sort if the server does not offer it.
+    async fn search_page(&mut self, query: &str) -> Result<Value, String> {
+        match self.get_json(&format!("{query}&sort=dc.date.accessioned,ASC")).await {
+            Err(e) if e.contains("HTTP 400") || e.contains("HTTP 422") => self.get_json(query).await,
+            r => r,
+        }
+    }
+
+    /// Items already in a collection, as this account sees them (private ones included).
+    pub async fn items_in(&mut self, collection: &str) -> Result<Vec<Existing>, String> {
+        let mut out = vec![];
         let mut page = 0;
         loop {
-            let d = self
-                .get_json(&format!("/discover/search/objects?scope={collection}&dsoType=ITEM&size=100&page={page}"))
-                .await?;
+            let d = self.search_page(&format!("/discover/search/objects?scope={collection}&dsoType=ITEM&size=100&page={page}")).await?;
             let sr = &d["_embedded"]["searchResult"];
             for o in sr["_embedded"]["objects"].as_array().cloned().unwrap_or_default() {
-                let it = &o["_embedded"]["indexableObject"];
-                let uuid = it["uuid"].as_str().unwrap_or_default().to_string();
-                for field in ["dc.title", "dc.identifier.other"] {
-                    for t in it["metadata"][field].as_array().cloned().unwrap_or_default() {
-                        if let Some(v) = t["value"].as_str() {
-                            out.entry(v.to_string()).or_insert_with(|| uuid.clone());
-                        }
-                    }
-                }
+                out.push(existing_of(&o["_embedded"]["indexableObject"]));
             }
             let total = sr["page"]["totalPages"].as_i64().unwrap_or(1);
             page += 1;
@@ -307,9 +409,7 @@ impl DSpace {
     /// None, as this account sees them. Returns the items and the number of pages.
     pub async fn items_page(&mut self, scope: Option<&str>, page: usize) -> Result<(Vec<Value>, usize, usize), String> {
         let sc = scope.map(|s| format!("&scope={s}")).unwrap_or_default();
-        let d = self
-            .get_json(&format!("/discover/search/objects?dsoType=ITEM&size=100&page={page}{sc}"))
-            .await?;
+        let d = self.search_page(&format!("/discover/search/objects?dsoType=ITEM&size=100&page={page}{sc}")).await?;
         let sr = &d["_embedded"]["searchResult"];
         let items = sr["_embedded"]["objects"]
             .as_array()
@@ -326,25 +426,27 @@ impl DSpace {
         self.json_patch(&format!("/core/items/{item}"), ops, "add metadata").await.map(|_| ())
     }
 
-    /// Does the item have a non-empty file in its ORIGINAL bundle? Also returns that bundle's uuid.
-    pub async fn item_file(&mut self, item: &str) -> Result<(bool, Option<String>, Option<String>), String> {
+    /// The sizes of the non-empty files in the item's ORIGINAL bundle, that bundle's uuid, and
+    /// the item's handle.
+    pub async fn item_files(&mut self, item: &str) -> Result<(Vec<u64>, Option<String>, Option<String>), String> {
         let it = self.get_json(&format!("/core/items/{item}?embed=bundles/bitstreams")).await?;
         for b in it["_embedded"]["bundles"]["_embedded"]["bundles"].as_array().cloned().unwrap_or_default() {
             if b["name"] == "ORIGINAL" {
-                let has = b["_embedded"]["bitstreams"]["_embedded"]["bitstreams"]
+                let sizes = b["_embedded"]["bitstreams"]["_embedded"]["bitstreams"]
                     .as_array()
-                    .is_some_and(|a| a.iter().any(|x| x["sizeBytes"].as_u64().unwrap_or(0) > 0));
-                return Ok((has, b["uuid"].as_str().map(String::from), it["handle"].as_str().map(String::from)));
+                    .map(|a| a.iter().filter_map(|x| x["sizeBytes"].as_u64()).filter(|n| *n > 0).collect())
+                    .unwrap_or_default();
+                return Ok((sizes, b["uuid"].as_str().map(String::from), it["handle"].as_str().map(String::from)));
             }
         }
-        Ok((false, None, it["handle"].as_str().map(String::from)))
+        Ok((vec![], None, it["handle"].as_str().map(String::from)))
     }
 
     async fn post_file(&mut self, bundle_id: &str, path: &Path) -> Result<Value, String> {
         let fname = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
         let p = format!("/core/bundles/{bundle_id}/bitstreams");
         let r = self
-            .send(Method::POST, &p, |rb| {
+            .send_file(Method::POST, &p, |rb| {
                 let path = path.to_path_buf();
                 let fname = fname.clone();
                 async move {
@@ -392,13 +494,26 @@ impl DSpace {
     /// through the submission form, and only for fields not already in `fields`.
     pub async fn upload(&mut self, collection: &str, path: &Path, title: &str, fields: &Fields<'_>,
                         form_only: &[(&str, &str)]) -> Result<Uploaded, String> {
+        // an item an earlier attempt for this file left without its file: put the file into it
+        if let Some((p, item)) = self.orphan.take() {
+            if p == path {
+                let (sizes, bundle, _) = self.item_files(&item).await?;
+                if sizes.is_empty() {
+                    return self.attach_file(&item, bundle, path).await;
+                }
+            } else {
+                self.orphan = Some((p, item));
+            }
+        }
         if self.direct_ok != Some(false) {
             match self.upload_direct(collection, path, title, fields).await {
                 Ok(u) => {
                     self.direct_ok = Some(true);
                     return Ok(u);
                 }
-                Err(e) if e.starts_with("create item: HTTP 403") => self.direct_ok = Some(false),
+                // only a refusal of the very first try decides the route: a stray 403 later
+                // (a proxy, an expired token) must not switch a site administrator to the form
+                Err(e) if e.starts_with("create item: HTTP 403") && self.direct_ok.is_none() => self.direct_ok = Some(false),
                 Err(e) => return Err(e),
             }
         }
@@ -422,9 +537,13 @@ impl DSpace {
         match self.attach_file(&item_id, None, path).await {
             Ok(u) => Ok(u),
             Err(e) => {
-                // leave no empty item behind; the retry creates a fresh one
+                // leave no empty item behind; if it cannot be deleted (the connection is down),
+                // the next attempt for this file puts the file into it
                 let p = format!("/core/items/{item_id}");
-                let _ = self.send(Method::DELETE, &p, |rb| async { Ok(rb) }).await;
+                let gone = matches!(self.send(Method::DELETE, &p, |rb| async { Ok(rb) }).await, Ok(r) if r.status().is_success() || r.status() == StatusCode::NOT_FOUND);
+                if !gone {
+                    self.orphan = Some((path.to_path_buf(), item_id));
+                }
                 Err(e)
             }
         }
@@ -433,6 +552,10 @@ impl DSpace {
     /// Submission route.
     async fn upload_submission(&mut self, collection: &str, path: &Path, fields: &Fields<'_>,
                                form_only: &[(&str, &str)]) -> Result<Uploaded, String> {
+        // drafts an earlier failure could not delete
+        for wid in std::mem::take(&mut self.stale_drafts) {
+            self.delete_draft(wid).await;
+        }
         let p = format!("/submission/workspaceitems?owningCollection={collection}");
         let r = self.send(Method::POST, &p, |rb| async { Ok(rb.json(&json!({}))) }).await?;
         let wsi = Self::expect_json(r, "create draft").await?;
@@ -440,10 +563,18 @@ impl DSpace {
         let res = self.fill_and_submit(&wsi, wid, path, fields, form_only).await;
         if res.is_err() {
             // leave nothing half-made behind
-            let p = format!("/submission/workspaceitems/{wid}");
-            let _ = self.send(Method::DELETE, &p, |rb| async { Ok(rb) }).await;
+            self.delete_draft(wid).await;
         }
         res
+    }
+
+    /// Delete a draft; if that fails, remember it and try again before the next submission.
+    async fn delete_draft(&mut self, wid: i64) {
+        let p = format!("/submission/workspaceitems/{wid}");
+        let gone = matches!(self.send(Method::DELETE, &p, |rb| async { Ok(rb) }).await, Ok(r) if r.status().is_success() || r.status() == StatusCode::NOT_FOUND);
+        if !gone {
+            self.stale_drafts.push(wid);
+        }
     }
 
     async fn fill_and_submit(&mut self, wsi: &Value, wid: i64, path: &Path, fields: &Fields<'_>,
@@ -451,14 +582,19 @@ impl DSpace {
         let item_href = wsi["_links"]["item"]["href"].as_str().ok_or("draft has no item link")?.to_string();
         let item_id = self.get_json(&item_href).await?["uuid"].as_str().ok_or("no item uuid")?.to_string();
         let def_href = wsi["_links"]["submissionDefinition"]["href"].as_str().ok_or("no submission definition")?.to_string();
-        let sections = self.field_sections(&def_href).await?;
+        let form = self.form_info(&def_href).await?;
+        let license = form.license.clone().ok_or("the collection's submission has no licence step")?;
 
         let mut ops = vec![];
         let mut dropped = vec![];
-        let placeholders = form_only.iter().filter(|(f, _)| !fields.iter().any(|(g, _)| g == f));
+        // placeholders only where the form requires a value we do not have
+        let placeholders = form_only
+            .iter()
+            .filter(|(f, _)| !fields.iter().any(|(g, _)| g == f))
+            .filter(|(f, _)| form.fields.get(*f).is_some_and(|(_, required)| *required));
         let all = fields.iter().map(|(f, v)| (*f, v.as_str(), true)).chain(placeholders.map(|(f, v)| (*f, *v, false)));
         for (field, value, given) in all {
-            if let Some(sec) = sections.get(field) {
+            if let Some((sec, _)) = form.fields.get(field) {
                 ops.push(json!({"op": "add", "path": format!("/sections/{sec}/{field}"), "value": [{"value": value}]}));
             } else if given {
                 dropped.push(field.to_string());
@@ -469,7 +605,7 @@ impl DSpace {
 
         let fname = path.file_name().map(|s| s.to_string_lossy().to_string()).unwrap_or_default();
         let r = self
-            .send(Method::POST, &p, |rb| {
+            .send_file(Method::POST, &p, |rb| {
                 let path = path.to_path_buf();
                 let fname = fname.clone();
                 async move {
@@ -482,11 +618,12 @@ impl DSpace {
             })
             .await?;
         let up = Self::expect_json(r, "upload file").await?;
-        let checksum = up["sections"]["upload"]["files"][0]["checkSum"]["value"].as_str().map(String::from);
-        let bitstream = up["sections"]["upload"]["files"][0]["uuid"].as_str().unwrap_or_default().to_string();
+        let upsec = form.upload.as_deref().unwrap_or("upload");
+        let checksum = up["sections"][upsec]["files"][0]["checkSum"]["value"].as_str().map(String::from);
+        let bitstream = up["sections"][upsec]["files"][0]["uuid"].as_str().unwrap_or_default().to_string();
 
         let after = self
-            .json_patch(&p, json!([{"op": "add", "path": "/sections/license/granted", "value": "true"}]), "accept licence")
+            .json_patch(&p, json!([{"op": "add", "path": format!("/sections/{license}/granted"), "value": "true"}]), "accept licence")
             .await?;
         if let Some(errs) = after["errors"].as_array().filter(|e| !e.is_empty()) {
             let what: Vec<String> = errs
@@ -497,16 +634,26 @@ impl DSpace {
         }
 
         let uri = format!("{}/submission/workspaceitems/{wid}", self.base);
-        let r = self
+        let sent = self
             .send(Method::POST, "/workflow/workflowitems", |rb| {
                 let u = uri.clone();
                 async move { Ok(rb.header("Content-Type", "text/uri-list").body(u)) }
             })
-            .await?;
-        let st = r.status();
-        if !st.is_success() {
-            let body = r.text().await.unwrap_or_default();
-            return Err(format!("submit: HTTP {} {}", st.as_u16(), body.chars().take(300).collect::<String>()));
+            .await;
+        match sent {
+            Ok(r) if r.status().is_success() => {}
+            Ok(r) => {
+                let st = r.status();
+                let body = r.text().await.unwrap_or_default();
+                return Err(format!("submit: HTTP {} {}", st.as_u16(), body.chars().take(300).collect::<String>()));
+            }
+            // the reply was lost: if the draft is gone, the submission went through
+            Err(e) => {
+                let r = self.send(Method::GET, &p, |rb| async { Ok(rb) }).await?;
+                if r.status() != StatusCode::NOT_FOUND {
+                    return Err(e);
+                }
+            }
         }
 
         let item = self.get_json(&format!("/core/items/{item_id}")).await.unwrap_or(Value::Null);
@@ -521,9 +668,31 @@ impl DSpace {
     }
 }
 
+/// What matching needs from an item found in a collection.
+pub fn existing_of(it: &Value) -> Existing {
+    let vals = |f: &str| -> Vec<String> {
+        it["metadata"][f].as_array().map(|a| a.iter().filter_map(|v| v["value"].as_str()).map(String::from).collect()).unwrap_or_default()
+    };
+    let descriptions = vals("dc.description");
+    let mut sources: Vec<String> = descriptions
+        .iter()
+        .flat_map(|d| d.lines().filter_map(|l| l.strip_prefix(SOURCE_LINE)).map(|s| s.trim().to_string()).collect::<Vec<_>>())
+        .collect();
+    sources.extend(vals("dc.identifier.other"));
+    Existing {
+        uuid: it["uuid"].as_str().unwrap_or_default().to_string(),
+        title: vals("dc.title").into_iter().next().unwrap_or_default(),
+        sources,
+        ours: descriptions.iter().any(|d| d.contains("File last modified:")),
+    }
+}
+
+/// The line this app writes into an item's description to say which file it was made from.
+pub const SOURCE_LINE: &str = "Source file: ";
+
 #[cfg(test)]
 mod tests {
-    use super::is_transient;
+    use super::*;
 
     #[test]
     fn classifies_errors() {
@@ -533,8 +702,20 @@ mod tests {
             assert!(is_transient(e), "{e}");
         }
         for e in ["create item: HTTP 403 {}", "upload file: HTTP 413 Request Entity Too Large", "set metadata: HTTP 422 x",
-                  "GET /core/items/x: HTTP 404", "the collection's form needs more: x"] {
+                  "GET /core/items/x: HTTP 404", "the collection's form needs more: x",
+                  "set metadata: HTTP 422 {\"message\": \"connection to the authority failed\"}"] {
             assert!(!is_transient(e), "{e}");
         }
+        assert!(is_transient("network: login: error sending request"));
+        assert!(may_have_created("network: /core/items?owningCollection=abc: error decoding response body"));
+        assert!(!may_have_created("network: /core/bundles/x/bitstreams: broken pipe"));
+        assert!(check_secure("https://repository.ub.edu.bi").is_ok() && check_secure("http://localhost:8080").is_ok());
+        assert!(check_secure("http://repository.ub.edu.bi").is_err());
+        let it = json!({"uuid": "u", "metadata": {"dc.title": [{"value": "001"}],
+            "dc.description": [{"value": "File last modified: 2026-01-01T00:00:00+00:00\nSource file: FacA/001.pdf"}],
+            "dc.identifier.other": [{"value": "old-001.pdf"}]}});
+        let e = existing_of(&it);
+        assert_eq!(e.sources, vec!["FacA/001.pdf", "old-001.pdf"]);
+        assert!(e.ours && e.title == "001");
     }
 }

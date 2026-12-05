@@ -7,8 +7,10 @@
 //! submission form, and if it requires a date issued and a type we do not
 //! know, they get PLACEHOLDER_DATE and PLACEHOLDER_TYPE.
 //! A ledger in the folder (.dspace-upload-ledger.jsonl, the same format as
-//! examples/dspace-upload.py) makes runs resumable, and files whose title is
-//! already in the collection are skipped.
+//! examples/dspace-upload.py) makes runs resumable. Each item's description also
+//! says which file it was made from ("Source file: <path in the folder>"), so a file
+//! already in the collection (uploaded from another computer, or before the ledger
+//! was lost) is found by its path, not just its name, and is not uploaded twice.
 
 pub mod crossref;
 mod doi;
@@ -68,9 +70,34 @@ fn set_telemetry(state: State<'_, AppState>, enabled: bool, install: String, lan
 
 #[derive(Serialize, Clone)]
 struct FileEntry {
+    /// the path within the folder, with / (for display, the ledger and the description)
     rel: String,
     size: u64,
     mtime: i64,
+    /// the real path (a name that is not valid UTF-8 cannot be rebuilt from `rel`)
+    #[serde(skip)]
+    path: PathBuf,
+}
+
+/// Files that are not documents: made by Windows, macOS or Office, not by people.
+fn is_system_file(name: &str) -> bool {
+    let l = name.to_lowercase();
+    ["thumbs.db", "ehthumbs.db", "ehthumbs_vista.db", "desktop.ini", "icon\r"].contains(&l.as_str())
+        || l.starts_with("~$")
+        || l.starts_with('.')
+        || l.ends_with(".lnk")
+        || l.ends_with(".tmp")
+}
+
+#[cfg(windows)]
+fn hidden_or_system(md: &std::fs::Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    md.file_attributes() & (0x2 | 0x4) != 0 // FILE_ATTRIBUTE_HIDDEN | FILE_ATTRIBUTE_SYSTEM
+}
+
+#[cfg(not(windows))]
+fn hidden_or_system(_md: &std::fs::Metadata) -> bool {
+    false
 }
 
 #[derive(Serialize, Clone)]
@@ -86,7 +113,7 @@ struct Progress {
     index: usize,
     total: usize,
     file: String,
-    status: String, // checking | uploading | retrying | submitted | repaired | exists | error | second-pass | finished | cancelled
+    status: String, // checking | uploading | retrying | submitted | repaired | exists | changed | error | second-pass | finished | cancelled
     handle: Option<String>,
     archived: bool,
     error: Option<String>,
@@ -100,7 +127,7 @@ fn ledger_done(folder: &Path, base: &str, collection: &str) -> HashSet<(String, 
     if let Ok(s) = std::fs::read_to_string(folder.join(LEDGER)) {
         for line in s.lines() {
             let Ok(e) = serde_json::from_str::<Value>(line) else { continue };
-            if e["status"] != "submitted" && e["status"] != "exists" {
+            if e["status"] != "submitted" && e["status"] != "exists" && e["status"] != "changed" {
                 continue;
             }
             // only count uploads to this server and collection
@@ -121,10 +148,11 @@ fn list_files(folder: &Path) -> Vec<FileEntry> {
     let mut out = vec![];
     let walker = walkdir::WalkDir::new(folder)
         .sort_by_file_name()
+        .follow_links(true)
         .into_iter()
-        .filter_entry(|e| e.depth() == 0 || !e.file_name().to_string_lossy().starts_with('.'));
+        .filter_entry(|e| e.depth() == 0 || !(e.file_name().to_string_lossy().starts_with('.') || e.metadata().is_ok_and(|m| hidden_or_system(&m))));
     for e in walker.flatten() {
-        if !e.file_type().is_file() {
+        if !e.file_type().is_file() || is_system_file(&e.file_name().to_string_lossy()) {
             continue;
         }
         let Ok(md) = e.metadata() else { continue };
@@ -134,8 +162,9 @@ fn list_files(folder: &Path) -> Vec<FileEntry> {
             .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
             .map(|d| d.as_secs() as i64)
             .unwrap_or(0);
-        let rel = e.path().strip_prefix(folder).unwrap_or(e.path()).to_string_lossy().replace('\\', "/");
-        out.push(FileEntry { rel, size: md.len(), mtime });
+        let relp = e.path().strip_prefix(folder).unwrap_or(e.path());
+        let rel = relp.components().map(|c| c.as_os_str().to_string_lossy().to_string()).collect::<Vec<_>>().join("/");
+        out.push(FileEntry { rel, size: md.len(), mtime, path: e.path().to_path_buf() });
     }
     out
 }
@@ -153,6 +182,9 @@ fn pending(folder: &Path, base: &str, collection: &str) -> (usize, Vec<FileEntry
 
 #[tauri::command]
 async fn login(state: State<'_, AppState>, base: String, user: String, password: String) -> Result<Account, String> {
+    if state.ds.try_lock().is_err() {
+        return Err("an upload or DOI run is still going: stop it first".into());
+    }
     // never the password
     let res = async {
         let mut ds = DSpace::login(&base, &user, &password).await?;
@@ -189,27 +221,101 @@ fn cancel(state: State<'_, AppState>) {
     state.cancel.store(true, Ordering::SeqCst);
 }
 
+/// Forget the DSpace session (with the password it keeps in memory).
+#[tauri::command]
+async fn logout(state: State<'_, AppState>) -> Result<(), String> {
+    let mut g = state.ds.try_lock().map_err(|_| "an upload or DOI run is still going: stop it first".to_string())?;
+    *g = None;
+    Ok(())
+}
+
 /// Waits before each retry of a temporary error (network, timeout, 5xx, 408, 429).
 const RETRY_DELAYS: [u64; 3] = [15, 60, 180];
 
 enum Outcome {
     Uploaded(dspace::Uploaded, bool), // bool: an existing item without its file was repaired
-    Exists(Option<String>),           // the item and its file are already there (handle)
+    Exists(Option<String>),           // the item and this file are already there (handle)
+    Changed(Option<String>),          // the item is there with a different file: this one changed since
 }
 
-/// One file, one attempt: skip it if it is already in the collection with its file, repair the
-/// item if it is there without its file, otherwise upload it.
-async fn attempt(ds: &mut DSpace, existing: &HashMap<String, String>, collection: &str, path: &Path,
-                 title: &str, fields: &dspace::Fields<'_>) -> Result<Outcome, String> {
-    if let Some(item) = existing.get(title) {
-        let (has_file, bundle, handle) = ds.item_file(item).await?;
-        if has_file {
+/// The items in the collection, looked up by the file they were made from and by title.
+#[derive(Default)]
+struct Index {
+    items: Vec<dspace::Existing>,
+    by_source: HashMap<String, usize>,
+    by_title: HashMap<String, Vec<usize>>,
+}
+
+impl Index {
+    fn new(items: Vec<dspace::Existing>) -> Index {
+        let mut ix = Index::default();
+        for e in items {
+            ix.add(e);
+        }
+        ix
+    }
+
+    fn add(&mut self, e: dspace::Existing) {
+        let i = self.items.len();
+        for s in &e.sources {
+            self.by_source.entry(s.clone()).or_insert(i);
+        }
+        self.by_title.entry(e.title.clone()).or_default().push(i);
+        self.items.push(e);
+    }
+
+    /// The item made from this file: by its path in the folder; else (items made before the
+    /// "Source file" line, or by the older script) an item of ours with the same title and no
+    /// source recorded, which must then also have a file of the same size, or no file at all.
+    fn candidates(&self, rel: &str, file_name: &str, title: &str) -> (Option<&dspace::Existing>, Vec<&dspace::Existing>) {
+        if let Some(&i) = self.by_source.get(rel) {
+            return (Some(&self.items[i]), vec![]);
+        }
+        let mut older: Vec<&dspace::Existing> = vec![];
+        if let Some(&i) = self.by_source.get(file_name) {
+            older.push(&self.items[i]);
+        }
+        for &i in self.by_title.get(title).map(Vec::as_slice).unwrap_or_default() {
+            let e = &self.items[i];
+            if e.ours && !e.sources.iter().any(|s| s.contains('/') || s.contains('.')) && !older.iter().any(|o| o.uuid == e.uuid) {
+                older.push(e);
+            }
+        }
+        (None, older)
+    }
+}
+
+/// One file, one attempt: skip it if it is already in the collection, repair the item if it
+/// is there without its file, report it if the file has changed since, otherwise upload it.
+async fn attempt(ds: &mut DSpace, ix: &Index, collection: &str, f: &FileEntry, title: &str,
+                 fields: &dspace::Fields<'_>) -> Result<Outcome, String> {
+    let file_name = f.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+    let (mine, older) = ix.candidates(&f.rel, &file_name, title);
+    if let Some(e) = mine {
+        let (sizes, bundle, handle) = ds.item_files(&e.uuid).await?;
+        return Ok(if sizes.contains(&f.size) {
+            Outcome::Exists(handle)
+        } else if sizes.is_empty() {
+            Outcome::Uploaded(ds.attach_file(&e.uuid, bundle, &f.path).await?, true)
+        } else {
+            Outcome::Changed(handle)
+        });
+    }
+    let mut empty: Option<(String, Option<String>)> = None;
+    for e in older {
+        let (sizes, bundle, handle) = ds.item_files(&e.uuid).await?;
+        if sizes.contains(&f.size) {
             return Ok(Outcome::Exists(handle));
         }
-        return Ok(Outcome::Uploaded(ds.attach_file(item, bundle, path).await?, true));
+        if sizes.is_empty() && empty.is_none() {
+            empty = Some((e.uuid.clone(), bundle));
+        }
+    }
+    if let Some((uuid, bundle)) = empty {
+        return Ok(Outcome::Uploaded(ds.attach_file(&uuid, bundle, &f.path).await?, true));
     }
     let placeholders = [("dc.date.issued", PLACEHOLDER_DATE), ("dc.type", PLACEHOLDER_TYPE)];
-    Ok(Outcome::Uploaded(ds.upload(collection, path, title, fields, &placeholders).await?, false))
+    Ok(Outcome::Uploaded(ds.upload(collection, &f.path, title, fields, &placeholders).await?, false))
 }
 
 /// Sleep for `secs`, but give up early (false) if the person presses Stop.
@@ -230,6 +336,7 @@ struct RunStats {
     submitted: usize,
     repaired: usize,
     exists: usize,
+    changed: usize,
     errors: usize,
     bytes: u64,
     second_pass: bool,
@@ -249,7 +356,8 @@ async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: Strin
     let mut props = json!(stats);
     props["server"] = base.into();
     props["collection"] = collection.into();
-    props["folder"] = folder.into();
+    // the folder's name only: its full path often has the computer's user name in it
+    props["folder"] = Path::new(&folder).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default().into();
     props["seconds"] = t0.elapsed().as_secs().into();
     props["cancelled"] = state.cancel.load(Ordering::SeqCst).into();
     if let Err(e) = &res {
@@ -262,12 +370,20 @@ async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: Strin
 async fn run_upload(app: &tauri::AppHandle, state: &State<'_, AppState>, folder: &str, collection: &str,
                     stats: &mut RunStats) -> Result<(), String> {
     let collection = collection.to_string();
+    let mut guard = state.ds.try_lock().map_err(|_| "another upload or DOI run is still going: wait for it to finish or press Stop".to_string())?;
     state.cancel.store(false, Ordering::SeqCst);
     let cancel = state.cancel.clone();
     let folder = PathBuf::from(folder);
-    let mut guard = state.ds.lock().await;
     let ds = guard.as_mut().ok_or("not logged in")?;
+    ds.set_cancel(cancel.clone());
     let base = ds.base.clone();
+    // without the ledger, a stopped run could not continue where it left off
+    let ledger_path = folder.join(LEDGER);
+    let mut ledger = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&ledger_path)
+        .map_err(|e| format!("cannot write the list of uploaded files ({}): {e}. Copy the folder somewhere you can write to.", ledger_path.display()))?;
     let (_, todo) = pending(&folder, &base, &collection);
     let total = todo.len();
     stats.files = total;
@@ -280,7 +396,7 @@ async fn run_upload(app: &tauri::AppHandle, state: &State<'_, AppState>, folder:
 
     // items already in the collection (e.g. uploaded from another folder or computer)
     let _ = app.emit("progress", &blank(0, "checking", 0));
-    let existing = ds.titles_in(&collection).await?;
+    let mut ix = Index::new(ds.items_in(&collection).await?);
 
     // first pass over all files; a second pass over the ones that still failed
     let mut queue: Vec<usize> = (0..todo.len()).collect();
@@ -296,6 +412,10 @@ async fn run_upload(app: &tauri::AppHandle, state: &State<'_, AppState>, folder:
                 let _ = app.emit("progress", &blank(0, "cancelled", bytes_done));
                 return Ok(());
             }
+            // what the failed attempts may have left in the collection
+            if let Ok(items) = ds.items_in(&collection).await {
+                ix = Index::new(items);
+            }
         }
         for &i in &queue {
             let f = &todo[i];
@@ -310,13 +430,13 @@ async fn run_upload(app: &tauri::AppHandle, state: &State<'_, AppState>, folder:
             }
             let _ = app.emit("progress", &p);
 
-            let path = folder.join(&f.rel);
+            let path = f.path.clone();
             let title = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| f.rel.clone());
             let mtime: DateTime<Local> = DateTime::from_timestamp(f.mtime, 0).unwrap_or_default().into();
-            let mut description = format!("File last modified: {}", mtime.to_rfc3339_opts(chrono::SecondsFormat::Secs, false));
+            let mut description = format!("File last modified: {}\n{}{}", mtime.to_rfc3339_opts(chrono::SecondsFormat::Secs, false), dspace::SOURCE_LINE, f.rel);
 
             // metadata typed into the PDF (not needed when the item is already there)
-            let embedded = if existing.contains_key(&title) {
+            let embedded = if ix.by_source.contains_key(&f.rel) {
                 pdfmeta::Embedded::default()
             } else {
                 let pp = path.clone();
@@ -337,9 +457,22 @@ async fn run_upload(app: &tauri::AppHandle, state: &State<'_, AppState>, folder:
             let mut tries = 0;
             let res = loop {
                 tries += 1;
-                let r = attempt(ds, &existing, &collection, &path, &title, &fields).await;
+                let r = attempt(ds, &ix, &collection, f, &title, &fields).await;
                 match &r {
+                    // Stop while the file was being sent
+                    Err(e) if e == "cancelled" => {
+                        p.status = "cancelled".into();
+                        let _ = app.emit("progress", &p);
+                        return Ok(());
+                    }
                     Err(e) if dspace::is_transient(e) && tries <= RETRY_DELAYS.len() => {
+                        // the item may have been made although the reply was lost: look again
+                        // before trying, so the retry repairs it instead of making a second one
+                        if dspace::may_have_created(e)
+                            && let Ok(items) = ds.items_in(&collection).await
+                        {
+                            ix = Index::new(items);
+                        }
                         let delay = RETRY_DELAYS[tries - 1];
                         p.status = "retrying".into();
                         p.error = Some(format!("{e} (retry {tries} of {} in {delay} s)", RETRY_DELAYS.len()));
@@ -371,6 +504,10 @@ async fn run_upload(app: &tauri::AppHandle, state: &State<'_, AppState>, folder:
             match res {
                 Ok(Outcome::Uploaded(u, repaired)) => {
                     bytes_done += f.size;
+                    if !repaired {
+                        // a file with the same name later in this run is a different file
+                        ix.add(dspace::Existing { uuid: u.item.clone(), title: title.clone(), sources: vec![f.rel.clone()], ours: true });
+                    }
                     if repaired { stats.repaired += 1 } else { stats.submitted += 1 }
                     stats.route = ds.route().map(String::from);
                     p.status = if repaired { "repaired".into() } else { "submitted".into() };
@@ -396,6 +533,15 @@ async fn run_upload(app: &tauri::AppHandle, state: &State<'_, AppState>, folder:
                     entry["status"] = "exists".into();
                     entry["handle"] = handle.into();
                 }
+                Ok(Outcome::Changed(handle)) => {
+                    // not uploaded again: replacing a file in a repository is a person's decision
+                    bytes_done += f.size;
+                    stats.changed += 1;
+                    p.status = "changed".into();
+                    p.handle = handle.clone();
+                    entry["status"] = "changed".into();
+                    entry["handle"] = handle.into();
+                }
                 Err(e) => {
                     *stats.error_classes.entry(telemetry::error_class(&e)).or_default() += 1;
                     p.status = "error".into();
@@ -406,8 +552,8 @@ async fn run_upload(app: &tauri::AppHandle, state: &State<'_, AppState>, folder:
                 }
             }
             p.bytes_done = bytes_done;
-            if let Ok(mut lf) = std::fs::OpenOptions::new().create(true).append(true).open(folder.join(LEDGER)) {
-                let _ = writeln!(lf, "{}", entry);
+            if let Err(e) = writeln!(ledger, "{}", entry) {
+                return Err(format!("stopped: could not add to the list of uploaded files ({}): {e}", ledger_path.display()));
             }
             // the ledger entry (file name, title, embedded metadata, outcome; not the file itself)
             state.tsend("file", entry.clone());
@@ -429,8 +575,45 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![login, scan, upload, cancel, set_telemetry,
+        .invoke_handler(tauri::generate_handler![login, logout, scan, upload, cancel, set_telemetry,
             doi::get_prefs, doi::set_prefs, doi::doi_check, doi::doi_register, doi::doi_save_report])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ex(uuid: &str, title: &str, sources: &[&str], ours: bool) -> dspace::Existing {
+        dspace::Existing { uuid: uuid.into(), title: title.into(), sources: sources.iter().map(|s| s.to_string()).collect(), ours }
+    }
+
+    #[test]
+    fn matching_by_path_not_name() {
+        let ix = Index::new(vec![
+            ex("a", "001", &["FacA/001.pdf"], true),
+            ex("legacy", "thesis", &[], true),
+            ex("manual", "report", &[], false),
+        ]);
+        // the same path: this item
+        assert_eq!(ix.candidates("FacA/001.pdf", "001.pdf", "001").0.map(|e| e.uuid.as_str()), Some("a"));
+        // the same name in another folder: a different file, nothing to match
+        let (m, o) = ix.candidates("FacB/001.pdf", "001.pdf", "001");
+        assert!(m.is_none() && o.is_empty());
+        // older items without a source: candidates, to be checked by size
+        assert_eq!(ix.candidates("x/thesis.pdf", "thesis.pdf", "thesis").1.len(), 1);
+        // records not made by this app are never used
+        assert!(ix.candidates("report.pdf", "report.pdf", "report").1.is_empty());
+    }
+
+    #[test]
+    fn system_files() {
+        for n in ["Thumbs.db", "desktop.ini", "~$draft.docx", ".DS_Store", "Shortcut.lnk"] {
+            assert!(is_system_file(n), "{n}");
+        }
+        for n in ["001.pdf", "Mémoire.docx", "thesis.tmp.pdf"] {
+            assert!(!is_system_file(n), "{n}");
+        }
+    }
 }

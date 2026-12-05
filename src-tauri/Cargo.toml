@@ -28,7 +28,7 @@ tauri-plugin-dialog = "~2.8"
 tauri-plugin-updater = "~2.14"
 tauri-plugin-process = "~2.4"
 reqwest = { version = "0.12", default-features = false, features = ["json", "multipart", "cookies", "rustls-tls", "stream"] }
-tokio = { version = "1", features = ["fs", "sync", "time"] }
+tokio = { version = "1", features = ["fs", "sync", "time", "macros"] }
 tokio-util = { version = "0.7", features = ["codec"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 walkdir = "2"
@@ -40,7 +40,7 @@ lopdf = { version = "0.48.0", default-features = false }
 codegen-units = 1
 lto = true
 opt-level = 3
-panic = "abort"
+# no panic = "abort": a malformed PDF must not close the app (pdfmeta catches the panic)
 strip = true
 
 [dev-dependencies]

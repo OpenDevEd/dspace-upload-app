@@ -51,15 +51,24 @@ pub fn read(path: &Path) -> Embedded {
     if !is_pdf {
         return Embedded::default();
     }
-    match lopdf::Document::load_metadata(path) {
-        Ok(m) => {
+    // the reader loads the whole file: leave very large scans alone
+    if std::fs::metadata(path).is_ok_and(|m| m.len() > MAX_BYTES) {
+        return Embedded { error: Some(format!("not read: larger than {} MB", MAX_BYTES / 1_000_000)), ..Default::default() };
+    }
+    // a malformed PDF may make the reader panic: the upload goes on without its metadata
+    match std::panic::catch_unwind(|| lopdf::Document::load_metadata(path)) {
+        Ok(Ok(m)) => {
             let subject = clean(m.subject);
             let year = subject.as_deref().and_then(year_from);
             Embedded { subject, keywords: clean(m.keywords), year, error: None }
         }
-        Err(e) => Embedded { error: Some(e.to_string()), ..Default::default() },
+        Ok(Err(e)) => Embedded { error: Some(e.to_string()), ..Default::default() },
+        Err(_) => Embedded { error: Some("the PDF could not be read".into()), ..Default::default() },
     }
 }
+
+/// PDFs larger than this are uploaded without reading their properties.
+const MAX_BYTES: u64 = 300_000_000;
 
 /// A year in the subject: "2015" gives 2015; an academic year such as
 /// "2014-2015" or "2014/15" gives its later year (when the work was finished).
