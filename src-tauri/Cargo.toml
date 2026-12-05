@@ -1,6 +1,6 @@
 [package]
 name = "dspace-upload-app"
-version = "0.2.2"
+version = "0.3.2"
 description = "Upload a folder of files to a DSpace 7+ collection"
 authors = ["Open Development and Education"]
 edition = "2024"
@@ -32,6 +32,7 @@ tokio = { version = "1", features = ["fs", "sync", "time"] }
 tokio-util = { version = "0.7", features = ["codec"] }
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 walkdir = "2"
+lopdf = { version = "0.48.0", default-features = false }
 
 
 # Read the optimization guideline for more details: https://tauri.app/concept/size/#cargo-configuration

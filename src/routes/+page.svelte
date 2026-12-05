@@ -6,6 +6,7 @@
   import { relaunch } from "@tauri-apps/plugin-process";
   import { getVersion } from "@tauri-apps/api/app";
   import { onMount } from "svelte";
+  import { openUrl } from "@tauri-apps/plugin-opener";
 
   type Collection = { uuid: string; name: string };
   type Account = { name: string; email: string; base: string; collections: Collection[] };
@@ -21,7 +22,7 @@
   const NB = "\u00a0"; // no-break space before French : ; ? !
   const T = {
     en: {
-      lead: "Uploads every file in a folder to a DSpace collection. Each item gets the file name as its title and the file's modification time as its description. If the collection's form requires a date and a type, they are set to 2211 and \"Other\" as placeholders, to be corrected later.",
+      lead: "Uploads every file in a folder to a DSpace collection. Each item gets the file name as its title and the file's modification time as its description. For a PDF, the year and the faculty typed into its document properties (Subject and Keywords) are kept as well. If the collection's form requires a date and a type, they are set to 2211 and \"Other\" as placeholders, to be corrected later.",
       repository: "Repository", email: "Email", password: "Password",
       login: "Log in", connecting: "Connecting…", quick: "Fill in default settings:", ub: "Université du Burundi", demo: "Use demo server",
       demoHint: "The demo server (demo.dspace.org) is public and reset regularly: try it with dummy files only, never real documents.",
@@ -47,9 +48,15 @@
       updateFailed: "The update could not be installed:", version: "Version",
       checkUpdates: "Check for updates", checkingUpdates: "Checking…", upToDate: "You have the latest version.",
       checkFailed: "Could not check for updates:",
+      telemetry: "Enable telemetry",
+      telemetryHint: "Sends usage data to the app's developers (Open Development and Education): logins (server and email, never the password), file names, titles, PDF properties, upload success and upload failure. Never the files themselves.",
+      consentTitle: "Help improve DSpace Upload and let us support you if needed",
+      consentLead: "May the app send usage data? This helps us see whether uploads work, and fix problems sooner.",
+      consentYes: "Yes, send usage data", consentNo: "No, thanks",
+      consentNote: "You can change this at any time with the box at the bottom of the window.",
     },
     fr: {
-      lead: `Téléverse chaque fichier d’un dossier dans une collection DSpace. Chaque élément reçoit le nom du fichier comme titre et la date de modification du fichier comme description. Si le formulaire de la collection exige une date et un type, ils sont fixés à 2211 et «${NB}Other${NB}» comme valeurs provisoires, à corriger plus tard.`,
+      lead: `Téléverse chaque fichier d’un dossier dans une collection DSpace. Chaque élément reçoit le nom du fichier comme titre et la date de modification du fichier comme description. Pour un PDF, l’année et la faculté saisies dans ses propriétés (Sujet et Mots-clés) sont aussi conservées. Si le formulaire de la collection exige une date et un type, ils sont fixés à 2211 et «${NB}Other${NB}» comme valeurs provisoires, à corriger plus tard.`,
       repository: "Dépôt", email: "Adresse e-mail", password: "Mot de passe",
       login: "Se connecter", connecting: "Connexion…", quick: `Remplir les réglages par défaut${NB}:`, ub: "Université du Burundi", demo: "Serveur de démonstration",
       demoHint: `Le serveur de démonstration (demo.dspace.org) est public et réinitialisé régulièrement${NB}: essayez-le uniquement avec des fichiers fictifs, jamais avec de vrais documents.`,
@@ -75,9 +82,15 @@
       updateFailed: `La mise à jour n’a pas pu être installée${NB}:`, version: "Version",
       checkUpdates: "Rechercher des mises à jour", checkingUpdates: "Recherche…", upToDate: "Vous avez la dernière version.",
       checkFailed: `Impossible de rechercher des mises à jour${NB}:`,
+      telemetry: "Activer la télémétrie",
+      telemetryHint: "Envoie des données d’utilisation aux développeurs de l’application (Open Development and Education) : connexions (serveur et e-mail, jamais le mot de passe), noms de fichiers, titres, propriétés des PDF, envois réussis et envois échoués. Jamais les fichiers eux-mêmes.",
+      consentTitle: "Aidez à améliorer DSpace Upload et permettez-nous de vous aider si besoin",
+      consentLead: "L’application peut-elle envoyer des données d’utilisation ? Cela nous aide à vérifier que les envois fonctionnent et à corriger les problèmes plus vite.",
+      consentYes: "Oui, envoyer les données d’utilisation", consentNo: "Non, merci",
+      consentNote: "Vous pouvez modifier ce choix à tout moment avec la case en bas de la fenêtre.",
     },
     es: {
-      lead: "Sube todos los archivos de una carpeta a una colección de DSpace. Cada ítem recibe el nombre del archivo como título y la fecha de modificación del archivo como descripción. Si el formulario de la colección exige una fecha y un tipo, se rellenan provisionalmente con 2211 y «Other», para corregirlos más adelante.",
+      lead: "Sube todos los archivos de una carpeta a una colección de DSpace. Cada ítem recibe el nombre del archivo como título y la fecha de modificación del archivo como descripción. En un PDF, también se conservan el año y la facultad escritos en sus propiedades (Asunto y Palabras clave). Si el formulario de la colección exige una fecha y un tipo, se rellenan provisionalmente con 2211 y «Other», para corregirlos más adelante.",
       repository: "Repositorio", email: "Correo electrónico", password: "Contraseña",
       login: "Iniciar sesión", connecting: "Conectando…", quick: "Rellenar la configuración predeterminada:", ub: "Université du Burundi", demo: "Servidor de demostración",
       demoHint: "El servidor de demostración (demo.dspace.org) es público y se reinicia con regularidad: pruébelo solo con archivos de prueba, nunca con documentos reales.",
@@ -103,9 +116,15 @@
       updateFailed: "No se pudo instalar la actualización:", version: "Versión",
       checkUpdates: "Buscar actualizaciones", checkingUpdates: "Buscando…", upToDate: "Tiene la versión más reciente.",
       checkFailed: "No se pudieron buscar actualizaciones:",
+      telemetry: "Activar la telemetría",
+      telemetryHint: "Envía datos de uso a los desarrolladores de la aplicación (Open Development and Education): inicios de sesión (servidor y correo, nunca la contraseña), nombres de archivo, títulos, propiedades de los PDF, subidas correctas y subidas fallidas. Nunca los archivos.",
+      consentTitle: "Ayude a mejorar DSpace Upload y permítanos ayudarle si lo necesita",
+      consentLead: "¿Puede la aplicación enviar datos de uso? Así podemos comprobar que las subidas funcionan y corregir los problemas antes.",
+      consentYes: "Sí, enviar datos de uso", consentNo: "No, gracias",
+      consentNote: "Puede cambiarlo en cualquier momento con la casilla de la parte inferior de la ventana.",
     },
     pt: {
-      lead: "Envia todos os ficheiros de uma pasta para uma coleção DSpace. Cada item recebe o nome do ficheiro como título e a data de modificação do ficheiro como descrição. Se o formulário da coleção exigir uma data e um tipo, são preenchidos provisoriamente com 2211 e «Other», a corrigir mais tarde.",
+      lead: "Envia todos os ficheiros de uma pasta para uma coleção DSpace. Cada item recebe o nome do ficheiro como título e a data de modificação do ficheiro como descrição. Num PDF, o ano e a faculdade escritos nas suas propriedades (Assunto e Palavras-chave) também são mantidos. Se o formulário da coleção exigir uma data e um tipo, são preenchidos provisoriamente com 2211 e «Other», a corrigir mais tarde.",
       repository: "Repositório", email: "E-mail", password: "Palavra-passe",
       login: "Iniciar sessão", connecting: "A ligar…", quick: "Preencher as definições predefinidas:", ub: "Université du Burundi", demo: "Servidor de demonstração",
       demoHint: "O servidor de demonstração (demo.dspace.org) é público e reposto regularmente: experimente-o apenas com ficheiros fictícios, nunca com documentos reais.",
@@ -131,9 +150,15 @@
       updateFailed: "Não foi possível instalar a atualização:", version: "Versão",
       checkUpdates: "Procurar atualizações", checkingUpdates: "A procurar…", upToDate: "Tem a versão mais recente.",
       checkFailed: "Não foi possível procurar atualizações:",
+      telemetry: "Ativar a telemetria",
+      telemetryHint: "Envia dados de utilização aos programadores da aplicação (Open Development and Education): inícios de sessão (servidor e e-mail, nunca a palavra-passe), nomes de ficheiros, títulos, propriedades dos PDF, envios bem-sucedidos e envios falhados. Nunca os próprios ficheiros.",
+      consentTitle: "Ajude a melhorar o DSpace Upload e permita-nos apoiá-lo, se necessário",
+      consentLead: "A aplicação pode enviar dados de utilização? Isso ajuda-nos a verificar se os envios funcionam e a corrigir problemas mais cedo.",
+      consentYes: "Sim, enviar dados de utilização", consentNo: "Não, obrigado",
+      consentNote: "Pode alterar esta opção a qualquer momento na caixa no fundo da janela.",
     },
     sw: {
-      lead: "Hupakia kila faili lililo kwenye folda kwenye mkusanyiko wa DSpace. Kila kipengele hupewa jina la faili kama kichwa na tarehe ya mwisho faili lilipobadilishwa kama maelezo. Ikiwa fomu ya mkusanyiko inahitaji tarehe na aina, zinajazwa kwa muda kama 2211 na \"Other\", ili zirekebishwe baadaye.",
+      lead: "Hupakia kila faili lililo kwenye folda kwenye mkusanyiko wa DSpace. Kila kipengele hupewa jina la faili kama kichwa na tarehe ya mwisho faili lilipobadilishwa kama maelezo. Kwa PDF, mwaka na kitivo vilivyoandikwa kwenye sifa zake (Subject na Keywords) huhifadhiwa pia. Ikiwa fomu ya mkusanyiko inahitaji tarehe na aina, zinajazwa kwa muda kama 2211 na \"Other\", ili zirekebishwe baadaye.",
       repository: "Hazina", email: "Barua pepe", password: "Nenosiri",
       login: "Ingia", connecting: "Inaunganisha…", quick: "Jaza mipangilio chaguo-msingi:", ub: "Université du Burundi", demo: "Seva ya majaribio",
       demoHint: "Seva ya majaribio (demo.dspace.org) ni ya umma na huwekwa upya mara kwa mara: ijaribu kwa faili za majaribio tu, kamwe si nyaraka halisi.",
@@ -159,9 +184,15 @@
       updateFailed: "Sasisho halikuweza kusakinishwa:", version: "Toleo",
       checkUpdates: "Angalia masasisho", checkingUpdates: "Inaangalia…", upToDate: "Una toleo jipya zaidi.",
       checkFailed: "Haikuweza kuangalia masasisho:",
+      telemetry: "Washa telemetria",
+      telemetryHint: "Hutuma data ya matumizi kwa watengenezaji wa programu (Open Development and Education): kuingia (seva na barua pepe, kamwe si nenosiri), majina ya faili, vichwa, sifa za PDF, upakiaji uliofanikiwa na upakiaji ulioshindwa. Kamwe si faili zenyewe.",
+      consentTitle: "Saidia kuboresha DSpace Upload na uturuhusu kukusaidia inapohitajika",
+      consentLead: "Je, programu inaweza kutuma data ya matumizi? Hii inatusaidia kuona kama upakiaji unafanya kazi, na kurekebisha matatizo mapema.",
+      consentYes: "Ndiyo, tuma data ya matumizi", consentNo: "Hapana, asante",
+      consentNote: "Unaweza kubadilisha hili wakati wowote kwa kisanduku kilicho chini ya dirisha.",
     },
     ar: {
-      lead: "يرفع كل ملفات مجلد إلى مجموعة في DSpace. يأخذ كل عنصر اسم الملف عنوانًا له، وتاريخ آخر تعديل للملف وصفًا له. إذا تطلّب نموذج المجموعة تاريخًا ونوعًا، يُملآن مؤقتًا بالقيمتين 2211 و\"Other\" لتصحيحهما لاحقًا.",
+      lead: "يرفع كل ملفات مجلد إلى مجموعة في DSpace. يأخذ كل عنصر اسم الملف عنوانًا له، وتاريخ آخر تعديل للملف وصفًا له. وفي ملفات PDF، يُحتفظ أيضًا بالسنة والكلية المكتوبتين في خصائص الملف (الموضوع والكلمات المفتاحية). إذا تطلّب نموذج المجموعة تاريخًا ونوعًا، يُملآن مؤقتًا بالقيمتين 2211 و\"Other\" لتصحيحهما لاحقًا.",
       repository: "المستودع", email: "البريد الإلكتروني", password: "كلمة المرور",
       login: "تسجيل الدخول", connecting: "جارٍ الاتصال…", quick: "ملء الإعدادات الافتراضية:", ub: "Université du Burundi", demo: "خادم العرض التجريبي",
       demoHint: "خادم العرض التجريبي (demo.dspace.org) عام ويُعاد ضبطه بانتظام: جرّبه بملفات تجريبية فقط، ولا تستخدم أبدًا وثائق حقيقية.",
@@ -187,6 +218,12 @@
       updateFailed: "تعذّر تثبيت التحديث:", version: "الإصدار",
       checkUpdates: "البحث عن تحديثات", checkingUpdates: "جارٍ البحث…", upToDate: "لديك أحدث إصدار.",
       checkFailed: "تعذّر البحث عن تحديثات:",
+      telemetry: "تفعيل القياس عن بُعد",
+      telemetryHint: "يرسل بيانات الاستخدام إلى مطوّري التطبيق (Open Development and Education): عمليات تسجيل الدخول (الخادم والبريد الإلكتروني، وليس كلمة المرور أبدًا)، وأسماء الملفات، والعناوين، وخصائص ملفات PDF، ونجاح الرفع وفشله. وليس الملفات نفسها أبدًا.",
+      consentTitle: "ساعدنا في تحسين DSpace Upload واسمح لنا بدعمك عند الحاجة",
+      consentLead: "هل يمكن للتطبيق إرسال بيانات الاستخدام؟ يساعدنا ذلك على التحقق من أن عمليات الرفع تعمل، وعلى إصلاح المشكلات بسرعة أكبر.",
+      consentYes: "نعم، أرسل بيانات الاستخدام", consentNo: "لا، شكرًا",
+      consentNote: "يمكنك تغيير ذلك في أي وقت من خلال المربع أسفل النافذة.",
     },
   };
   type Lang = keyof typeof T;
@@ -228,6 +265,25 @@
   let running = $state(false);
   let busy = $state(false);
   let log = $state<Progress[]>([]);
+  // telemetry is opt-in (see TELEMETRY.md): nothing is sent until the person agrees on the
+  // first-start screen (or later ticks the box at the bottom). A random installation id.
+  let consent = $state<string | null>(localStorage.getItem("telemetry-consent"));
+  let telemetry = $state(localStorage.getItem("telemetry-consent") !== null && localStorage.getItem("telemetry") === "on");
+  if (!localStorage.getItem("install")) localStorage.setItem("install", crypto.randomUUID());
+  const install = localStorage.getItem("install") ?? "";
+  let teleStarted = false;
+  function choose(yes: boolean) {
+    consent = yes ? "yes" : "no";
+    localStorage.setItem("telemetry-consent", consent);
+    telemetry = yes;
+  }
+  $effect(() => {
+    if (consent === null) return;
+    localStorage.setItem("telemetry", telemetry ? "on" : "off");
+    const started = telemetry && !teleStarted;
+    if (started) teleStarted = true;
+    invoke("set_telemetry", { enabled: telemetry, install, lang, started }).catch(() => {});
+  });
   let current = $state<Progress | null>(null);
   // a file that failed in the first pass and worked in the second counts as uploaded, not failed
   let errors = $derived(log.filter((p) => p.status === "error" && !log.some((q) => q.file === p.file && q !== p && q.status !== "error")).length);
@@ -240,6 +296,7 @@
   let updatePct = $state<number | null>(null);
   let updateError = $state("");
   let appVersion = $state("");
+  const REPO = "https://github.com/OpenDevEd/dspace-upload-app";
   // by hand: null = not asked, "checking", "latest", or an error text
   let checkState = $state<string | null>(null);
   async function checkForUpdates() {
@@ -362,6 +419,19 @@
   </div>
   <p class="lead">{t.lead}</p>
 
+  {#if consent === null}
+  <div class="card consent">
+    <h2>{t.consentTitle}</h2>
+    <p>{t.consentLead}</p>
+    <p class="hint">{t.telemetryHint}</p>
+    <div class="row">
+      <button class="primary" onclick={() => choose(true)}>{t.consentYes}</button>
+      <button onclick={() => choose(false)}>{t.consentNo}</button>
+    </div>
+    <p class="hint">{t.consentNote}</p>
+  </div>
+  {:else}
+
   {#if update}
     <div class="update row between">
       <span>
@@ -466,10 +536,16 @@
       DSpace Upload · {t.version} {appVersion} ·
       <button class="link small" onclick={checkForUpdates} disabled={checkState === "checking"}>
         {checkState === "checking" ? t.checkingUpdates : t.checkUpdates}
-      </button>
+      </button> ·
+      <a href={REPO} onclick={(e) => { e.preventDefault(); openUrl(REPO).catch(() => {}); }}>GitHub</a>
       {#if checkState === "latest"}<br />{t.upToDate}
       {:else if checkState && checkState !== "checking"}<br />{t.checkFailed} {checkState}{/if}
     </p>
+  {/if}
+  <p class="footer">
+    <label class="check"><input type="checkbox" bind:checked={telemetry} /> {t.telemetry}</label>
+    <br />{t.telemetryHint}
+  </p>
   {/if}
 </main>
 
@@ -510,5 +586,10 @@
   .update { background: #e8f0fd; border: 1px solid #b6cdf4; border-radius: 8px; padding: 10px 14px; margin-bottom: 16px; }
   .footer { color: #8a90a0; font-size: 12px; text-align: center; margin-top: 8px; }
   button.small { font-size: 12px; }
+  .footer a { color: #1f5fbf; text-decoration: none; }
+  .consent h2 { font-size: 18px; margin: 0; }
+  .consent p { margin: 0; }
+  .check { display: inline-flex; gap: 6px; align-items: center; font-weight: normal; }
+  .check input { margin: 0; }
   .message { background: #fff7e0; border: 1px solid #ecd48a; padding: 10px 12px; border-radius: 6px; }
 </style>
