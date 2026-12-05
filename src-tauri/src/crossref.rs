@@ -538,6 +538,22 @@ pub fn judge(c: &Candidate, w: &Value) -> Option<Found> {
     })
 }
 
+/// Is this DOI registered (live system)? Asks the DOI resolver, which knows a DOI as soon
+/// as Crossref has accepted it (Crossref's search can take longer to list it). Test-system
+/// DOIs are never registered there.
+pub async fn doi_registered(client: &reqwest::Client, doi: &str) -> Result<bool, String> {
+    let r = client
+        .get(format!("https://doi.org/api/handles/{doi}"))
+        .send()
+        .await
+        .map_err(|e| format!("network: doi.org: {e}"))?;
+    match r.status().as_u16() {
+        200 => Ok(r.json::<serde_json::Value>().await.map(|v| v["responseCode"] == 1).unwrap_or(false)),
+        404 => Ok(false),
+        n => Err(format!("doi.org: HTTP {n}")),
+    }
+}
+
 /// Search Crossref for the item; the best match, if any is close enough.
 pub async fn lookup(client: &reqwest::Client, c: &Candidate) -> Result<Option<Found>, String> {
     if c.title.trim().is_empty() {
@@ -716,5 +732,14 @@ mod tests {
         let w3 = json!({"DOI": "10.1/z", "title": ["Something else entirely"]});
         assert!(judge(&c, &w3).is_none());
         assert!(similarity("Économie du Burundi", "economie du burundi") > 0.99);
+    }
+
+    /// Asks doi.org: `cargo test -- --ignored doi_registered`
+    #[tokio::test]
+    #[ignore]
+    async fn doi_registered_live() {
+        let c = client();
+        assert!(doi_registered(&c, "10.1000/1").await.unwrap());
+        assert!(!doi_registered(&c, "10.53832/ubtest.1095").await.unwrap()); // test system only
     }
 }

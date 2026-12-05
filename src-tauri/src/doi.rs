@@ -254,31 +254,62 @@ pub async fn doi_register(app: tauri::AppHandle, state: State<'_, AppState>, sco
                 row.detail = Some(miss.join(", "));
             } else {
                 let _ = app.emit("doi", &Row { status: "scanning".into(), ..row.clone() });
-                match crossref::lookup(&client, &c).await {
-                    Ok(Some(f)) => {
-                        row.status = f.verdict.clone();
-                        row.doi = Some(f.doi.clone());
-                        row.found = Some(f);
+                // live: our own DOI for this item may be registered already (an earlier run was
+                // stopped, closed or cut off while waiting for Crossref): then only DSpace lacks it
+                let ours = crossref::doi_for(&cfg, &c.handle);
+                let earlier = match (&ours, cfg.live) {
+                    (Some(d), true) => crossref::doi_registered(&client, d).await,
+                    _ => Ok(false),
+                };
+                if let (Ok(true), Some(doi)) = (&earlier, &ours) {
+                    row.doi = Some(doi.clone());
+                    match ds.add_metadata(&c.uuid, "dc.identifier.doi", &format!("https://doi.org/{doi}")).await {
+                        Ok(()) => {
+                            row.status = "registered".into();
+                            row.detail = Some("registered with Crossref in an earlier run; now added to DSpace".into());
+                        }
+                        Err(e) => {
+                            row.status = "failed".into();
+                            row.detail = Some(format!("registered with Crossref in an earlier run, but not added to DSpace: {e}"));
+                        }
                     }
-                    Ok(None) => match crossref::doi_for(&cfg, &c.handle) {
-                        Some(doi) => {
-                            row.status = "ready".into();
-                            row.doi = Some(doi.clone());
-                            let _ = app.emit("doi", &row);
-                            chosen.push((c, doi));
-                            if chosen.len() >= limit {
-                                break 'pages;
+                    ledger(&app, json!({
+                        "at": Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false), "live": cfg.live, "crossref": host, "batch": null,
+                        "doi": doi, "handle": c.handle, "item": c.uuid, "title": c.title, "status": row.status, "detail": row.detail,
+                        "server": ds.base, "app": concat!("dspace-upload-app/", env!("CARGO_PKG_VERSION")),
+                    }));
+                } else if let Err(e) = earlier {
+                    // without knowing, sending it again is safe (Crossref updates the record), but
+                    // skipping it is safer still: say so and let the next run try
+                    row.status = "lookup_failed".into();
+                    row.detail = Some(e);
+                } else {
+                    match crossref::lookup(&client, &c).await {
+                        Ok(Some(f)) => {
+                            row.status = f.verdict.clone();
+                            row.doi = Some(f.doi.clone());
+                            row.found = Some(f);
+                        }
+                        Ok(None) => match ours.clone() {
+                            Some(doi) => {
+                                row.status = "ready".into();
+                                row.doi = Some(doi.clone());
+                                let _ = app.emit("doi", &row);
+                                chosen.push((c, doi));
+                                if chosen.len() >= limit {
+                                    break 'pages;
+                                }
+                                continue;
                             }
-                            continue;
+                            None => {
+                                row.status = "not_ready".into();
+                                row.detail = Some("handle".into());
+                            }
+                        },
+                        Err(e) => {
+                            row.status = "lookup_failed".into();
+                            row.detail = Some(e);
                         }
-                        None => {
-                            row.status = "not_ready".into();
-                            row.detail = Some("handle".into());
-                        }
-                    },
-                    Err(e) => {
-                        row.status = "lookup_failed".into();
-                        row.detail = Some(e);
                     }
                 }
             }
