@@ -145,6 +145,9 @@ pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope:
             if let Some(d) = &c.doi {
                 row.status = "has_doi".into();
                 row.doi = Some(d.clone());
+            } else if c.uncatalogued {
+                // the title is a file name: nothing for Crossref to find, and nothing to register yet
+                row.status = "uncatalogued".into();
             } else {
                 let _ = app.emit("doi", &Row { status: "scanning".into(), ..row.clone() });
                 match crossref::lookup(&client, &c).await {
@@ -159,9 +162,13 @@ pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope:
                             Kind::Dissertation if miss.is_empty() => "ready",
                             Kind::Dissertation => "not_ready",
                             Kind::Article => "none",
-                            _ => "unsupported",
+                            Kind::Other => "unsupported",
+                            Kind::Unknown => "unknown_type",
                         }
                         .into();
+                        if c.kind == Kind::Other {
+                            row.detail = c.dc_type.clone();
+                        }
                         if c.kind == Kind::Dissertation && !miss.is_empty() {
                             row.detail = Some(miss.join(", "));
                         }
@@ -205,9 +212,15 @@ fn ledger(app: &tauri::AppHandle, entry: serde_json::Value) {
 /// Register: DOIs for theses without one whose metadata is complete and that Crossref does
 /// not already seem to know; at most `limit` per run.
 #[tauri::command]
-pub async fn doi_register(app: tauri::AppHandle, state: State<'_, AppState>, scope: Option<String>, limit: usize) -> Result<Summary, String> {
+pub async fn doi_register(app: tauri::AppHandle, state: State<'_, AppState>, scope: Option<String>, limit: usize,
+                          live: bool) -> Result<Summary, String> {
     state.cancel.store(false, Ordering::SeqCst);
     let cfg = prefs::load(&app).crossref;
+    // the window says which system it means; the saved settings must say the same
+    if cfg.live != live {
+        return Err("the Crossref system chosen in the window is not the one in the saved settings: save the settings and try again".into());
+    }
+    let host = crossref::host(cfg.live);
     let miss = crossref::settings_missing(&cfg);
     if !miss.is_empty() {
         return Err(format!("crossref settings missing: {}", miss.join(", ")));
@@ -279,16 +292,17 @@ pub async fn doi_register(app: tauri::AppHandle, state: State<'_, AppState>, sco
         }
     }
 
-    // 2. send them to Crossref in batches, and wait for each batch's result
+    // 2. send them to Crossref in batches, and wait for each batch's result (never more than the limit)
+    chosen.truncate(limit.max(1));
     let batches_dir = prefs::data_dir(&app, "doi-batches")?;
     let total = chosen.len();
     for (n, batch) in chosen.chunks(BATCH).enumerate() {
-        let batch_id = format!("{}-{}-{}", cfg.stem.trim(), Local::now().format("%Y%m%d%H%M%S"), n + 1);
+        let batch_id = format!("{}-{}-{}-{}", if cfg.live { "live" } else { "test" }, cfg.stem.trim(), Local::now().format("%Y%m%d%H%M%S"), n + 1);
         let pairs: Vec<(&Candidate, String)> = batch.iter().map(|(c, d)| (c, d.clone())).collect();
         let xml = crossref::batch_xml(&cfg, &pairs, &batch_id, &Local::now().format("%Y%m%d%H%M%S%3f").to_string());
         let _ = std::fs::write(batches_dir.join(format!("{batch_id}.xml")), &xml);
         let first = n * BATCH + 1;
-        let _ = app.emit("doi", &Row { index: first, total, status: "depositing".into(), detail: Some(batch_id.clone()), ..Default::default() });
+        let _ = app.emit("doi", &Row { index: first, total, status: "depositing".into(), detail: Some(format!("{host} {batch_id}")), ..Default::default() });
 
         let mut outcome: Option<Vec<crossref::RecordResult>> = None;
         let mut error: Option<String> = None;
@@ -322,6 +336,7 @@ pub async fn doi_register(app: tauri::AppHandle, state: State<'_, AppState>, sco
                                 doi: Some(doi.clone()), ..Default::default() };
             match outcome.as_ref().map(|rs| rs.iter().find(|r| r.doi.eq_ignore_ascii_case(doi))) {
                 Some(Some(r)) if r.ok => {
+                    // DSpace is changed only on the live system
                     if cfg.live {
                         match ds.add_metadata(&c.uuid, "dc.identifier.doi", &format!("https://doi.org/{doi}")).await {
                             Ok(()) => row.status = "registered".into(),
@@ -355,7 +370,7 @@ pub async fn doi_register(app: tauri::AppHandle, state: State<'_, AppState>, sco
             *counts.entry(row.status.clone()).or_default() += 1;
             report.add(c, &row);
             ledger(&app, json!({
-                "at": Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false), "live": cfg.live, "batch": batch_id,
+                "at": Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false), "live": cfg.live, "crossref": host, "batch": batch_id,
                 "doi": doi, "handle": c.handle, "item": c.uuid, "title": c.title, "status": row.status, "detail": row.detail,
                 "server": ds.base, "app": concat!("dspace-upload-app/", env!("CARGO_PKG_VERSION")),
             }));

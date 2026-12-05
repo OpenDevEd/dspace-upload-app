@@ -98,6 +98,11 @@
       st_test_ok: "accepted by the test system",
       st_failed: "failed",
       st_pending: "Crossref has not finished",
+      regLimit: "Theses to register, at most",
+      checkNote: "Check: nothing is changed, in Crossref or in DSpace.",
+      registerOn: "Register on",
+      st_uncatalogued: "uploaded, not catalogued yet (no author; the title is the file name)",
+      st_unknown_type: "no dc.type, and not recognisable as a thesis",
       crExample: (d: string) => `DOIs will look like ${d}`,
       itemNofM: (i: number, n: number) => `Item ${i} of ${n}`,
       confirmLive: (n: number) => `Register up to ${n} DOIs on the live Crossref system, and add them to the items in DSpace? DOIs are permanent.`,
@@ -179,6 +184,11 @@
       st_test_ok: "accepté par le système de test",
       st_failed: "échec",
       st_pending: "Crossref n’a pas terminé",
+      regLimit: "Thèses à enregistrer, au plus",
+      checkNote: "Vérifier : rien n’est modifié, ni dans Crossref ni dans DSpace.",
+      registerOn: "Enregistrer sur",
+      st_uncatalogued: "envoyé, pas encore catalogué (pas d’auteur ; le titre est le nom du fichier)",
+      st_unknown_type: "pas de dc.type, et ne ressemble pas à une thèse",
       crExample: (d: string) => `Les DOI seront de la forme ${d}`,
       itemNofM: (i: number, n: number) => `Élément ${i} sur ${n}`,
       confirmLive: (n: number) => `Enregistrer jusqu’à ${n} DOI sur le système réel de Crossref et les ajouter aux éléments dans DSpace ? Les DOI sont permanents.`,
@@ -260,6 +270,11 @@
       st_test_ok: "aceptado por el sistema de prueba",
       st_failed: "falló",
       st_pending: "Crossref no ha terminado",
+      regLimit: "Tesis que registrar, como máximo",
+      checkNote: "Comprobar: no se cambia nada, ni en Crossref ni en DSpace.",
+      registerOn: "Registrar en",
+      st_uncatalogued: "subido, aún sin catalogar (sin autor; el título es el nombre del archivo)",
+      st_unknown_type: "sin dc.type, y no parece una tesis",
       crExample: (d: string) => `Los DOI tendrán la forma ${d}`,
       itemNofM: (i: number, n: number) => `Ítem ${i} de ${n}`,
       confirmLive: (n: number) => `¿Registrar hasta ${n} DOI en el sistema real de Crossref y añadirlos a los ítems en DSpace? Los DOI son permanentes.`,
@@ -341,6 +356,11 @@
       st_test_ok: "aceite pelo sistema de teste",
       st_failed: "falhou",
       st_pending: "o Crossref não terminou",
+      regLimit: "Teses a registar, no máximo",
+      checkNote: "Verificar: nada é alterado, nem no Crossref nem no DSpace.",
+      registerOn: "Registar em",
+      st_uncatalogued: "enviado, ainda não catalogado (sem autor; o título é o nome do ficheiro)",
+      st_unknown_type: "sem dc.type, e não parece uma tese",
       crExample: (d: string) => `Os DOI terão a forma ${d}`,
       itemNofM: (i: number, n: number) => `Item ${i} de ${n}`,
       confirmLive: (n: number) => `Registar até ${n} DOI no sistema real do Crossref e acrescentá-los aos itens no DSpace? Os DOI são permanentes.`,
@@ -422,6 +442,11 @@
       st_test_ok: "imekubaliwa na mfumo wa majaribio",
       st_failed: "imeshindwa",
       st_pending: "Crossref haijamaliza",
+      regLimit: "Tasnifu za kusajili, kwa kiwango cha juu",
+      checkNote: "Hakiki: hakuna kinachobadilishwa, wala kwenye Crossref wala kwenye DSpace.",
+      registerOn: "Sajili kwenye",
+      st_uncatalogued: "imepakiwa, bado haijaorodheshwa (hakuna mwandishi; kichwa ni jina la faili)",
+      st_unknown_type: "hakuna dc.type, na haionekani kuwa tasnifu",
       crExample: (d: string) => `DOI zitakuwa kama ${d}`,
       itemNofM: (i: number, n: number) => `Kipengele ${i} kati ya ${n}`,
       confirmLive: (n: number) => `Sajili hadi DOI ${n} kwenye mfumo halisi wa Crossref na uziongeze kwenye vipengele katika DSpace? DOI ni za kudumu.`,
@@ -503,6 +528,11 @@
       st_test_ok: "قبِله نظام الاختبار",
       st_failed: "فشل",
       st_pending: "لم ينتهِ Crossref بعد",
+      regLimit: "عدد الأطروحات المراد تسجيلها، بحدّ أقصى",
+      checkNote: "تحقّق: لا يتغيّر شيء، لا في Crossref ولا في DSpace.",
+      registerOn: "التسجيل على",
+      st_uncatalogued: "مرفوع، ولم يُفهرس بعد (لا مؤلف؛ العنوان هو اسم الملف)",
+      st_unknown_type: "لا يوجد dc.type، ولا يبدو أنه أطروحة",
       crExample: (d: string) => `ستكون معرّفات DOI بالشكل ${d}`,
       itemNofM: (i: number, n: number) => `العنصر ${i} من ${n}`,
       confirmLive: (n: number) => `هل تريد تسجيل ما يصل إلى ${n} من معرّفات DOI على نظام Crossref الفعلي وإضافتها إلى العناصر في DSpace؟ معرّفات DOI دائمة.`,
@@ -698,7 +728,9 @@
   let doiCurrent = $state<DoiRow | null>(null);
   let doiCounts = $state<Record<string, number>>({});
   let doiReport = $state("");
-  const ITEM_STATUS = ["has_doi", "match", "possible", "none", "ready", "not_ready", "unsupported", "lookup_failed",
+  // what the shown results are from: a Check, or a Register on the test or live system
+  let doiAction = $state<{ kind: "check" | "register"; live: boolean } | null>(null);
+  const ITEM_STATUS = ["has_doi", "match", "possible", "none", "ready", "not_ready", "unsupported", "uncatalogued", "unknown_type", "lookup_failed",
                        "registered", "test_ok", "failed", "pending"];
   const stLabel = (st: string) => (t as Record<string, unknown>)["st_" + st] as string ?? st;
   let crMissing = $derived(!/^10\.[^/]+$/.test(cr.prefix.trim()) || !cr.user.trim() || !cr.password || !cr.depositor_name.trim()
@@ -734,11 +766,12 @@
       await savePrefs();
     }
     doiRunning = true; doiRows = []; doiCounts = {}; doiReport = ""; doiCurrent = null;
+    doiAction = { kind, live: cr.live };
     try {
       const scope = doiScope || null;
       const res = kind === "check"
         ? await invoke<{ counts: Record<string, number>; report: string }>("doi_check", { scope, kinds: doiKinds })
-        : await invoke<{ counts: Record<string, number>; report: string }>("doi_register", { scope, limit: doiLimit });
+        : await invoke<{ counts: Record<string, number>; report: string }>("doi_register", { scope, limit: Math.max(1, Math.floor(Number(doiLimit) || 1)), live: cr.live });
       doiCounts = res.counts;
       doiReport = res.report;
     } catch (err) {
@@ -958,20 +991,29 @@
           <option value="theses">{t.kTheses}</option>
         </select>
       </label>
-      <div class="row wrap">
-        {#if !doiRunning}
+      {#if !doiRunning}
+        <div class="row wrap">
           <button onclick={() => doiRun("check")}>{t.check}</button>
+          <span class="dim">{t.checkNote}</span>
+        </div>
+        <div class="row wrap">
           <button class={cr.live ? "danger" : "primary"} onclick={() => doiRun("register")}>{t.register}</button>
-          <span>{t.atMost} <input class="num" type="number" min="1" max="1000" bind:value={doiLimit} /></span>
-          <span class="dim">{cr.live ? t.crLive : t.crTest}</span>
-        {:else}
-          <button class="danger" onclick={stop}>{t.stop}</button>
-        {/if}
-      </div>
+          <label class="check">{t.regLimit} <input class="num" type="number" min="1" max="1000" bind:value={doiLimit} /></label>
+        </div>
+        <p class={cr.live ? "warn" : "hint"}>{cr.live ? t.crLive : t.crTest}</p>
+      {:else}
+        <div class="row"><button class="danger" onclick={stop}>{t.stop}</button></div>
+      {/if}
     </section>
 
     {#if doiCurrent || doiRows.length}
       <section class="card">
+        {#if doiAction}
+          <p class={doiAction.kind === "register" && doiAction.live ? "warn" : "summary"}><strong>
+            {#if doiAction.kind === "check"}{t.checkNote}
+            {:else}{t.registerOn} {doiAction.live ? "doi.crossref.org" : "test.crossref.org"}: {doiAction.live ? t.crLive : t.crTest}{/if}
+          </strong></p>
+        {/if}
         {#if doiRunning && doiCurrent}
           <p class="summary">
             {#if doiCurrent.status === "depositing"}{t.depositing}

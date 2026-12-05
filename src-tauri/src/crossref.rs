@@ -39,6 +39,8 @@ pub struct Candidate {
     pub kind: Kind,
     /// a DOI the item already has in DSpace
     pub doi: Option<String>,
+    /// uploaded by this app and not catalogued yet: the description it sets, and no author
+    pub uncatalogued: bool,
 }
 
 fn values(m: &Value, field: &str) -> Vec<String> {
@@ -121,6 +123,7 @@ pub fn candidate(item: &Value) -> Candidate {
         abstract_: first(m, "dc.description.abstract"),
         dc_type,
         doi,
+        uncatalogued: description.contains("File last modified:") && values(m, "dc.contributor.author").is_empty(),
     }
 }
 
@@ -254,8 +257,18 @@ pub fn login_id(cfg: &CrossrefPrefs) -> String {
     if u.contains('@') && !u.contains('/') { u.replacen(':', "/", 1) } else { u.to_string() }
 }
 
-fn host(cfg: &CrossrefPrefs) -> &'static str {
-    if cfg.live { "https://doi.crossref.org" } else { "https://test.crossref.org" }
+/// The one place that decides which Crossref system is used: the live one only when the
+/// settings say so explicitly, otherwise the test system.
+pub fn host(live: bool) -> &'static str {
+    if live { "https://doi.crossref.org" } else { "https://test.crossref.org" }
+}
+
+pub fn deposit_url(cfg: &CrossrefPrefs) -> String {
+    format!("{}/servlet/deposit", host(cfg.live))
+}
+
+pub fn result_url(cfg: &CrossrefPrefs) -> String {
+    format!("{}/servlet/submissionDownload", host(cfg.live))
 }
 
 pub fn client() -> reqwest::Client {
@@ -278,7 +291,7 @@ pub async fn deposit(client: &reqwest::Client, cfg: &CrossrefPrefs, batch_id: &s
         .text("login_passwd", cfg.password.clone())
         .part("fname", part);
     let r = client
-        .post(format!("{}/servlet/deposit", host(cfg)))
+        .post(deposit_url(cfg))
         .multipart(form)
         .send()
         .await
@@ -369,7 +382,7 @@ pub async fn result(client: &reqwest::Client, cfg: &CrossrefPrefs, batch_id: &st
         .text("doi_batch_id", batch_id.to_string())
         .text("type", "result");
     let r = client
-        .post(format!("{}/servlet/submissionDownload", host(cfg)))
+        .post(result_url(cfg))
         .multipart(form)
         .send()
         .await
@@ -569,6 +582,12 @@ mod tests {
         assert_eq!(missing(&candidate(&i)), vec!["dc.contributor.author", "dc.date.issued"]);
         i["metadata"]["dc.identifier.doi"] = json!([{"value": "https://doi.org/10.1234/abc"}]);
         assert_eq!(candidate(&i).doi.as_deref(), Some("10.1234/abc"));
+        assert!(!candidate(&item()).uncatalogued);
+        let raw = json!({"uuid": "u2", "handle": "123456789/2492", "metadata": {
+            "dc.title": [{"value": "896-09-GAS"}], "dc.description": [{"value": "File last modified: 2026-12-03T10:00:00+02:00"}]}});
+        let r = candidate(&raw);
+        assert!(r.uncatalogued);
+        assert_eq!(r.kind, Kind::Unknown);
         assert_eq!(doi_in("Revue 12, p. 10.5"), None);
         assert_eq!(doi_in("doi:10.5555/x.y"), Some("10.5555/x.y".into()));
         assert!(settings_missing(&cfg()).is_empty());
@@ -601,6 +620,23 @@ mod tests {
         if let Ok(out) = std::env::var("CROSSREF_XML_OUT") {
             std::fs::write(out, &x).unwrap();
         }
+    }
+
+    #[test]
+    fn test_system_unless_live() {
+        let c = cfg();
+        assert!(!c.live, "the default is the test system");
+        assert!(!CrossrefPrefs::default().live);
+        assert_eq!(deposit_url(&c), "https://test.crossref.org/servlet/deposit");
+        assert_eq!(result_url(&c), "https://test.crossref.org/servlet/submissionDownload");
+        let live = CrossrefPrefs { live: true, ..cfg() };
+        assert_eq!(deposit_url(&live), "https://doi.crossref.org/servlet/deposit");
+        assert_eq!(result_url(&live), "https://doi.crossref.org/servlet/submissionDownload");
+        // settings saved by an older version, or with the field missing, mean the test system
+        let p: crate::prefs::Prefs = serde_json::from_str(r#"{"crossref": {"prefix": "10.1"}}"#).unwrap();
+        assert!(!p.crossref.live);
+        let p: crate::prefs::Prefs = serde_json::from_str("{}").unwrap();
+        assert!(!p.crossref.live);
     }
 
     #[test]
