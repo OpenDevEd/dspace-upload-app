@@ -36,8 +36,9 @@ pub struct CrossrefPrefs {
 impl Default for CrossrefPrefs {
     fn default() -> Self {
         CrossrefPrefs {
-            live: false, prefix: String::new(), stem: "ubgsm".into(), user: String::new(), password: String::new(),
-            depositor_name: String::new(), email: String::new(), institution: "Université du Burundi".into(),
+            // nothing institution-specific: the "Université du Burundi" preset fills stem and institution
+            live: false, prefix: String::new(), stem: String::new(), user: String::new(), password: String::new(),
+            depositor_name: String::new(), email: String::new(), institution: String::new(),
         }
     }
 }

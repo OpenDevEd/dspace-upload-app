@@ -27,8 +27,9 @@ pub struct Row {
     pub handle: String,
     pub title: String,
     pub kind: String,
-    /// per item: has_doi | match | possible | none | ready | not_ready | unsupported | lookup_failed |
-    /// registered | test_ok | failed | pending; or a phase: scanning | depositing | waiting | finished | cancelled
+    /// per item: has_doi | doi_not_registered | doi_conflict | match | possible | none | ready | not_ready |
+    /// unsupported | uncatalogued | unknown_type | lookup_failed | registered | test_ok | failed | pending | not_sent;
+    /// or a phase: scanning | depositing | waiting | finished | cancelled
     pub status: String,
     pub doi: Option<String>,
     pub detail: Option<String>,
@@ -71,7 +72,11 @@ fn kind_name(k: &Kind) -> &'static str {
 fn csv(fields: &[String]) -> String {
     fields
         .iter()
-        .map(|f| if f.contains([',', '"', '\n', '\r']) { format!("\"{}\"", f.replace('"', "\"\"")) } else { f.clone() })
+        .map(|f| {
+            // a cell starting with = + - @ would be run as a formula by spreadsheet programs
+            let f = if f.starts_with(['=', '+', '-', '@', '\t', '\r']) { format!("'{f}") } else { f.clone() };
+            if f.contains([',', '"', '\n', '\r']) { format!("\"{}\"", f.replace('"', "\"\"")) } else { f }
+        })
         .collect::<Vec<_>>()
         .join(",")
 }
@@ -105,7 +110,9 @@ impl Report {
             row.doi.clone().unwrap_or_default(), f.doi, if row.found.is_some() { f.similarity.to_string() } else { String::new() },
             f.title, f.ctype, f.container, f.issn, f.volume, f.issue, f.page, f.year, f.publisher, f.authors,
         ]);
-        let _ = writeln!(self.file, "{line}");
+        if let Err(e) = writeln!(self.file, "{line}") {
+            eprintln!("report {}: {e}", self.path.display());
+        }
     }
 }
 
@@ -117,11 +124,30 @@ fn wanted(kinds: &str, k: &Kind) -> bool {
     }
 }
 
-/// Check: for each item without a DOI, what does Crossref know? Read-only: changes nothing.
+/// Why a thesis cannot be registered yet: missing or wrong metadata, no dc.type (a guessed
+/// thesis is never registered), or not public. Empty when it can be.
+fn blockers(c: &Candidate) -> Vec<String> {
+    let mut out = crossref::missing(c);
+    if c.kind_guessed {
+        out.push("dc.type (none: set it to Thesis to register this item)".into());
+    }
+    if let Some(why) = c.not_public {
+        out.push(format!("not public ({why})"));
+    }
+    out
+}
+
+/// One run at a time: the DSpace session is shared, and so is the Stop flag.
+fn busy() -> String {
+    "another upload or DOI run is still going: wait for it to finish or press Stop".into()
+}
+
+/// Check: for each item without a DOI, what does Crossref know? And is a DOI under our own
+/// prefix really registered, for this item? Read-only: changes nothing.
 #[tauri::command]
 pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope: Option<String>, kinds: String) -> Result<Summary, String> {
+    let mut guard = state.ds.try_lock().map_err(|_| busy())?;
     state.cancel.store(false, Ordering::SeqCst);
-    let mut guard = state.ds.lock().await;
     let ds = guard.as_mut().ok_or("not logged in")?;
     let client = crossref::client();
     let cfg = prefs::load(&app).crossref;
@@ -130,78 +156,90 @@ pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope:
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     let (mut page, mut index) = (0, 0);
     let mut cancelled = false;
-    'pages: loop {
-        let (items, pages, total) = ds.items_page(scope.as_deref(), page).await?;
-        for it in items {
-            index += 1;
-            if state.cancel.load(Ordering::SeqCst) {
-                cancelled = true;
-                break 'pages;
-            }
-            let c = crossref::candidate(&it);
-            if !wanted(&kinds, &c.kind) {
-                continue;
-            }
-            let mut row = Row { index, total, handle: c.handle.clone(), title: c.title.clone(), kind: kind_name(&c.kind).into(), ..Default::default() };
-            if let Some(d) = &c.doi {
-                row.status = "has_doi".into();
-                row.doi = Some(d.clone());
-                // a DOI under our own prefix: is it really registered?
-                if crossref::has_prefix(&cfg, d) {
-                    match crossref::doi_registered(&client, d).await {
-                        Ok(true) => row.detail = Some("registered (checked at doi.org)".into()),
-                        Ok(false) => row.status = "doi_not_registered".into(),
-                        Err(e) => row.detail = Some(format!("could not check at doi.org: {e}")),
+    let res: Result<(), String> = async {
+        'pages: loop {
+            let (items, pages, total) = ds.items_page(scope.as_deref(), page).await?;
+            for it in items {
+                index += 1;
+                if state.cancel.load(Ordering::SeqCst) {
+                    cancelled = true;
+                    break 'pages;
+                }
+                let c = crossref::candidate(&it);
+                if !wanted(&kinds, &c.kind) {
+                    continue;
+                }
+                let kind = if c.kind_guessed { "thesis?" } else { kind_name(&c.kind) };
+                let mut row = Row { index, total, handle: c.handle.clone(), title: c.title.clone(), kind: kind.into(), ..Default::default() };
+                if let Some(d) = &c.doi {
+                    row.status = "has_doi".into();
+                    row.doi = Some(d.clone());
+                    // a DOI under our own prefix: is it really registered, and for this item?
+                    if crossref::has_prefix(&cfg, d) {
+                        match crossref::doi_target(&client, d).await {
+                            Ok(Some(url)) if crossref::same_page(&url, &c.uri) => row.detail = Some("registered (checked at doi.org)".into()),
+                            Ok(Some(url)) => {
+                                row.status = "doi_conflict".into();
+                                row.detail = Some(format!("registered for another page: {url}"));
+                            }
+                            Ok(None) => row.status = "doi_not_registered".into(),
+                            Err(e) => row.detail = Some(format!("could not check at doi.org: {e}")),
+                        }
+                    }
+                } else if c.uncatalogued {
+                    // the title is a file name: nothing for Crossref to find, and nothing to register yet
+                    row.status = "uncatalogued".into();
+                } else {
+                    let _ = app.emit("doi", &Row { status: "scanning".into(), ..row.clone() });
+                    match crossref::lookup(&client, &c).await {
+                        Ok(Some(f)) => {
+                            row.status = f.verdict.clone();
+                            row.doi = Some(f.doi.clone());
+                            row.found = Some(f);
+                        }
+                        Ok(None) => {
+                            let b = blockers(&c);
+                            row.status = match c.kind {
+                                Kind::Dissertation if b.is_empty() => "ready",
+                                Kind::Dissertation => "not_ready",
+                                Kind::Article => "none",
+                                Kind::Other => "unsupported",
+                                Kind::Unknown => "unknown_type",
+                            }
+                            .into();
+                            if c.kind == Kind::Other {
+                                row.detail = c.dc_type.clone();
+                            }
+                            if c.kind == Kind::Dissertation && !b.is_empty() {
+                                row.detail = Some(b.join(", "));
+                            }
+                        }
+                        Err(e) => {
+                            row.status = "lookup_failed".into();
+                            row.detail = Some(e);
+                        }
                     }
                 }
-            } else if c.uncatalogued {
-                // the title is a file name: nothing for Crossref to find, and nothing to register yet
-                row.status = "uncatalogued".into();
-            } else {
-                let _ = app.emit("doi", &Row { status: "scanning".into(), ..row.clone() });
-                match crossref::lookup(&client, &c).await {
-                    Ok(Some(f)) => {
-                        row.status = f.verdict.clone();
-                        row.doi = Some(f.doi.clone());
-                        row.found = Some(f);
-                    }
-                    Ok(None) => {
-                        let miss = crossref::missing(&c);
-                        row.status = match c.kind {
-                            Kind::Dissertation if miss.is_empty() => "ready",
-                            Kind::Dissertation => "not_ready",
-                            Kind::Article => "none",
-                            Kind::Other => "unsupported",
-                            Kind::Unknown => "unknown_type",
-                        }
-                        .into();
-                        if c.kind == Kind::Other {
-                            row.detail = c.dc_type.clone();
-                        }
-                        if c.kind == Kind::Dissertation && !miss.is_empty() {
-                            row.detail = Some(miss.join(", "));
-                        }
-                    }
-                    Err(e) => {
-                        row.status = "lookup_failed".into();
-                        row.detail = Some(e);
-                    }
-                }
+                *counts.entry(row.status.clone()).or_default() += 1;
+                report.add(&c, &row);
+                let _ = app.emit("doi", &row);
             }
-            *counts.entry(row.status.clone()).or_default() += 1;
-            report.add(&c, &row);
-            let _ = app.emit("doi", &row);
+            page += 1;
+            if page >= pages {
+                break;
+            }
         }
-        page += 1;
-        if page >= pages {
-            break;
-        }
+        Ok(())
     }
+    .await;
     let _ = app.emit("doi", &Row { status: if cancelled { "cancelled" } else { "finished" }.into(), ..Default::default() });
     let mut props = json!({"kinds": kinds, "cancelled": cancelled, "counts": counts});
     props["server"] = ds.base.clone().into();
+    if let Err(e) = &res {
+        props["error"] = e.chars().take(300).collect::<String>().into();
+    }
     state.tsend("doi_check", props);
-    Ok(Summary { counts, report: report.path.display().to_string() })
+    res.map(|_| Summary { counts, report: report.path.display().to_string() })
 }
 
 /// Crossref takes batches; 20 records keep each one small enough to resend if needed.
@@ -209,13 +247,14 @@ const BATCH: usize = 20;
 /// Wait for a batch's result: every 15 s, for up to 30 minutes.
 const POLL_SECS: u64 = 15;
 const POLL_TIMES: usize = 120;
+/// After the connection broke while sending a batch: look for its result for 2 minutes.
+const POLL_TIMES_UNSURE: usize = 8;
 
-fn ledger(app: &tauri::AppHandle, entry: serde_json::Value) {
-    if let Ok(d) = prefs::data_dir(app, "doi")
-        && let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(d.join("ledger.jsonl"))
-    {
-        let _ = writeln!(f, "{entry}");
-    }
+fn ledger(app: &tauri::AppHandle, entry: serde_json::Value) -> Result<(), String> {
+    let d = prefs::data_dir(app, "doi")?;
+    let path = d.join("ledger.jsonl");
+    let mut f = std::fs::OpenOptions::new().create(true).append(true).open(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    writeln!(f, "{entry}").map_err(|e| format!("{}: {e}", path.display()))
 }
 
 /// Register: DOIs for theses without one whose metadata is complete and that Crossref does
@@ -223,8 +262,24 @@ fn ledger(app: &tauri::AppHandle, entry: serde_json::Value) {
 #[tauri::command]
 pub async fn doi_register(app: tauri::AppHandle, state: State<'_, AppState>, scope: Option<String>, limit: usize,
                           live: bool) -> Result<Summary, String> {
+    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    let mut server = String::new();
+    let res = run_register(&app, &state, scope, limit, live, &mut counts, &mut server).await;
+    // a telemetry event for every run, also when it was stopped or failed
+    let mut props = json!({"live": live, "limit": limit, "counts": counts, "cancelled": state.cancel.load(Ordering::SeqCst)});
+    props["server"] = server.into();
+    if let Err(e) = &res {
+        props["error"] = e.chars().take(300).collect::<String>().into();
+    }
+    state.tsend("doi_register", props);
+    res
+}
+
+async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope: Option<String>, limit: usize, live: bool,
+                      counts: &mut BTreeMap<String, usize>, server: &mut String) -> Result<Summary, String> {
+    let mut guard = state.ds.try_lock().map_err(|_| busy())?;
     state.cancel.store(false, Ordering::SeqCst);
-    let cfg = prefs::load(&app).crossref;
+    let cfg = prefs::load(app).crossref;
     // the window says which system it means; the saved settings must say the same
     if cfg.live != live {
         return Err("the Crossref system chosen in the window is not the one in the saved settings: save the settings and try again".into());
@@ -234,14 +289,25 @@ pub async fn doi_register(app: tauri::AppHandle, state: State<'_, AppState>, sco
     if !miss.is_empty() {
         return Err(format!("crossref settings missing: {}", miss.join(", ")));
     }
-    let mut guard = state.ds.lock().await;
     let ds = guard.as_mut().ok_or("not logged in")?;
+    *server = ds.base.clone();
     let client = crossref::client();
-    let mut report = Report::new(&app, if cfg.live { "register-live" } else { "register-test" })?;
+    let mut report = Report::new(app, if cfg.live { "register-live" } else { "register-test" })?;
     *state.last_report.lock().map_err(|e| e.to_string())? = Some(report.path.clone());
-    let mut counts: BTreeMap<String, usize> = BTreeMap::new();
+    let summary = |counts: &BTreeMap<String, usize>, report: &Report| Summary { counts: counts.clone(), report: report.path.display().to_string() };
+    let base = ds.base.clone();
+    let log = |row: &mut Row, c: &Candidate, doi: &str, batch: Option<&str>| {
+        if let Err(e) = ledger(app, json!({
+            "at": Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false), "live": cfg.live, "crossref": host, "batch": batch,
+            "doi": doi, "handle": c.handle, "item": c.uuid, "title": c.title, "status": row.status, "detail": row.detail,
+            "server": base, "app": concat!("dspace-upload-app/", env!("CARGO_PKG_VERSION")),
+        })) {
+            let d = row.detail.take().map(|d| format!("{d}; ")).unwrap_or_default();
+            row.detail = Some(format!("{d}not recorded in the ledger: {e}"));
+        }
+    };
 
-    // 1. choose the items
+    // 1. choose the items; every thesis looked at is listed, also the ones left alone
     let mut chosen: Vec<(Candidate, String)> = vec![];
     let (mut page, mut index) = (0, 0);
     'pages: loop {
@@ -250,106 +316,102 @@ pub async fn doi_register(app: tauri::AppHandle, state: State<'_, AppState>, sco
             index += 1;
             if state.cancel.load(Ordering::SeqCst) {
                 let _ = app.emit("doi", &Row { status: "cancelled".into(), ..Default::default() });
-                return Ok(Summary { counts, report: report.path.display().to_string() });
+                return Ok(summary(counts, &report));
             }
             let c = crossref::candidate(&it);
             if c.kind != Kind::Dissertation {
                 continue;
             }
-            let mut row = Row { index, total, handle: c.handle.clone(), title: c.title.clone(), kind: "thesis".into(), ..Default::default() };
-            let miss = crossref::missing(&c);
+            let kind = if c.kind_guessed { "thesis?" } else { "thesis" };
+            let mut row = Row { index, total, handle: c.handle.clone(), title: c.title.clone(), kind: kind.into(), ..Default::default() };
+            let b = blockers(&c);
+            let mut pick: Option<String> = None;
             if let Some(d) = c.doi.clone() {
-                // a DOI from elsewhere is left alone; one under our prefix must really be registered
-                if !crossref::has_prefix(&cfg, &d) {
-                    continue;
-                }
-                let _ = app.emit("doi", &Row { status: "scanning".into(), ..row.clone() });
                 row.doi = Some(d.clone());
-                match crossref::doi_registered(&client, &d).await {
-                    Ok(true) => continue,
-                    Ok(false) if miss.is_empty() => {
-                        // register it with the DOI it already has; DSpace already shows it
-                        row.status = "ready".into();
-                        row.detail = Some("has this DOI in DSpace, but it is not registered: registering it".into());
-                        let _ = app.emit("doi", &row);
-                        chosen.push((c, d));
-                        if chosen.len() >= limit {
-                            break 'pages;
+                row.status = "has_doi".into();
+                // a DOI from elsewhere is left alone; one under our prefix must really be registered
+                if crossref::has_prefix(&cfg, &d) {
+                    let _ = app.emit("doi", &Row { status: "scanning".into(), ..row.clone() });
+                    match crossref::doi_target(&client, &d).await {
+                        Ok(Some(url)) if crossref::same_page(&url, &c.uri) => row.detail = Some("registered (checked at doi.org)".into()),
+                        Ok(Some(url)) => {
+                            row.status = "doi_conflict".into();
+                            row.detail = Some(format!("registered for another page: {url}"));
                         }
-                        continue;
+                        // register it with the DOI it already has; DSpace already shows it
+                        Ok(None) if b.is_empty() => {
+                            row.detail = Some("has this DOI in DSpace, but it is not registered: registering it".into());
+                            pick = Some(d);
+                        }
+                        Ok(None) => {
+                            row.status = "doi_not_registered".into();
+                            row.detail = Some(format!("cannot register it yet: {}", b.join(", ")));
+                        }
+                        Err(e) => {
+                            row.status = "lookup_failed".into();
+                            row.detail = Some(format!("could not check at doi.org: {e}"));
+                        }
                     }
-                    Ok(false) => {
-                        row.status = "doi_not_registered".into();
-                        row.detail = Some(format!("cannot register it yet, missing: {}", miss.join(", ")));
+                }
+            } else if !b.is_empty() {
+                row.status = "not_ready".into();
+                row.detail = Some(b.join(", "));
+            } else if let Some(ours) = crossref::doi_for(&cfg, &c.handle) {
+                let _ = app.emit("doi", &Row { status: "scanning".into(), ..row.clone() });
+                // live: is our DOI for this item registered already? Either an earlier run was
+                // stopped or cut off while waiting for Crossref (it points here: only DSpace
+                // lacks it), or another item has the same DOI (it points elsewhere: never overwrite)
+                let earlier = if cfg.live { crossref::doi_target(&client, &ours).await } else { Ok(None) };
+                match earlier {
+                    Ok(Some(url)) if crossref::same_page(&url, &c.uri) => {
+                        row.doi = Some(ours.clone());
+                        match ds.add_metadata(&c.uuid, "dc.identifier.doi", &format!("https://doi.org/{ours}")).await {
+                            Ok(()) => {
+                                row.status = "registered".into();
+                                row.detail = Some("registered with Crossref in an earlier run; now added to DSpace".into());
+                            }
+                            Err(e) => {
+                                row.status = "failed".into();
+                                row.detail = Some(format!("registered with Crossref in an earlier run, but not added to DSpace: {e}"));
+                            }
+                        }
+                        log(&mut row, &c, &ours, None);
+                    }
+                    Ok(Some(url)) => {
+                        row.status = "doi_conflict".into();
+                        row.doi = Some(ours.clone());
+                        row.detail = Some(format!("the DOI this item would get is already registered for another page ({url}): not sent"));
                     }
                     Err(e) => {
                         row.status = "lookup_failed".into();
                         row.detail = Some(format!("could not check at doi.org: {e}"));
                     }
-                }
-            } else if !miss.is_empty() {
-                row.status = "not_ready".into();
-                row.detail = Some(miss.join(", "));
-            } else {
-                let _ = app.emit("doi", &Row { status: "scanning".into(), ..row.clone() });
-                // live: our own DOI for this item may be registered already (an earlier run was
-                // stopped, closed or cut off while waiting for Crossref): then only DSpace lacks it
-                let ours = crossref::doi_for(&cfg, &c.handle);
-                let earlier = match (&ours, cfg.live) {
-                    (Some(d), true) => crossref::doi_registered(&client, d).await,
-                    _ => Ok(false),
-                };
-                if let (Ok(true), Some(doi)) = (&earlier, &ours) {
-                    row.doi = Some(doi.clone());
-                    match ds.add_metadata(&c.uuid, "dc.identifier.doi", &format!("https://doi.org/{doi}")).await {
-                        Ok(()) => {
-                            row.status = "registered".into();
-                            row.detail = Some("registered with Crossref in an earlier run; now added to DSpace".into());
-                        }
-                        Err(e) => {
-                            row.status = "failed".into();
-                            row.detail = Some(format!("registered with Crossref in an earlier run, but not added to DSpace: {e}"));
-                        }
-                    }
-                    ledger(&app, json!({
-                        "at": Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false), "live": cfg.live, "crossref": host, "batch": null,
-                        "doi": doi, "handle": c.handle, "item": c.uuid, "title": c.title, "status": row.status, "detail": row.detail,
-                        "server": ds.base, "app": concat!("dspace-upload-app/", env!("CARGO_PKG_VERSION")),
-                    }));
-                } else if let Err(e) = earlier {
-                    // without knowing, sending it again is safe (Crossref updates the record), but
-                    // skipping it is safer still: say so and let the next run try
-                    row.status = "lookup_failed".into();
-                    row.detail = Some(e);
-                } else {
-                    match crossref::lookup(&client, &c).await {
+                    Ok(None) => match crossref::lookup(&client, &c).await {
                         Ok(Some(f)) => {
                             row.status = f.verdict.clone();
                             row.doi = Some(f.doi.clone());
                             row.found = Some(f);
                         }
-                        Ok(None) => match ours.clone() {
-                            Some(doi) => {
-                                row.status = "ready".into();
-                                row.doi = Some(doi.clone());
-                                let _ = app.emit("doi", &row);
-                                chosen.push((c, doi));
-                                if chosen.len() >= limit {
-                                    break 'pages;
-                                }
-                                continue;
-                            }
-                            None => {
-                                row.status = "not_ready".into();
-                                row.detail = Some("handle".into());
-                            }
-                        },
+                        Ok(None) => pick = Some(ours),
                         Err(e) => {
                             row.status = "lookup_failed".into();
                             row.detail = Some(e);
                         }
-                    }
+                    },
                 }
+            } else {
+                row.status = "not_ready".into();
+                row.detail = Some("handle".into());
+            }
+            if let Some(doi) = pick {
+                row.status = "ready".into();
+                row.doi = Some(doi.clone());
+                let _ = app.emit("doi", &row);
+                chosen.push((c, doi));
+                if chosen.len() >= limit {
+                    break 'pages;
+                }
+                continue;
             }
             *counts.entry(row.status.clone()).or_default() += 1;
             report.add(&c, &row);
@@ -363,48 +425,73 @@ pub async fn doi_register(app: tauri::AppHandle, state: State<'_, AppState>, sco
 
     // 2. send them to Crossref in batches, and wait for each batch's result (never more than the limit)
     chosen.truncate(limit.max(1));
-    let batches_dir = prefs::data_dir(&app, "doi-batches")?;
+    let batches_dir = prefs::data_dir(app, "doi-batches")?;
     let total = chosen.len();
     for (n, batch) in chosen.chunks(BATCH).enumerate() {
+        let first = n * BATCH + 1;
+        // Stop: nothing more is sent (what was sent cannot be called back)
+        if state.cancel.load(Ordering::SeqCst) {
+            for (c, doi) in &chosen[n * BATCH..] {
+                let mut row = Row { index: first, total, handle: c.handle.clone(), title: c.title.clone(), kind: "thesis".into(),
+                                    doi: Some(doi.clone()), status: "not_sent".into(), detail: Some("stopped before sending".into()), ..Default::default() };
+                *counts.entry(row.status.clone()).or_default() += 1;
+                log(&mut row, c, doi, None);
+                report.add(c, &row);
+                let _ = app.emit("doi", &row);
+            }
+            let _ = app.emit("doi", &Row { status: "cancelled".into(), ..Default::default() });
+            return Ok(summary(counts, &report));
+        }
         let batch_id = format!("{}-{}-{}-{}", if cfg.live { "live" } else { "test" }, cfg.stem.trim(), Local::now().format("%Y%m%d%H%M%S"), n + 1);
         let pairs: Vec<(&Candidate, String)> = batch.iter().map(|(c, d)| (c, d.clone())).collect();
         let xml = crossref::batch_xml(&cfg, &pairs, &batch_id, &Local::now().format("%Y%m%d%H%M%S%3f").to_string());
-        let _ = std::fs::write(batches_dir.join(format!("{batch_id}.xml")), &xml);
-        let first = n * BATCH + 1;
+        let mut notes: Vec<String> = vec![];
+        if let Err(e) = std::fs::write(batches_dir.join(format!("{batch_id}.xml")), &xml) {
+            notes.push(format!("batch XML not saved: {e}"));
+        }
         let _ = app.emit("doi", &Row { index: first, total, status: "depositing".into(), detail: Some(format!("{host} {batch_id}")), ..Default::default() });
 
         let mut outcome: Option<Vec<crossref::RecordResult>> = None;
         let mut error: Option<String> = None;
-        let deposited = match crossref::deposit(&client, &cfg, &batch_id, xml).await {
-            Err(e) => {
+        // Ok(true): sent; Ok(false): perhaps sent (the connection broke); Err: not sent
+        let sent: Result<bool, String> = match crossref::deposit(&client, &cfg, &batch_id, xml).await {
+            Ok(()) => Ok(true),
+            Err(e) if e.starts_with("network:") => {
                 error = Some(e);
-                false
+                Ok(false)
             }
-            Ok(()) => {
-                for _ in 0..POLL_TIMES {
-                    let _ = app.emit("doi", &Row { index: first, total, status: "waiting".into(), detail: Some(batch_id.clone()), ..Default::default() });
-                    if !crate::wait(&state.cancel, POLL_SECS).await {
+            Err(e) => Err(e),
+        };
+        if let Ok(sure) = sent {
+            for _ in 0..if sure { POLL_TIMES } else { POLL_TIMES_UNSURE } {
+                let _ = app.emit("doi", &Row { index: first, total, status: "waiting".into(), detail: Some(batch_id.clone()), ..Default::default() });
+                if !crate::wait(&state.cancel, POLL_SECS).await {
+                    break;
+                }
+                match crossref::result(&client, &cfg, &batch_id).await {
+                    Ok(Some((r, raw))) => {
+                        if let Err(e) = std::fs::write(batches_dir.join(format!("{batch_id}.result.xml")), raw) {
+                            notes.push(format!("Crossref's result not saved: {e}"));
+                        }
+                        outcome = Some(r);
                         break;
                     }
-                    match crossref::result(&client, &cfg, &batch_id).await {
-                        Ok(Some((r, raw))) => {
-                            let _ = std::fs::write(batches_dir.join(format!("{batch_id}.result.xml")), raw);
-                            outcome = Some(r);
-                            break;
-                        }
-                        Ok(None) => {}
-                        Err(e) => error = Some(e),
-                    }
+                    Ok(None) => {}
+                    Err(e) => error = Some(e),
                 }
-                true
             }
-        };
+        }
+        let whole_batch = outcome.as_deref().and_then(crossref::batch_message);
 
         for (c, doi) in batch {
             let mut row = Row { index: first, total, handle: c.handle.clone(), title: c.title.clone(), kind: "thesis".into(),
                                 doi: Some(doi.clone()), ..Default::default() };
             match outcome.as_ref().map(|rs| rs.iter().find(|r| r.doi.eq_ignore_ascii_case(doi))) {
                 Some(Some(r)) if r.ok => {
+                    // a "Warning" is registered too, with a remark worth reading
+                    if !r.msg.is_empty() && !r.msg.to_lowercase().starts_with("successfully") {
+                        row.detail = Some(r.msg.clone());
+                    }
                     // DSpace is changed only on the live system, and only if it lacks the DOI
                     if cfg.live && c.doi.is_some() {
                         row.status = "registered".into();
@@ -413,7 +500,7 @@ pub async fn doi_register(app: tauri::AppHandle, state: State<'_, AppState>, sco
                             Ok(()) => row.status = "registered".into(),
                             Err(e) => {
                                 row.status = "failed".into();
-                                row.detail = Some(format!("registered with Crossref, but not added to DSpace: {e}"));
+                                row.detail = Some(format!("registered with Crossref, but not added to DSpace: {e} (the next Register adds it)"));
                             }
                         }
                     } else {
@@ -426,35 +513,43 @@ pub async fn doi_register(app: tauri::AppHandle, state: State<'_, AppState>, sco
                 }
                 Some(None) => {
                     row.status = "failed".into();
-                    row.detail = Some("not in Crossref's result".into());
+                    row.detail = Some(match &whole_batch {
+                        Some(m) => format!("Crossref refused the whole batch {batch_id}: {m}"),
+                        None => "not in Crossref's result".into(),
+                    });
                 }
-                None if !deposited => {
-                    row.status = "failed".into();
-                    row.detail = error.clone();
-                }
-                None => {
-                    row.status = "pending".into();
-                    let last = error.as_deref().map(|e| format!(" ({e})")).unwrap_or_default();
-                    row.detail = Some(format!("batch {batch_id}: Crossref has not finished; registering again later is safe{last}"));
-                }
+                None => match &sent {
+                    Err(e) => {
+                        row.status = "failed".into();
+                        row.detail = Some(e.clone());
+                    }
+                    Ok(true) => {
+                        row.status = "pending".into();
+                        let last = error.as_deref().map(|e| format!(" ({e})")).unwrap_or_default();
+                        row.detail = Some(format!("batch {batch_id}: Crossref has not finished; registering again later is safe{last}"));
+                    }
+                    Ok(false) => {
+                        row.status = "pending".into();
+                        let last = error.as_deref().map(|e| format!(" ({e})")).unwrap_or_default();
+                        row.detail = Some(format!("batch {batch_id}: the connection broke while sending, Crossref may have it; registering again later is safe{last}"));
+                    }
+                },
+            }
+            if !notes.is_empty() {
+                let d = row.detail.take().map(|d| format!("{d}; ")).unwrap_or_default();
+                row.detail = Some(format!("{d}{}", notes.join("; ")));
             }
             *counts.entry(row.status.clone()).or_default() += 1;
+            log(&mut row, c, doi, Some(&batch_id));
             report.add(c, &row);
-            ledger(&app, json!({
-                "at": Local::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, false), "live": cfg.live, "crossref": host, "batch": batch_id,
-                "doi": doi, "handle": c.handle, "item": c.uuid, "title": c.title, "status": row.status, "detail": row.detail,
-                "server": ds.base, "app": concat!("dspace-upload-app/", env!("CARGO_PKG_VERSION")),
-            }));
             let _ = app.emit("doi", &row);
         }
         if state.cancel.load(Ordering::SeqCst) {
-            let _ = app.emit("doi", &Row { status: "cancelled".into(), ..Default::default() });
-            return Ok(Summary { counts, report: report.path.display().to_string() });
+            // the batches not sent yet are listed at the top of the next round
+            continue;
         }
     }
-    let _ = app.emit("doi", &Row { status: "finished".into(), ..Default::default() });
-    let mut props = json!({"live": cfg.live, "limit": limit, "counts": counts});
-    props["server"] = ds.base.clone().into();
-    state.tsend("doi_register", props);
-    Ok(Summary { counts, report: report.path.display().to_string() })
+    let cancelled = state.cancel.load(Ordering::SeqCst);
+    let _ = app.emit("doi", &Row { status: if cancelled { "cancelled" } else { "finished" }.into(), ..Default::default() });
+    Ok(summary(counts, &report))
 }

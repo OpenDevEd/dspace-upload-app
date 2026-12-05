@@ -39,6 +39,11 @@ pub struct Candidate {
     pub kind: Kind,
     /// a DOI the item already has in DSpace
     pub doi: Option<String>,
+    /// no dc.type: the kind was guessed from the title and description (Check only; Register
+    /// needs a dc.type that says thesis)
+    pub kind_guessed: bool,
+    /// why the item is not public (private, withdrawn, not archived yet), if it is not
+    pub not_public: Option<&'static str>,
     /// uploaded by this app and not catalogued yet: the description it sets, and no author
     pub uncatalogued: bool,
 }
@@ -54,34 +59,68 @@ fn first(m: &Value, field: &str) -> Option<String> {
     values(m, field).into_iter().next()
 }
 
-/// A DOI in a value such as "10.1234/x", "doi:10.1234/x" or "https://doi.org/10.1234/x".
+/// A DOI in a value such as "10.1234/x", "doi:10.1234/x" or "https://doi.org/10.1234/x": "10."
+/// and 4 to 9 digits, a slash and a suffix, at the start, after "doi:" or after "doi.org/".
 pub fn doi_in(v: &str) -> Option<String> {
     let l = v.trim();
-    let i = l.find("10.")?;
-    let before = l[..i].to_lowercase();
-    let ok = before.is_empty() || before.ends_with("doi:") || before.ends_with("doi.org/") || before.ends_with("doi: ");
-    let rest = &l[i..];
-    (ok && rest.contains('/')).then(|| rest.split_whitespace().next().unwrap_or(rest).to_string())
-}
-
-const THESIS_WORDS: [&str; 14] = [
-    "mémoire", "memoire", "thèse", "these de", "thesis", "dissertation", "projet de fin d", "travail de fin d",
-    "en vue de l'obtention", "en vue de l’obtention", "grade de licen", "diplôme de", "master", "doctorat",
-];
-
-/// Thesis, article, other type, or unknown (no dc.type and nothing that looks like a thesis).
-pub fn kind_of(dc_type: Option<&str>, title: &str, description: &str) -> Kind {
-    match dc_type.map(|t| t.to_lowercase()) {
-        Some(t) if ["thesis", "thèse", "these", "mémoire", "memoire", "dissertation", "travail de fin"].iter().any(|w| t.contains(w)) => {
-            Kind::Dissertation
-        }
-        Some(t) if t.contains("article") => Kind::Article,
-        Some(_) => Kind::Other,
-        None => {
-            let text = format!("{} {}", title.to_lowercase(), description.to_lowercase());
-            if THESIS_WORDS.iter().any(|w| text.contains(w)) { Kind::Dissertation } else { Kind::Unknown }
+    let mut from = 0;
+    while let Some(j) = l[from..].find("10.") {
+        let i = from + j;
+        from = i + 3;
+        let before = l[..i].to_lowercase();
+        let ok = before.is_empty() || before.ends_with("doi:") || before.ends_with("doi.org/") || before.ends_with("doi: ");
+        let rest = l[i..].split_whitespace().next().unwrap_or("");
+        let digits = rest[3..].chars().take_while(|c| c.is_ascii_digit()).count();
+        let suffix_ok = rest[3 + digits..].starts_with('/') && rest.len() > 4 + digits;
+        if ok && (4..=9).contains(&digits) && suffix_ok {
+            return Some(rest.trim_end_matches(['.', ',', ';', ')']).to_string());
         }
     }
+    None
+}
+
+/// Words of a dc.type that make the item a thesis (accents folded).
+const THESIS_TYPES: [&str; 4] = ["thesis", "these", "memoire", "dissertation"];
+/// Words and starts of phrases that suggest a thesis when there is no dc.type (a guess:
+/// good enough for Check, not for registering).
+const THESIS_WORDS: [&str; 6] = ["memoire", "these", "thesis", "dissertation", "doctorat", "master"];
+const THESIS_PHRASES: [&str; 5] = ["projet de fin d", "travail de fin d", "en vue de l obtention", "grade de licen", "diplome de"];
+
+fn has_word(words: &[String], w: &str) -> bool {
+    words.iter().any(|x| x == w)
+}
+
+/// Thesis, article, other type, or unknown (no dc.type and nothing that looks like a thesis).
+/// Whole words only: "Article de synthèse" is an article, "Master plan" only a guess.
+pub fn kind_of(dc_type: Option<&str>, title: &str, description: &str) -> Kind {
+    match dc_type.map(norm_words) {
+        Some(w) if THESIS_TYPES.iter().any(|t| has_word(&w, t)) || format!(" {} ", w.join(" ")).contains(" travail de fin ") => Kind::Dissertation,
+        Some(w) if has_word(&w, "article") => Kind::Article,
+        Some(_) => Kind::Other,
+        None => {
+            let w = norm_words(&format!("{title} {description}"));
+            let text = format!(" {} ", w.join(" "));
+            if THESIS_WORDS.iter().any(|t| has_word(&w, t)) || THESIS_PHRASES.iter().any(|p| text.contains(&format!(" {p}"))) {
+                Kind::Dissertation
+            } else {
+                Kind::Unknown
+            }
+        }
+    }
+}
+
+/// ISO 639-1 codes, the values Crossref accepts in `language`.
+const ISO639_1: &str = "aa ab ae af ak am an ar as av ay az ba be bg bh bi bm bn bo br bs ca ce ch co cr cs cu cv cy da de dv dz ee el en eo es et eu fa ff fi fj fo fr fy ga gd gl gn gu gv ha he hi ho hr ht hu hy hz ia id ie ig ii ik io is it iu ja jv ka kg ki kj kk kl km kn ko kr ks ku kv kw ky la lb lg li ln lo lt lu lv mg mh mi mk ml mn mr ms mt my na nb nd ne ng nl nn no nr nv ny oc oj om or os pa pi pl ps pt qu rm rn ro ru rw sa sc sd se sg si sk sl sm sn so sq sr ss st su sv sw ta te tg th ti tk tl tn to tr ts tt tw ty ug uk ur uz ve vi vo wa wo xh yi yo za zh zu";
+
+/// Is this author value a person's name as Crossref needs it? Not a note such as
+/// "Sous la direction de : …", and short enough not to be cut (60 characters per part).
+pub fn author_ok(a: &str) -> bool {
+    let l = norm_words(a).join(" ");
+    let note = a.contains(':') || a.contains(';')
+        || ["sous la direction", "dirige par", "directeur", "directrice", "encadre", "encadreur", "promoteur", "supervis"]
+            .iter().any(|w| l.starts_with(w) || l.contains(&format!(" {w}")));
+    let (given, surname) = split_name(a);
+    !note && !surname.is_empty() && surname.chars().count() <= 60 && given.is_none_or(|g| g.chars().count() <= 60)
 }
 
 pub fn candidate(item: &Value) -> Candidate {
@@ -98,7 +137,9 @@ pub fn candidate(item: &Value) -> Candidate {
         doi = ids.iter().find_map(|v| doi_in(v));
     }
     let handle = item["handle"].as_str().unwrap_or_default().to_string();
-    let uri = values(m, "dc.identifier.uri").into_iter().find(|u| u.starts_with("http") && !u.contains("doi.org")).unwrap_or_default();
+    // the landing page: the handle URL, else the first web address that is not a DOI
+    let uris: Vec<String> = values(m, "dc.identifier.uri").into_iter().filter(|u| u.starts_with("http") && !u.contains("doi.org")).collect();
+    let uri = uris.iter().find(|u| !handle.is_empty() && u.ends_with(&handle)).or(uris.first()).cloned().unwrap_or_default();
     let issued = first(m, "dc.date.issued").unwrap_or_default();
     let year = Some(issued.chars().take(4).collect::<String>()).filter(|y| y.len() == 4 && y.chars().all(|c| c.is_ascii_digit()));
     let month_day = year.as_ref().and_then(|_| {
@@ -106,12 +147,28 @@ pub fn candidate(item: &Value) -> Candidate {
         let two = |p: Option<&&str>, max: u32| p.filter(|x| x.len() == 2).and_then(|x| x.parse::<u32>().ok()).filter(|n| (1..=max).contains(n)).map(|n| format!("{n:02}"));
         two(parts.first(), 12).map(|mo| (mo, two(parts.get(1), 31)))
     });
+    // "fr", "fr_FR", "fr-BE": the ISO 639-1 code; anything else ("other", "fre") is left out
     let language = first(m, "dc.language.iso")
-        .map(|l| l.to_lowercase().chars().take(2).collect::<String>())
-        .filter(|l| l.len() == 2 && l.chars().all(|c| c.is_ascii_lowercase()));
+        .map(|l| l.to_lowercase())
+        .filter(|l| l.len() == 2 || l.chars().nth(2).is_some_and(|c| c == '_' || c == '-'))
+        .map(|l| l.chars().take(2).collect::<String>())
+        .filter(|l| ISO639_1.split(' ').any(|c| c == l));
+    let flag = |k: &str| item[k].as_bool();
+    let not_public = if flag("withdrawn") == Some(true) {
+        Some("withdrawn")
+    } else if flag("inArchive") == Some(false) {
+        Some("not archived yet")
+    } else if flag("discoverable") == Some(false) {
+        Some("private")
+    } else {
+        None
+    };
+    let kind = kind_of(dc_type.as_deref(), &title, &description);
     Candidate {
         uuid: item["uuid"].as_str().unwrap_or_default().to_string(),
-        kind: kind_of(dc_type.as_deref(), &title, &description),
+        kind_guessed: dc_type.is_none() && kind == Kind::Dissertation,
+        kind,
+        not_public,
         handle,
         uri,
         title,
@@ -127,25 +184,29 @@ pub fn candidate(item: &Value) -> Candidate {
     }
 }
 
-/// Fields a dissertation record still lacks (DSpace field names); empty when ready.
-pub fn missing(c: &Candidate) -> Vec<&'static str> {
+/// What a dissertation record still lacks or has wrong (DSpace field names); empty when ready.
+pub fn missing(c: &Candidate) -> Vec<String> {
     let this_year = chrono::Datelike::year(&chrono::Local::now());
-    let mut out = vec![];
+    let mut out: Vec<String> = vec![];
     if c.title.is_empty() {
-        out.push("dc.title");
+        out.push("dc.title".into());
     }
     if c.authors.is_empty() {
-        out.push("dc.contributor.author");
+        out.push("dc.contributor.author".into());
+    }
+    for a in c.authors.iter().filter(|a| !author_ok(a)) {
+        // e.g. a supervisor note in the author field: it belongs in dc.contributor.advisor
+        out.push(format!("dc.contributor.author: not a person's name: \"{}\"", cut(a, 60)));
     }
     let year_ok = c.year.as_deref().and_then(|y| y.parse::<i32>().ok()).is_some_and(|y| (1900..=this_year).contains(&y));
     if !year_ok {
-        out.push("dc.date.issued");
+        out.push("dc.date.issued".into());
     }
     if c.handle.rsplit('/').next().is_none_or(|n| n.is_empty()) {
-        out.push("handle");
+        out.push("handle".into());
     }
     if c.uri.is_empty() {
-        out.push("dc.identifier.uri");
+        out.push("dc.identifier.uri".into());
     }
     out
 }
@@ -170,6 +231,9 @@ pub fn settings_missing(cfg: &CrossrefPrefs) -> Vec<&'static str> {
         if v.trim().is_empty() {
             out.push(name);
         }
+    }
+    if !cfg.stem.trim().trim_matches('.').chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c)) {
+        out.push("stem (letters, digits and . _ - only)");
     }
     if !cfg.user.trim().is_empty() && !user_ok(&cfg.user) {
         out.push("user (a personal login is email/role)");
@@ -361,9 +425,16 @@ fn strip_tags(s: &str) -> String {
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
 pub struct RecordResult {
+    /// empty for a message about the whole batch (e.g. it did not pass the schema)
     pub doi: String,
+    /// registered: Crossref said "Success" or "Warning" (registered, with a remark in `msg`)
     pub ok: bool,
     pub msg: String,
+}
+
+/// A message Crossref gave about the whole batch rather than one record, if any.
+pub fn batch_message(rs: &[RecordResult]) -> Option<String> {
+    rs.iter().find(|r| r.doi.is_empty() && !r.ok && !r.msg.is_empty()).map(|r| r.msg.clone())
 }
 
 /// The text between <tag ...> and </tag>, and the tag's attributes, for each occurrence.
@@ -406,7 +477,7 @@ pub fn parse_result(xml: &str) -> Option<Vec<RecordResult>> {
             .map(|(a, body)| {
                 let doi = elements(body, "doi").first().map(|(_, d)| d.trim().to_string()).unwrap_or_default();
                 let msg = elements(body, "msg").first().map(|(_, m)| m.trim().to_string()).unwrap_or_default();
-                RecordResult { doi, ok: attr(a, "status") == Some("Success"), msg }
+                RecordResult { doi, ok: matches!(attr(a, "status"), Some("Success") | Some("Warning")), msg }
             })
             .collect(),
     )
@@ -544,20 +615,34 @@ pub fn has_prefix(cfg: &CrossrefPrefs, doi: &str) -> bool {
     p.starts_with("10.") && doi.to_lowercase().starts_with(&format!("{p}/"))
 }
 
-/// Is this DOI registered (live system)? Asks the DOI resolver, which knows a DOI as soon
-/// as Crossref has accepted it (Crossref's search can take longer to list it). Test-system
-/// DOIs are never registered there.
-pub async fn doi_registered(client: &reqwest::Client, doi: &str) -> Result<bool, String> {
+/// Where a registered DOI points (live system): its URL, or None if the DOI is not registered.
+/// Asks the DOI resolver, which knows a DOI as soon as Crossref has accepted it (Crossref's
+/// search can take longer to list it). Test-system DOIs are never registered there.
+pub async fn doi_target(client: &reqwest::Client, doi: &str) -> Result<Option<String>, String> {
     let r = client
         .get(format!("https://doi.org/api/handles/{doi}"))
         .send()
         .await
         .map_err(|e| format!("network: doi.org: {e}"))?;
     match r.status().as_u16() {
-        200 => Ok(r.json::<serde_json::Value>().await.map(|v| v["responseCode"] == 1).unwrap_or(false)),
-        404 => Ok(false),
+        200 => {
+            let v: Value = r.json().await.map_err(|e| format!("doi.org: {e}"))?;
+            if v["responseCode"] != 1 {
+                return Ok(None);
+            }
+            let url = v["values"].as_array().and_then(|a| a.iter().find(|x| x["type"] == "URL")).and_then(|x| x["data"]["value"].as_str());
+            Ok(Some(url.unwrap_or_default().to_string()))
+        }
+        404 => Ok(None),
         n => Err(format!("doi.org: HTTP {n}")),
     }
+}
+
+/// Is `url` (where a DOI points) this item's landing page? http/https, a trailing slash and
+/// case in the host do not matter.
+pub fn same_page(url: &str, uri: &str) -> bool {
+    let n = |u: &str| u.trim().trim_end_matches('/').replacen("http://", "https://", 1).to_lowercase();
+    !uri.trim().is_empty() && n(url) == n(uri)
 }
 
 /// Search Crossref for the item; the best match, if any is close enough.
@@ -616,8 +701,8 @@ mod tests {
     use serde_json::json;
 
     fn cfg() -> CrossrefPrefs {
-        CrossrefPrefs { prefix: "10.99999".into(), user: "u".into(), password: "p".into(), depositor_name: "Dep".into(),
-                        email: "dep@example.org".into(), ..Default::default() }
+        CrossrefPrefs { prefix: "10.99999".into(), stem: "ubgsm".into(), user: "u".into(), password: "p".into(), depositor_name: "Dep".into(),
+                        email: "dep@example.org".into(), institution: "Université du Burundi".into(), ..Default::default() }
     }
 
     fn item() -> Value {
@@ -654,6 +739,45 @@ mod tests {
         assert_eq!(r.kind, Kind::Unknown);
         assert_eq!(doi_in("Revue 12, p. 10.5"), None);
         assert_eq!(doi_in("doi:10.5555/x.y"), Some("10.5555/x.y".into()));
+        assert_eq!(doi_in("ISSN 2310.1234 doi:10.1000/abc."), Some("10.1000/abc".into()));
+        assert_eq!(doi_in("10.5 cm / 20"), None);
+        // kinds: whole words; a guess is marked as one
+        assert_eq!(kind_of(Some("Article de synthèse"), "", ""), Kind::Article);
+        assert_eq!(kind_of(Some("Mémoire"), "", ""), Kind::Dissertation);
+        assert_eq!(kind_of(None, "Mastering the campus", ""), Kind::Unknown);
+        assert_eq!(kind_of(None, "Synthèse de travaux", ""), Kind::Unknown);
+        assert_eq!(kind_of(None, "Master plan for the campus", ""), Kind::Dissertation);
+        let mut g = item();
+        g["metadata"].as_object_mut().unwrap().remove("dc.type");
+        assert!(candidate(&g).kind_guessed);
+        g["metadata"]["dc.type"] = json!([{"value": "Thesis"}]);
+        assert!(!candidate(&g).kind_guessed);
+        // authors that are notes, not names
+        assert!(author_ok("Niyonizigiye, Pierre Claver") && author_ok("Ndikumana"));
+        assert!(!author_ok("Sous la direction de : Ir. Constaque HAKIZIMANA ; Ir. Yves N"));
+        assert!(!author_ok("Sous la direction du Professeur Pie Ndayishimiye"));
+        let mut a = item();
+        a["metadata"]["dc.contributor.author"] = json!([{"value": "Nsabimana, Jean"}, {"value": "Sous la direction du : Professeur Pie Ndayishimiye"}]);
+        assert!(missing(&candidate(&a)).iter().any(|m| m.contains("not a person's name")));
+        // not public
+        let mut np = item();
+        np["discoverable"] = json!(false);
+        assert_eq!(candidate(&np).not_public, Some("private"));
+        np["withdrawn"] = json!(true);
+        assert_eq!(candidate(&np).not_public, Some("withdrawn"));
+        assert_eq!(candidate(&item()).not_public, None);
+        // language: ISO 639-1 only
+        let mut l = item();
+        l["metadata"]["dc.language.iso"] = json!([{"value": "other"}]);
+        assert_eq!(candidate(&l).language, None);
+        l["metadata"]["dc.language.iso"] = json!([{"value": "fr_FR"}]);
+        assert_eq!(candidate(&l).language.as_deref(), Some("fr"));
+        // landing page: the handle URL first
+        let mut u = item();
+        u["metadata"]["dc.identifier.uri"] = json!([{"value": "https://example.org/other"}, {"value": "https://repository.ub.edu.bi/handle/123456789/1095"}]);
+        assert_eq!(candidate(&u).uri, "https://repository.ub.edu.bi/handle/123456789/1095");
+        assert!(same_page("http://Repository.ub.edu.bi/handle/1/2/", "https://repository.ub.edu.bi/handle/1/2"));
+        assert!(!same_page("https://x.org/handle/9/2", "https://repository.ub.edu.bi/handle/1/2"));
         assert!(settings_missing(&cfg()).is_empty());
         let mut k = cfg();
         k.user = "me@example.org:ubrole".into();
@@ -673,7 +797,8 @@ mod tests {
         i2["metadata"]["dc.date.issued"] = json!([{"value": "2019-06-30"}]);
         assert_eq!(candidate(&i2).month_day, Some(("06".into(), Some("30".into()))));
         assert_eq!(candidate(&item()).month_day, None);
-        assert_eq!(settings_missing(&CrossrefPrefs::default()), vec!["prefix", "user", "password", "depositor_name", "email"]);
+        assert_eq!(settings_missing(&CrossrefPrefs::default()), vec!["prefix", "user", "password", "depositor_name", "email", "institution"]);
+        assert!(settings_missing(&CrossrefPrefs { stem: "ub gsm".into(), ..cfg() }).iter().any(|m| m.starts_with("stem")));
     }
 
     #[test]
@@ -718,11 +843,16 @@ mod tests {
           <submission_id>1</submission_id><batch_id>b</batch_id>
           <record_diagnostic status="Success"><doi>10.99999/ubgsm.1095</doi><msg>Successfully added</msg></record_diagnostic>
           <record_diagnostic status="Failure"><doi>10.99999/ubgsm.1096</doi><msg>Bad thing</msg></record_diagnostic>
+          <record_diagnostic status="Warning"><doi>10.99999/ubgsm.1097</doi><msg>Added with conflict</msg></record_diagnostic>
           <batch_data><record_count>2</record_count></batch_data></doi_batch_diagnostic>"#;
         let r = parse_result(done).unwrap();
-        assert_eq!(r.len(), 2);
-        assert!(r[0].ok && !r[1].ok);
+        assert_eq!(r.len(), 3);
+        assert!(r[0].ok && !r[1].ok && r[2].ok); // Warning: registered, with a remark
         assert_eq!(r[1].msg, "Bad thing");
+        assert_eq!(batch_message(&r), None);
+        let whole = r#"<doi_batch_diagnostic status="completed"><record_diagnostic status="Failure"><msg>Error: cvc-pattern-valid language "ot"</msg></record_diagnostic></doi_batch_diagnostic>"#;
+        let w = parse_result(whole).unwrap();
+        assert_eq!(batch_message(&w).as_deref(), Some("Error: cvc-pattern-valid language \"ot\""));
         assert_eq!(parse_result(r#"<doi_batch_diagnostic status="queued"></doi_batch_diagnostic>"#), None);
         assert_eq!(parse_result("<html>unknown</html>"), None);
     }
@@ -742,12 +872,13 @@ mod tests {
         assert!(similarity("Économie du Burundi", "economie du burundi") > 0.99);
     }
 
-    /// Asks doi.org: `cargo test -- --ignored doi_registered`
+    /// Asks doi.org: `cargo test -- --ignored doi_target`
     #[tokio::test]
     #[ignore]
-    async fn doi_registered_live() {
+    async fn doi_target_live() {
         let c = client();
-        assert!(doi_registered(&c, "10.1000/1").await.unwrap());
-        assert!(!doi_registered(&c, "10.53832/ubtest.1095").await.unwrap()); // test system only
+        let url = doi_target(&c, "10.1000/1").await.unwrap().unwrap();
+        assert!(url.starts_with("http"), "{url}");
+        assert_eq!(doi_target(&c, "10.53832/ubtest.1095").await.unwrap(), None); // test system only
     }
 }
