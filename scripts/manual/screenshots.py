@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Take the screenshots for the user manual by driving the app through WebDriver.
 
-    scripts/manual/screenshots.py APP_BINARY FILES_FOLDER OUT_DIR
+    scripts/manual/screenshots.py APP_BINARY FILES_FOLDER OUT_DIR [LANG]
+
+LANG is en (default) or fr: the app is switched to that language first, and each
+screenshot's name ends in -en or -fr (01-consent-en.png). Each run needs a fresh profile
+and files that are not yet in the sandbox collection (make-manual.sh does both).
 
 Needs tauri-driver on PATH (or $TAURI_DRIVER) and WebKitWebDriver, and runs the app on
 the display in $DISPLAY (use xvfb-run for an invisible one; see make-manual.sh). The app
@@ -22,6 +26,21 @@ import urllib.error
 import urllib.request
 
 DRIVER = "http://127.0.0.1:4444"
+# the texts the script looks for, as the app shows them in each language
+T = {
+    "en": dict(no="No, thanks", login="Log in", email="Email", password="Password", to_upload="to upload",
+               start="Start upload", finished="Finished", tab_login="Login", logout="Log out", tab_doi="Crossref DOI",
+               check="Check", stop="Stop", save="Save", whole="whole", prefix="DOI prefix", stem="Start of the DOI suffix",
+               cr_user="Crossref username", cr_password="Crossref password", depositor="Depositor name",
+               dep_email="Depositor email", institution="Institution", depositor_value="University Library"),
+    "fr": dict(no="Non, merci", login="Se connecter", email="Adresse e-mail", password="Mot de passe", to_upload="à téléverser",
+               start="Démarrer le téléversement", finished="Terminé", tab_login="Connexion", logout="Se déconnecter",
+               tab_doi="DOI Crossref", check="Vérifier", stop="Arrêter", save="Enregistrer les réglages", whole="tout le dépôt",
+               prefix="Préfixe DOI", stem="Début du suffixe DOI", cr_user="Nom d’utilisateur Crossref",
+               cr_password="Mot de passe Crossref", depositor="Nom du déposant", dep_email="E-mail du déposant",
+               institution="Établissement", depositor_value="Bibliothèque universitaire"),
+}
+
 SANDBOX = {"base": "https://sandbox.dspace.org", "user": "dspacedemo+admin@gmail.com", "password": "dspace"}
 
 
@@ -96,9 +115,12 @@ def label_input(label_start, tag="input"):
 
 
 def main():
-    if len(sys.argv) != 4:
+    if len(sys.argv) not in (4, 5):
         sys.exit(__doc__)
-    binary, files, out = (os.path.abspath(a) for a in sys.argv[1:])
+    binary, files, out = (os.path.abspath(a) for a in sys.argv[1:4])
+    lang = sys.argv[4] if len(sys.argv) == 5 else "en"
+    if lang not in T:
+        sys.exit(f"LANG must be one of {', '.join(T)}")
     os.makedirs(out, exist_ok=True)
     driver = subprocess.Popen([os.environ.get("TAURI_DRIVER", "tauri-driver"), "--native-driver", "/usr/bin/WebKitWebDriver"])
     try:
@@ -110,78 +132,87 @@ def main():
                 time.sleep(0.5)
         app = App(binary, ["--folder", files])
         try:
-            run(app, out)
+            run(app, out, lang)
         finally:
             app.quit()
     finally:
         driver.terminate()
 
 
-def run(app, out):
+def set_lang(app, code):
+    app.js(f"const s = document.querySelector('select.lang'); s.value = '{code}'; s.dispatchEvent(new Event('change', {{bubbles: true}}));")
+    time.sleep(0.6)
+
+
+def run(app, out, lang):
+    t = T[lang]
+    shot = lambda name: app.shot(out, f"{name}-{lang}.png")
     app.s("POST", "/window/rect", {"width": 860, "height": 1000})
 
-    # first start: the telemetry question; the manual's run answers No
-    app.find(button("No, thanks"), wait=60)
-    app.shot(out, "01-consent.png")
-    app.click(button("No, thanks"))
+    # first start: the telemetry question (the language menu is already there); the manual's run answers No
+    app.find("//select[contains(@class,'lang')]", wait=60)
+    set_lang(app, lang)
+    app.find(button(t["no"]), wait=30)
+    shot("01-consent")
+    app.click(button(t["no"]))
 
     # Login tab
-    app.find(button("Log in"))
+    app.find(button(t["login"]))
     app.type("//input[@id='repo']", SANDBOX["base"])
-    app.type(label_input("Email"), SANDBOX["user"])
-    app.type(label_input("Password"), SANDBOX["password"])
-    app.shot(out, "02-login.png")
+    app.type(label_input(t["email"]), SANDBOX["user"])
+    app.type(label_input(t["password"]), SANDBOX["password"])
+    shot("02-login")
 
-    # the same tab in Arabic, to show the right-to-left layout
-    app.js("const s = document.querySelector('select.lang'); s.value = 'ar'; s.dispatchEvent(new Event('change', {bubbles: true}));")
-    app.shot(out, "03-login-arabic.png")
-    app.js("const s = document.querySelector('select.lang'); s.value = 'en'; s.dispatchEvent(new Event('change', {bubbles: true}));")
-    time.sleep(0.5)
+    if lang == "en":
+        # the same tab in Arabic, to show the right-to-left layout
+        set_lang(app, "ar")
+        app.shot(out, "03-login-arabic.png")
+        set_lang(app, "en")
 
-    app.click(button("Log in"))
+    app.click(button(t["login"]))
     # after login the app goes to the Upload tab
-    app.find("//*[contains(normalize-space(), 'to upload')]", wait=120)
-    app.shot(out, "04-upload-ready.png")
+    app.find(f"//*[contains(normalize-space(), '{t['to_upload']}')]", wait=120)
+    shot("04-upload-ready")
 
-    app.click(button("Start upload"))
-    app.find("//p[contains(@class,'message')][contains(normalize-space(), 'Finished')]", wait=600)
-    app.shot(out, "05-upload-finished.png")
+    app.click(button(t["start"]))
+    app.find(f"//p[contains(@class,'message')][contains(normalize-space(), '{t['finished']}')]", wait=600)
+    shot("05-upload-finished")
 
-    app.click(button("Login"))
-    app.find(button("Log out"))
-    app.shot(out, "06-logged-in.png")
+    app.click(button(t["tab_login"]))
+    app.find(button(t["logout"]))
+    shot("06-logged-in")
 
     # Crossref DOI tab: example settings (fictitious), then a Check, which changes nothing
-    app.click(button("Crossref DOI"))
-    app.find(button("Check"))
+    app.click(button(t["tab_doi"]))
+    app.find(button(t["check"]))
     if not app.js("return document.querySelector('details').open"):
         app.click("//summary")
-    app.type(label_input("DOI prefix"), "10.12345")
-    app.type(label_input("Start of the DOI suffix"), "ubgsm")
-    app.type(label_input("Crossref username"), "library@example.org/exrole")
-    app.type(label_input("Crossref password"), "example")
-    app.type(label_input("Depositor name"), "University Library")
-    app.type(label_input("Depositor email"), "library@example.org")
-    app.type(label_input("Institution"), "Université du Burundi")
-    app.click(button("Save"))
-    app.shot(out, "07-crossref-settings.png")
+    app.type(label_input(t["prefix"]), "10.12345")
+    app.type(label_input(t["stem"]), "ubgsm")
+    app.type(label_input(t["cr_user"]), "library@example.org/exrole")
+    app.type(label_input(t["cr_password"]), "example")
+    app.type(label_input(t["depositor"]), t["depositor_value"])
+    app.type(label_input(t["dep_email"]), "library@example.org")
+    app.type(label_input(t["institution"]), "Université du Burundi")
+    app.click(button(t["save"]))
+    shot("07-crossref-settings")
     app.click("//summary")  # fold the settings away
 
     # the collection uploaded to (the first one), all items
-    app.js("const s = [...document.querySelectorAll('select')].find(x => [...x.options].some(o => o.value === '' && o.text.includes('whole')));"
-           "s.selectedIndex = 1; s.dispatchEvent(new Event('change', {bubbles: true}));")
-    app.click(button("Check"))
+    app.js("const s = [...document.querySelectorAll('select')].find(x => [...x.options].some(o => o.value === '' && o.text.includes(arguments[0])));"
+           "s.selectedIndex = 1; s.dispatchEvent(new Event('change', {bubbles: true}));", t["whole"])
+    app.click(button(t["check"]))
     # wait for the Check to finish, or stop it once enough lines are listed
     end = time.time() + 300
     while time.time() < end:
-        if app.js("return !![...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Check')"):
+        if app.js("return !![...document.querySelectorAll('button')].find(b => b.textContent.trim() === arguments[0])", t["check"]):
             break
         if app.js("return document.querySelectorAll('ul.log li').length") >= 12:
-            app.click(button("Stop"))
-            app.find(button("Check"), wait=120)
+            app.click(button(t["stop"]))
+            app.find(button(t["check"]), wait=120)
             break
         time.sleep(2)
-    app.shot(out, "08-crossref-check.png")
+    shot("08-crossref-check")
 
 
 if __name__ == "__main__":

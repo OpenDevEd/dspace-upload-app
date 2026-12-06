@@ -22,21 +22,25 @@ if [ "${1:-}" != "--no-shots" ]; then
   [ -x "$APP" ] || { echo "no app binary at $APP (see the comment at the top)" >&2; exit 1; }
   [ -x "$TAURI_DRIVER" ] || { echo "no tauri-driver at $TAURI_DRIVER" >&2; exit 1; }
   rm -rf "$SCRATCH"
-  # outside the repo, so the folder path shown in the screenshots has no user name in it
-  FILES="${FILES:-${TMPDIR:-/tmp}/Scans}"
-  rm -rf "$FILES"
-  mkdir -p "$FILES" "$SCRATCH/profile/config" "$SCRATCH/profile/data" "$SCRATCH/profile/cache"
-  # two dummy scans, with a year and a faculty in their document properties
   src="$(find /usr/share/doc -name '*.pdf' -size -300k -print -quit 2>/dev/null || true)"
   [ -n "$src" ] || { echo "no sample PDF found to copy" >&2; exit 1; }
   stamp="$(date +%Y%m%d-%H%M)"
-  cp "$src" "$FILES/EX-0001 example scan $stamp.pdf"
-  cp "$src" "$FILES/EX-0002 example scan $stamp.pdf"
-  exiftool -q -overwrite_original -Subject="2014-2015" -Keywords="Faculté des Sciences" "$FILES/EX-0001 example scan $stamp.pdf"
-  exiftool -q -overwrite_original -Subject="2016" -Keywords="Faculté de Médecine" "$FILES/EX-0002 example scan $stamp.pdf"
   rm -rf "$IMG.new" && mkdir -p "$IMG.new"
-  XDG_CONFIG_HOME="$SCRATCH/profile/config" XDG_DATA_HOME="$SCRATCH/profile/data" XDG_CACHE_HOME="$SCRATCH/profile/cache" \
-    xvfb-run -a -s "-screen 0 1280x1400x24" python3 scripts/manual/screenshots.py "$APP" "$FILES" "$IMG.new"
+  # one run per language, each with a fresh profile and its own two dummy scans (with a year
+  # and a faculty in their document properties), so that neither run finds the other's files
+  for lang in ${LANGS:-en fr}; do
+    # outside the repo, so the folder path shown in the screenshots has no user name in it
+    FILES="${TMPDIR:-/tmp}/Scans"
+    rm -rf "$FILES"
+    P="$SCRATCH/profile-$lang"
+    mkdir -p "$FILES" "$P/config" "$P/data" "$P/cache"
+    cp "$src" "$FILES/EX-0001 $lang $stamp.pdf"
+    cp "$src" "$FILES/EX-0002 $lang $stamp.pdf"
+    exiftool -q -overwrite_original -Subject="2014-2015" -Keywords="Faculté des Sciences" "$FILES/EX-0001 $lang $stamp.pdf"
+    exiftool -q -overwrite_original -Subject="2016" -Keywords="Faculté de Médecine" "$FILES/EX-0002 $lang $stamp.pdf"
+    XDG_CONFIG_HOME="$P/config" XDG_DATA_HOME="$P/data" XDG_CACHE_HOME="$P/cache" \
+      xvfb-run -a -s "-screen 0 1280x1400x24" python3 scripts/manual/screenshots.py "$APP" "$FILES" "$IMG.new" "$lang"
+  done
   # trim the empty background below the content, keep a margin
   for f in "$IMG.new"/*.png; do
     convert "$f" -fuzz 2% -trim +repage -bordercolor '#f4f5f7' -border 16 "$f"

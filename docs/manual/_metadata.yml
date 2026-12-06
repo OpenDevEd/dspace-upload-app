@@ -1,4 +1,4 @@
-# House style, A4 formal (reports, proposals, documents for external readers).
+# House style, A4 formal (here in landscape, for English/French parallel text) (reports, proposals, documents for external readers).
 # Copy as _metadata.yml into the folder of the .qmd files (or merge into their YAML).
 # Adjust font-paths to point at a folder holding the static Ubuntu fonts (see SKILL.md).
 # The footer organisation name is set in the #set page block below; change it per document if needed.
@@ -12,11 +12,12 @@ format:
     font-paths: ../../local/fonts
     section-numbering: "1.1."
     margin:
-      x: 2.5cm
-      y: 2.5cm
+      x: 2cm
+      y: 2cm
     include-in-header:
       text: |
         #set page(
+          flipped: true,
           header: context {
             if counter(page).get().first() > 1 {
               set text(size: 0.8em, fill: luma(90))
@@ -31,6 +32,8 @@ format:
     include-before-body:
       text: |
         #set par(justify: false)
+        // one screenshot per language column: captions without "Figure n:", which would number each screenshot twice
+        #show figure.caption: it => emph(it.body)
         #show heading.where(level: 1): it => block(width: 100%, above: 1.8em, below: 1em, sticky: true, {
           set block(above: 0pt, below: 0pt)
           it

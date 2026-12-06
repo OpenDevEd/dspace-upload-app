@@ -29,3 +29,6 @@ vite.config.ts.timestamp-*
 
 # scratch
 tmp/
+
+# Quarto render caches
+.quarto/

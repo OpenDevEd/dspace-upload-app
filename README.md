@@ -62,7 +62,7 @@ Keyboard shortcuts, only for things that cannot do harm: **Ctrl+1**, **Ctrl+2**,
 
 ## User manual
 
-A user manual with screenshots, in PDF: [docs/manual/DSpace-Upload-manual.pdf](docs/manual/DSpace-Upload-manual.pdf); each release also carries it. It is rebuilt by `scripts/manual/make-manual.sh`, which drives the app through WebDriver (`tauri-driver` and `WebKitWebDriver`) on an invisible display with a throwaway profile, logs in to the public DSpace sandbox with its demo account, uploads two dummy PDFs, runs a Crossref Check, takes the screenshots, and renders `docs/manual/manual.qmd` with Quarto and Typst. GitHub Actions (`.github/workflows/manual.yml`) does the same on every push to `main` and attaches the PDF to each release; if the screenshots cannot be taken, the committed ones are used.
+A user manual in English and French (parallel text: English on the left, French on the right, each with screenshots of the app in its language), in PDF: [docs/manual/DSpace-Upload-manual.pdf](docs/manual/DSpace-Upload-manual.pdf); each release also carries it. It is rebuilt by `scripts/manual/make-manual.sh`, which drives the app through WebDriver (`tauri-driver` and `WebKitWebDriver`) on an invisible display with a throwaway profile, logs in to the public DSpace sandbox with its demo account, uploads two dummy PDFs, runs a Crossref Check, takes the screenshots (once in English and once in French), and renders `docs/manual/manual.qmd` with Quarto and Typst. GitHub Actions (`.github/workflows/manual.yml`) does the same on every push to `main` and attaches the PDF to each release; if the screenshots cannot be taken, the committed ones are used.
 
 Notes on an Android version (the Crossref DOI tab only): [docs/android.md](docs/android.md).
 
