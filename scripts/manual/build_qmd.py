@@ -269,7 +269,7 @@ L’onglet **DOI Crossref** repère les éléments du dépôt qui n’ont pas de
 """))
 A(h(2, "Crossref settings", "Réglages Crossref"))
 A(par("""
-Open **Crossref settings** and fill in:
+The **Crossref settings** are at the top of the tab, always in view, so that you can see which system and prefix you are using. Their box has a blue edge on the test system and a red one on the live system. Fill in:
 
 - **Test system** or **Live system.** On Crossref’s test system (`test.crossref.org`), nothing is published and DSpace is not changed: use it first. On the live system, DOIs are registered for good and added to the items in DSpace.
 - **DOI prefix:** the institution’s prefix, such as `10.12345`.
@@ -280,7 +280,7 @@ Open **Crossref settings** and fill in:
 
 Click **Save**. The settings are kept on this computer (Section [-@sec-files]).
 """, """
-Ouvrez **Réglages Crossref** et remplissez :
+Les **Réglages Crossref** se trouvent en haut de l’onglet, toujours visibles, pour que vous voyiez quel système et quel préfixe vous utilisez. Leur cadre a un bord bleu sur le système de test et un bord rouge sur le système réel. Remplissez :
 
 - **Système de test** ou **Système réel.** Sur le système de test de Crossref (`test.crossref.org`), rien n’est publié et DSpace n’est pas modifié : commencez par lui. Sur le système réel, les DOI sont enregistrés définitivement et ajoutés aux éléments dans DSpace.
 - **Préfixe DOI :** le préfixe de l’établissement, par exemple `10.12345`.
@@ -316,7 +316,7 @@ A(par("""
 
 **Enregistrer le rapport (CSV)** enregistre la liste complète dans un fichier de tableur.
 """))
-A(fig("08-crossref-check", "A Check of a collection.", "Une vérification d’une collection."))
+A(fig("08-crossref-check", "The results of a Check of a collection.", "Les résultats d’une vérification d’une collection."))
 A(h(2, "Register", "Enregistrer des DOI"))
 A(par("""
 **Register DOIs** gives DOIs to theses that:

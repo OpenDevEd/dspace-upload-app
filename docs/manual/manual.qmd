@@ -351,7 +351,7 @@ L’onglet **DOI Crossref** repère les éléments du dépôt qui n’ont pas de
 
 ::: {.parallel layout-ncol="2"}
 ::: {.source lang="en" dir="ltr"}
-Open **Crossref settings** and fill in:
+The **Crossref settings** are at the top of the tab, always in view, so that you can see which system and prefix you are using. Their box has a blue edge on the test system and a red one on the live system. Fill in:
 
 - **Test system** or **Live system.** On Crossref’s test system (`test.crossref.org`), nothing is published and DSpace is not changed: use it first. On the live system, DOIs are registered for good and added to the items in DSpace.
 - **DOI prefix:** the institution’s prefix, such as `10.12345`.
@@ -364,7 +364,7 @@ Click **Save**. The settings are kept on this computer (Section [-@sec-files]).
 :::
 
 ::: {.trans lang="fr" dir="ltr"}
-Ouvrez **Réglages Crossref** et remplissez :
+Les **Réglages Crossref** se trouvent en haut de l’onglet, toujours visibles, pour que vous voyiez quel système et quel préfixe vous utilisez. Leur cadre a un bord bleu sur le système de test et un bord rouge sur le système réel. Remplissez :
 
 - **Système de test** ou **Système réel.** Sur le système de test de Crossref (`test.crossref.org`), rien n’est publié et DSpace n’est pas modifié : commencez par lui. Sur le système réel, les DOI sont enregistrés définitivement et ajoutés aux éléments dans DSpace.
 - **Préfixe DOI :** le préfixe de l’établissement, par exemple `10.12345`.
@@ -379,11 +379,11 @@ Cliquez sur **Enregistrer les réglages**. Les réglages sont conservés sur cet
 
 ::: {.parallel layout-ncol="2"}
 ::: {.source lang="en" dir="ltr"}
-![Figure 7: Crossref settings, with example values.](img/07-crossref-settings-en.png){width=66%}
+![Figure 7: Crossref settings, with example values.](img/07-crossref-settings-en.png){width=65%}
 :::
 
 ::: {.trans lang="fr" dir="ltr"}
-![Figure 7 : Réglages Crossref, avec des valeurs d’exemple.](img/07-crossref-settings-fr.png){width=66%}
+![Figure 7 : Réglages Crossref, avec des valeurs d’exemple.](img/07-crossref-settings-fr.png){width=65%}
 :::
 :::
 
@@ -419,11 +419,11 @@ Cliquez sur **Enregistrer les réglages**. Les réglages sont conservés sur cet
 
 ::: {.parallel layout-ncol="2"}
 ::: {.source lang="en" dir="ltr"}
-![Figure 8: A Check of a collection.](img/08-crossref-check-en.png){width=76%}
+![Figure 8: The results of a Check of a collection.](img/08-crossref-check-en.png){width=100%}
 :::
 
 ::: {.trans lang="fr" dir="ltr"}
-![Figure 8 : Une vérification d’une collection.](img/08-crossref-check-fr.png){width=76%}
+![Figure 8 : Les résultats d’une vérification d’une collection.](img/08-crossref-check-fr.png){width=100%}
 :::
 :::
 

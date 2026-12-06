@@ -99,6 +99,24 @@ class App:
             f.write(png)
         print("saved", path)
 
+    def shot_element(self, out, name, selector_js):
+        """Only one element (say, a results box): a screenshot of the window, cut to the element.
+        selector_js is JavaScript that returns the element. (WebKitWebDriver's own element
+        screenshot comes back black.)"""
+        self.js("if (document.activeElement) document.activeElement.blur();")
+        time.sleep(0.8)
+        r = self.js(f"const e = {selector_js}; e.scrollIntoView({{block: 'start'}}); const b = e.getBoundingClientRect();"
+                    "return [b.x, b.y, b.width, b.height, window.devicePixelRatio || 1];")
+        time.sleep(0.5)
+        x, y, w, h, k = r
+        path = os.path.join(out, name)
+        with open(path, "wb") as f:
+            f.write(base64.b64decode(self.s("GET", "/screenshot")))
+        m = 12  # a margin of the window's background around the box
+        crop = f"{int((w + 2*m) * k)}x{int((h + 2*m) * k)}+{max(0, int((x - m) * k))}+{max(0, int((y - m) * k))}"
+        subprocess.run(["convert", path, "-crop", crop, "+repage", path], check=True)
+        print("saved", path)
+
     def quit(self):
         try:
             self.s("DELETE", "")
@@ -148,7 +166,7 @@ def run(app, out, lang):
     t = T[lang]
     shot = lambda name: app.shot(out, f"{name}-{lang}.png")
     # tall enough that no tab scrolls: a scroll bar would cover the right edge of the content
-    app.s("POST", "/window/rect", {"width": 860, "height": 1500})
+    app.s("POST", "/window/rect", {"width": 860, "height": 2000})
 
     # first start: the telemetry question (the language menu is already there); the manual's run answers No
     app.find("//select[contains(@class,'lang')]", wait=60)
@@ -186,8 +204,6 @@ def run(app, out, lang):
     # Crossref DOI tab: example settings (fictitious), then a Check, which changes nothing
     app.click(button(t["tab_doi"]))
     app.find(button(t["check"]))
-    if not app.js("return document.querySelector('details').open"):
-        app.click("//summary")
     app.type(label_input(t["prefix"]), "10.12345")
     app.type(label_input(t["stem"]), "ubgsm")
     app.type(label_input(t["cr_user"]), "library@example.org/exrole")
@@ -197,7 +213,6 @@ def run(app, out, lang):
     app.type(label_input(t["institution"]), "Université du Burundi")
     app.click(button(t["save"]))
     shot("07-crossref-settings")
-    app.click("//summary")  # fold the settings away
 
     # the collection uploaded to (the first one), all items
     app.js("const s = [...document.querySelectorAll('select')].find(x => [...x.options].some(o => o.value === '' && o.text.includes(arguments[0])));"
@@ -213,7 +228,8 @@ def run(app, out, lang):
             app.find(button(t["check"]), wait=120)
             break
         time.sleep(2)
-    shot("08-crossref-check")
+    # the results box only: the settings above it are in the previous screenshot
+    app.shot_element(out, f"08-crossref-check-{lang}.png", "[...document.querySelectorAll('section')].find(s => s.querySelector('ul.log'))")
 
 
 if __name__ == "__main__":

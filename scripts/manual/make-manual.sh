@@ -40,11 +40,14 @@ if [ "${1:-}" != "--no-shots" ]; then
     exiftool -q -overwrite_original -Subject="2014-2015" -Keywords="Faculté des Sciences" "$FILES/EX-0001 $lang $stamp.pdf"
     exiftool -q -overwrite_original -Subject="2016" -Keywords="Faculté de Médecine" "$FILES/EX-0002 $lang $stamp.pdf"
     XDG_CONFIG_HOME="$P/config" XDG_DATA_HOME="$P/data" XDG_CACHE_HOME="$P/cache" \
-      xvfb-run -a -s "-screen 0 1280x1700x24" python3 scripts/manual/screenshots.py "$APP" "$FILES" "$IMG.new" "$lang"
+      xvfb-run -a -s "-screen 0 1280x2200x24" python3 scripts/manual/screenshots.py "$APP" "$FILES" "$IMG.new" "$lang"
   done
   # trim the empty background below the content, keep a margin
   for f in "$IMG.new"/*.png; do
-    convert "$f" -fuzz 2% -trim +repage -bordercolor '#f4f5f7' -border 16 "$f"
+    case "$f" in
+      */08-*) ;;   # a screenshot of the results box alone: nothing to trim
+      *) convert "$f" -fuzz 2% -trim +repage -bordercolor '#f4f5f7' -border 16 "$f" ;;
+    esac
   done
   rm -rf "$IMG" && mv "$IMG.new" "$IMG"
 fi

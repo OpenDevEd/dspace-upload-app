@@ -745,7 +745,7 @@
   // the (i) notes: one open at a time; a click elsewhere or Escape closes it
   let openInfo = $state<string | null>(null);
   function toggleInfo(e: Event, text: string) {
-    e.preventDefault(); // inside a <label> or <summary>: do not focus the field or fold the section
+    e.preventDefault(); // inside a <label>: do not focus the field
     e.stopPropagation();
     openInfo = openInfo === text ? null : text;
   }
@@ -780,7 +780,6 @@
   // the Crossref settings start open when something is missing; after that only the person
   // opens and closes them (not while they type: completing the last field used to close the
   // panel under their fingers)
-  let crOpen = $state(true);
   let account = $state<Account | null>(null);
   let collection = $state(localStorage.getItem("collection") ?? "");
   let folder = $state(localStorage.getItem("folder") ?? "");
@@ -908,7 +907,6 @@
       if (p.dspace.password) password = p.dspace.password;
       remember = p.dspace.remember || !p.dspace.base;
       cr = { ...cr, ...p.crossref, live: p.crossref.live && !startupOpts.test };
-      crOpen = crMissing;
     }).catch(() => {});
     const unDoi = listen<DoiRow>("doi", (e) => onDoi(e.payload));
     getVersion().then((v) => (appVersion = v)).catch(() => {});
@@ -1039,8 +1037,8 @@
     doiRunning = true;
     try {
       if (kind === "register") {
-        if (crUserBad) { message = { key: "crUserBad" }; crOpen = true; return; }
-        if (crMissing) { message = { key: "settingsMissing" }; crOpen = true; return; }
+        if (crUserBad) { message = { key: "crUserBad" }; return; }
+        if (crMissing) { message = { key: "settingsMissing" }; return; }
         if (cr.live && !(await ask(t.confirmLive(doiLimit), { title: "Crossref", kind: "warning" }))) return;
         await savePrefs();
       }
@@ -1300,8 +1298,9 @@
     {:else}
     <section class="card">
       <p class="hint">{t.doiLead}</p>
-      <details bind:open={crOpen}>
-        <summary>{t.crSettings} {@render info(t.iCrSystem)}</summary>
+      <!-- always shown, not folded: people should see which system and prefix they are using -->
+      <div class="crbox" class:live={cr.live}>
+        <h3>{t.crSettings} {@render info(t.iCrSystem)}</h3>
         <div class="grid">
           <label class="check"><input type="radio" name="crsys" value={false} bind:group={cr.live} /> {t.crTest}</label>
           <label class="check"><input type="radio" name="crsys" value={true} bind:group={cr.live} disabled={startupOpts.test} /> <strong>{t.crLive}</strong></label>
@@ -1316,7 +1315,7 @@
           <label><span>{t.crInstitution} {@render info(t.iCrInstitution)}</span> <input bind:value={cr.institution} /></label>
           <div class="row"><button onclick={saveCrossref} disabled={doiRunning}>{t.save}</button>{#if crSaved}<span class="dim">{t.saved}</span>{/if}</div>
         </div>
-      </details>
+      </div>
 
       <label><span>{t.scope} {@render info(t.iScope)}</span>
         <select bind:value={doiScope} disabled={doiRunning}>
@@ -1453,7 +1452,9 @@
   .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
   .tabs button.active { background: #1f5fbf; border-color: #1f5fbf; color: #fff; }
   .grid { display: grid; gap: 10px; margin-top: 10px; }
-  details summary { cursor: pointer; font-weight: 500; }
+  .crbox { border: 1px solid #c8d6ef; border-left: 5px solid #1f5fbf; border-radius: 6px; padding: 10px 14px; background: #f7f9fd; }
+  .crbox.live { border-color: #e6b4b0; border-left-color: #b3261e; background: #fdf6f5; }
+  .crbox h3 { font-size: 15px; margin: 0; }
   .wrap { flex-wrap: wrap; }
   input.num { width: 5em; }
   .chip { display: inline-block; background: #eef0f3; border-radius: 10px; padding: 1px 8px; margin: 2px 2px 2px 0; font-size: 13px; }
