@@ -24,7 +24,7 @@
     en: {
       lead: "Uploads the PDFs in a folder (or, with PDF extension only unticked, every file) to a DSpace collection. Each item gets the file name as its title and the file's modification time as its description. For a PDF, the year and the faculty typed into its document properties (Subject and Keywords) are kept as well. If the collection's form requires a date and a type, they are set to 2211 and \"Other\" as placeholders, to be corrected later.",
       repository: "Repository", email: "Email", password: "Password",
-      login: "Log in", connecting: "Connecting…", quick: "Fill in default settings:", ub: "Université du Burundi", demo: "Use demo server",
+      login: "Log in", connecting: "Connecting…", ub: "Université du Burundi", pickDefault: "Pick default…", demo: "Use demo server",
       demoHint: "The demo server (demo.dspace.org) is public and reset regularly: try it with dummy files only, never real documents.",
       loggedInAs: "Logged in as", logout: "Log out", collection: "Collection",
       chooseFolder: "Choose folder…", noFolder: "No folder chosen",
@@ -56,7 +56,6 @@
       consentNote: "You can change this at any time with the box at the bottom of the window.",
       remember: "Remember the password on this computer",
       tabLogin: "Login",
-      language: "Interface language",
       loginFirst: "Log in first.",
       tabUpload: "Upload",
       tabDoi: "Crossref DOI",
@@ -137,7 +136,7 @@
     fr: {
       lead: `Téléverse les PDF d’un dossier (ou, si « Extension PDF uniquement » est décoché, tous les fichiers) dans une collection DSpace. Chaque élément reçoit le nom du fichier comme titre et la date de modification du fichier comme description. Pour un PDF, l’année et la faculté saisies dans ses propriétés (Sujet et Mots-clés) sont aussi conservées. Si le formulaire de la collection exige une date et un type, ils sont fixés à 2211 et «${NB}Other${NB}» comme valeurs provisoires, à corriger plus tard.`,
       repository: "Dépôt", email: "Adresse e-mail", password: "Mot de passe",
-      login: "Se connecter", connecting: "Connexion…", quick: `Remplir les réglages par défaut${NB}:`, ub: "Université du Burundi", demo: "Serveur de démonstration",
+      login: "Se connecter", connecting: "Connexion…", ub: "Université du Burundi", pickDefault: "Choisir un réglage par défaut…", demo: "Serveur de démonstration",
       demoHint: `Le serveur de démonstration (demo.dspace.org) est public et réinitialisé régulièrement${NB}: essayez-le uniquement avec des fichiers fictifs, jamais avec de vrais documents.`,
       loggedInAs: "Connecté en tant que", logout: "Se déconnecter", collection: "Collection",
       chooseFolder: "Choisir un dossier…", noFolder: "Aucun dossier choisi",
@@ -169,7 +168,6 @@
       consentNote: "Vous pouvez modifier ce choix à tout moment avec la case en bas de la fenêtre.",
       remember: "Mémoriser le mot de passe sur cet ordinateur",
       tabLogin: "Connexion",
-      language: "Langue de l’interface",
       loginFirst: "Connectez-vous d’abord.",
       tabUpload: "Envoi",
       tabDoi: "DOI Crossref",
@@ -250,7 +248,7 @@
     es: {
       lead: "Sube los PDF de una carpeta (o, si «Solo la extensión PDF» está desmarcado, todos los archivos) a una colección de DSpace. Cada ítem recibe el nombre del archivo como título y la fecha de modificación del archivo como descripción. En un PDF, también se conservan el año y la facultad escritos en sus propiedades (Asunto y Palabras clave). Si el formulario de la colección exige una fecha y un tipo, se rellenan provisionalmente con 2211 y «Other», para corregirlos más adelante.",
       repository: "Repositorio", email: "Correo electrónico", password: "Contraseña",
-      login: "Iniciar sesión", connecting: "Conectando…", quick: "Rellenar la configuración predeterminada:", ub: "Université du Burundi", demo: "Servidor de demostración",
+      login: "Iniciar sesión", connecting: "Conectando…", ub: "Université du Burundi", pickDefault: "Elegir un valor predeterminado…", demo: "Servidor de demostración",
       demoHint: "El servidor de demostración (demo.dspace.org) es público y se reinicia con regularidad: pruébelo solo con archivos de prueba, nunca con documentos reales.",
       loggedInAs: "Sesión iniciada como", logout: "Cerrar sesión", collection: "Colección",
       chooseFolder: "Elegir carpeta…", noFolder: "Ninguna carpeta elegida",
@@ -282,7 +280,6 @@
       consentNote: "Puede cambiarlo en cualquier momento con la casilla de la parte inferior de la ventana.",
       remember: "Recordar la contraseña en este ordenador",
       tabLogin: "Inicio de sesión",
-      language: "Idioma de la interfaz",
       loginFirst: "Inicie sesión primero.",
       tabUpload: "Subida",
       tabDoi: "DOI de Crossref",
@@ -363,7 +360,7 @@
     pt: {
       lead: "Envia os PDF de uma pasta (ou, com «Apenas a extensão PDF» desmarcado, todos os ficheiros) para uma coleção DSpace. Cada item recebe o nome do ficheiro como título e a data de modificação do ficheiro como descrição. Num PDF, o ano e a faculdade escritos nas suas propriedades (Assunto e Palavras-chave) também são mantidos. Se o formulário da coleção exigir uma data e um tipo, são preenchidos provisoriamente com 2211 e «Other», a corrigir mais tarde.",
       repository: "Repositório", email: "E-mail", password: "Palavra-passe",
-      login: "Iniciar sessão", connecting: "A ligar…", quick: "Preencher as definições predefinidas:", ub: "Université du Burundi", demo: "Servidor de demonstração",
+      login: "Iniciar sessão", connecting: "A ligar…", ub: "Université du Burundi", pickDefault: "Escolher uma predefinição…", demo: "Servidor de demonstração",
       demoHint: "O servidor de demonstração (demo.dspace.org) é público e reposto regularmente: experimente-o apenas com ficheiros fictícios, nunca com documentos reais.",
       loggedInAs: "Sessão iniciada como", logout: "Terminar sessão", collection: "Coleção",
       chooseFolder: "Escolher pasta…", noFolder: "Nenhuma pasta escolhida",
@@ -395,7 +392,6 @@
       consentNote: "Pode alterar esta opção a qualquer momento na caixa no fundo da janela.",
       remember: "Memorizar a palavra-passe neste computador",
       tabLogin: "Sessão",
-      language: "Idioma da interface",
       loginFirst: "Inicie sessão primeiro.",
       tabUpload: "Envio",
       tabDoi: "DOI Crossref",
@@ -476,7 +472,7 @@
     sw: {
       lead: "Hupakia PDF zilizo kwenye folda (au, \"Kiendelezi cha PDF pekee\" kisipochaguliwa, kila faili) kwenye mkusanyiko wa DSpace. Kila kipengele hupewa jina la faili kama kichwa na tarehe ya mwisho faili lilipobadilishwa kama maelezo. Kwa PDF, mwaka na kitivo vilivyoandikwa kwenye sifa zake (Subject na Keywords) huhifadhiwa pia. Ikiwa fomu ya mkusanyiko inahitaji tarehe na aina, zinajazwa kwa muda kama 2211 na \"Other\", ili zirekebishwe baadaye.",
       repository: "Hazina", email: "Barua pepe", password: "Nenosiri",
-      login: "Ingia", connecting: "Inaunganisha…", quick: "Jaza mipangilio chaguo-msingi:", ub: "Université du Burundi", demo: "Seva ya majaribio",
+      login: "Ingia", connecting: "Inaunganisha…", ub: "Université du Burundi", pickDefault: "Chagua chaguo-msingi…", demo: "Seva ya majaribio",
       demoHint: "Seva ya majaribio (demo.dspace.org) ni ya umma na huwekwa upya mara kwa mara: ijaribu kwa faili za majaribio tu, kamwe si nyaraka halisi.",
       loggedInAs: "Umeingia kama", logout: "Toka", collection: "Mkusanyiko",
       chooseFolder: "Chagua folda…", noFolder: "Hakuna folda iliyochaguliwa",
@@ -508,7 +504,6 @@
       consentNote: "Unaweza kubadilisha hili wakati wowote kwa kisanduku kilicho chini ya dirisha.",
       remember: "Kumbuka nenosiri kwenye kompyuta hii",
       tabLogin: "Ingia",
-      language: "Lugha ya kiolesura",
       loginFirst: "Ingia kwanza.",
       tabUpload: "Pakia",
       tabDoi: "DOI za Crossref",
@@ -589,7 +584,7 @@
     ar: {
       lead: "يرفع ملفات PDF الموجودة في مجلد (أو كل الملفات إذا أُلغي تحديد «امتداد PDF فقط») إلى مجموعة في DSpace. يأخذ كل عنصر اسم الملف عنوانًا له، وتاريخ آخر تعديل للملف وصفًا له. وفي ملفات PDF، يُحتفظ أيضًا بالسنة والكلية المكتوبتين في خصائص الملف (الموضوع والكلمات المفتاحية). إذا تطلّب نموذج المجموعة تاريخًا ونوعًا، يُملآن مؤقتًا بالقيمتين 2211 و\"Other\" لتصحيحهما لاحقًا.",
       repository: "المستودع", email: "البريد الإلكتروني", password: "كلمة المرور",
-      login: "تسجيل الدخول", connecting: "جارٍ الاتصال…", quick: "ملء الإعدادات الافتراضية:", ub: "Université du Burundi", demo: "خادم العرض التجريبي",
+      login: "تسجيل الدخول", connecting: "جارٍ الاتصال…", ub: "Université du Burundi", pickDefault: "اختر إعدادًا افتراضيًا…", demo: "خادم العرض التجريبي",
       demoHint: "خادم العرض التجريبي (demo.dspace.org) عام ويُعاد ضبطه بانتظام: جرّبه بملفات تجريبية فقط، ولا تستخدم أبدًا وثائق حقيقية.",
       loggedInAs: "تم تسجيل الدخول باسم", logout: "تسجيل الخروج", collection: "المجموعة",
       chooseFolder: "اختيار مجلد…", noFolder: "لم يُختر أي مجلد",
@@ -621,7 +616,6 @@
       consentNote: "يمكنك تغيير ذلك في أي وقت من خلال المربع أسفل النافذة.",
       remember: "تذكّر كلمة المرور على هذا الحاسوب",
       tabLogin: "تسجيل الدخول",
-      language: "لغة الواجهة",
       loginFirst: "سجّل الدخول أولًا.",
       tabUpload: "الرفع",
       tabDoi: "معرّفات DOI من Crossref",
@@ -863,6 +857,14 @@
   }
 
   // Université du Burundi: the address only; the person types their own login
+  // "Pick default…" beside Repository: fill in a known server, then show the menu's label again
+  function pickDefault(e: Event) {
+    const sel = e.currentTarget as HTMLSelectElement;
+    if (sel.value === "ub") useUB();
+    else if (sel.value === "demo") useDemo();
+    sel.value = "";
+  }
+
   function useUB() {
     base = "https://repository.ub.edu.bi";
     // the university's Crossref details, where nothing else has been entered
@@ -1076,7 +1078,7 @@
 <main>
   <div class="row between">
     <h1>DSpace Upload</h1>
-    {#if consent === null}{@render langMenu()}{/if}
+    {@render langMenu()}
   </div>
 
   {#if consent === null}
@@ -1113,15 +1115,20 @@
 
   {#if mode === "login"}
     <section class="card">
-      <label class="row">{t.language} {@render langMenu()}</label>
       {#if !account}
       <form class="grid" onsubmit={login}>
-        <div class="presets">
-          <span class="dim">{t.quick}</span>
-          <button type="button" onclick={useUB} disabled={busy}>{t.ub}</button>
-          <button type="button" onclick={useDemo} disabled={busy}>{t.demo}</button>
+        <div class="field">
+          <div class="row">
+            <label for="repo">{t.repository}</label>
+            <select class="pick" aria-label={t.pickDefault} disabled={busy} onchange={pickDefault}>
+              <option value="">{t.pickDefault}</option>
+              <option value="ub">{t.ub}</option>
+              <option value="demo">{t.demo}</option>
+            </select>
+            {@render info(t.iRepository)}
+          </div>
+          <input id="repo" bind:value={base} placeholder="https://repository.example.org" required dir="ltr" />
         </div>
-        <label><span>{t.repository} {@render info(t.iRepository)}</span> <input bind:value={base} placeholder="https://repository.example.org" required dir="ltr" /></label>
         <label>{t.email} <input bind:value={user} type="email" autocomplete="username" required dir="ltr" /></label>
         <label>{t.password} <input bind:value={password} type="password" autocomplete="current-password" required dir="ltr" /></label>
         <label class="check"><input type="checkbox" bind:checked={remember} /> {t.remember} {@render info(t.iRemember)}</label>
@@ -1339,8 +1346,6 @@
   button.danger { background: #b3261e; border-color: #b3261e; color: #fff; }
   button.link { border: none; background: none; color: #1f5fbf; padding: 0; }
   .hint { margin: 0; font-size: 13px; color: #6b7280; }
-  .presets { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding-bottom: 10px; border-bottom: 1px solid #eef0f3; }
-  .presets button { padding: 4px 10px; font-size: 13px; }
   .lang { font-size: 13px; padding: 3px 8px; }
   :global(html[dir="rtl"] body) { font-family: Ubuntu, "Noto Sans Arabic", "Segoe UI", Tahoma, sans-serif; }
   .row { display: flex; gap: 10px; align-items: center; }
@@ -1359,6 +1364,9 @@
   .footer a { color: #1f5fbf; text-decoration: none; }
   .consent h2 { font-size: 18px; margin: 0; }
   .consent p { margin: 0; }
+  .field { display: grid; gap: 4px; }
+  .field label { font-weight: 500; }
+  select.pick { font-size: 13px; padding: 3px 6px; }
   .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
   .tabs button.active { background: #1f5fbf; border-color: #1f5fbf; color: #fff; }
   .grid { display: grid; gap: 10px; margin-top: 10px; }
