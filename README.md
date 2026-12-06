@@ -46,6 +46,20 @@ The **Crossref DOI** tab (after logging in on the **Login** tab) registers Cross
 - **Records:** every run writes a CSV report (**Save report**); registrations go into a ledger (`doi/ledger.jsonl`), and each batch sent to Crossref and its result are kept as XML (`doi-batches/`), all in the app's data folder.
 - **Not yet:** articles, books and other types are checked but not registered. A repository copy of an article that already has a publisher DOI must not get a second one, and articles without one need journal details that DSpace often lacks.
 
+## Command line and keyboard
+
+```
+dspace-upload-app [--test] [--folder PATH | PATH]
+```
+
+- `--folder PATH` (or a folder alone, as when a folder is dropped on the app's icon in Windows) opens the app with that folder chosen and locked: **Choose folder…** is off, so nothing else can be uploaded in that session. The folder is not remembered for the next start.
+- `--test` starts a test session: Crossref's live system cannot be chosen (and Register refuses it), every telemetry event carries `test: true`, and the window's title and a yellow bar say so.
+- `--help` prints this. An option that is not understood is shown in the window.
+
+A test run of the app: `dspace-upload-app --test --folder ~/test-pdfs`.
+
+Keyboard shortcuts, only for things that cannot do harm: **Ctrl+1**, **Ctrl+2**, **Ctrl+3** (⌘ on a Mac) for the Login, Upload and Crossref DOI tabs, **Ctrl+O** to choose a folder, **Esc** to close an (i) note. Start upload, Register and Stop have no shortcut, so a stray key press cannot start or stop a run.
+
 ## Updates
 
 From version 0.2.0 the app updates itself: when it starts, it checks the latest GitHub release and, if there is a newer version, shows **Update now** (in the chosen language). **Check for updates**, next to the version number at the bottom of the window, does the same at any time. One click downloads the signed installer, installs it and restarts the app (not during an upload). Version 0.1.0 has no updater, so install 0.2.0 or later by hand once.

@@ -28,7 +28,7 @@ use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
-use tauri::{Emitter, State};
+use tauri::{Emitter, Manager, State};
 use tokio::sync::Mutex;
 
 const LEDGER: &str = ".dspace-upload-ledger.jsonl";
@@ -45,6 +45,62 @@ pub(crate) struct AppState {
     last_report: std::sync::Mutex<Option<PathBuf>>,
     /// Some((installation id, language)) while "Enable telemetry" is ticked
     tele: std::sync::Mutex<Option<(String, String)>>,
+    /// what the command line asked for (see `Startup`)
+    pub(crate) startup: Startup,
+}
+
+/// Command-line options: `--folder PATH` (or a folder alone, as when one is dropped on the
+/// app's icon) opens the app with that folder chosen and locked; `--test` makes a test
+/// session: Crossref's live system cannot be used and telemetry events carry `test: true`.
+#[derive(Default, Clone, Serialize, Debug, PartialEq)]
+pub(crate) struct Startup {
+    folder: Option<String>,
+    pub(crate) test: bool,
+    /// an option that was not understood, shown in the window
+    error: Option<String>,
+}
+
+const USAGE: &str = "usage: dspace-upload-app [--test] [--folder PATH | PATH]";
+
+fn parse_args(args: &[String]) -> Startup {
+    let mut st = Startup::default();
+    let mut folder = None;
+    let mut i = 0;
+    while i < args.len() {
+        let a = &args[i];
+        if a == "--test" {
+            st.test = true;
+        } else if a == "--folder" {
+            i += 1;
+            match args.get(i) {
+                Some(f) => folder = Some(f.clone()),
+                None => st.error = Some(format!("--folder needs a folder ({USAGE})")),
+            }
+        } else if let Some(f) = a.strip_prefix("--folder=") {
+            folder = Some(f.to_string());
+        } else if a.starts_with("-psn_") {
+            // macOS adds this when the app is started from Finder
+        } else if a.starts_with('-') {
+            st.error = Some(format!("unknown option {a} ({USAGE})"));
+        } else {
+            folder = Some(a.clone());
+        }
+        i += 1;
+    }
+    if let Some(f) = folder {
+        let p = Path::new(&f);
+        if p.is_dir() {
+            st.folder = Some(std::fs::canonicalize(p).map(|c| c.to_string_lossy().to_string()).unwrap_or(f));
+        } else {
+            st.error = Some(format!("not a folder: {f}"));
+        }
+    }
+    st
+}
+
+#[tauri::command]
+fn startup_options(state: State<'_, AppState>) -> Startup {
+    state.startup.clone()
 }
 
 impl AppState {
@@ -52,6 +108,9 @@ impl AppState {
     pub(crate) fn tsend(&self, event: &str, mut props: Value) {
         let Some((install, lang)) = self.tele.lock().ok().and_then(|t| t.clone()) else { return };
         props["lang"] = lang.into();
+        if self.startup.test {
+            props["test"] = true.into();
+        }
         telemetry::send(event, &install, props);
     }
 }
@@ -578,13 +637,26 @@ async fn run_upload(app: &tauri::AppHandle, state: &State<'_, AppState>, folder:
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|a| a == "--help" || a == "-h") {
+        println!("{USAGE}\n  --folder PATH  open with this folder chosen; it cannot be changed in the window\n  --test         test session: Crossref's live system is off, telemetry events say test");
+        return;
+    }
+    let startup = parse_args(&args);
+    let test = startup.test;
     tauri::Builder::default()
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
-        .manage(AppState::default())
-        .invoke_handler(tauri::generate_handler![login, logout, scan, upload, cancel, set_telemetry,
+        .manage(AppState { startup, ..Default::default() })
+        .setup(move |app| {
+            if let (true, Some(w)) = (test, app.get_webview_window("main")) {
+                let _ = w.set_title("DSpace Upload — TEST");
+            }
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![login, logout, scan, upload, cancel, set_telemetry, startup_options,
             doi::get_prefs, doi::set_prefs, doi::doi_check, doi::doi_register, doi::doi_save_report])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -614,6 +686,23 @@ mod tests {
         assert_eq!(ix.candidates("x/thesis.pdf", "thesis.pdf", "thesis").1.len(), 1);
         // records not made by this app are never used
         assert!(ix.candidates("report.pdf", "report.pdf", "report").1.is_empty());
+    }
+
+    #[test]
+    fn command_line() {
+        let a = |v: &[&str]| parse_args(&v.iter().map(|s| s.to_string()).collect::<Vec<_>>());
+        assert_eq!(a(&[]), Startup::default());
+        let here = std::fs::canonicalize(".").unwrap().to_string_lossy().to_string();
+        let st = a(&["--test", "--folder", "."]);
+        assert!(st.test && st.error.is_none());
+        assert_eq!(st.folder.as_deref(), Some(here.as_str()));
+        assert_eq!(a(&["--folder=."]).folder.as_deref(), Some(here.as_str()));
+        assert_eq!(a(&["."]).folder.as_deref(), Some(here.as_str()));
+        assert!(a(&["--folder"]).error.is_some());
+        assert!(a(&["--live"]).error.is_some());
+        let missing = a(&["--folder", "no/such/folder"]);
+        assert!(missing.folder.is_none() && missing.error.is_some());
+        assert_eq!(a(&["-psn_0_12345"]), Startup::default());
     }
 
     #[test]

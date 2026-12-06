@@ -4,6 +4,8 @@ The app sends usage events to a PostHog project (EU host), but only with the per
 
 ## Events
 
+Every event also carries the app's version and the interface language; in a test session (`--test`, see the README) it carries `test: true`, so test runs can be told apart from real use.
+
 | Event | When | Properties |
 |---|---|---|
 | `app_started` | the app starts, or the person agrees | language |

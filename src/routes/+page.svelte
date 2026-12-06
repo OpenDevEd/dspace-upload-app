@@ -22,7 +22,7 @@
   const NB = "\u00a0"; // no-break space before French : ; ? !
   const T = {
     en: {
-      lead: "Uploads every file in a folder to a DSpace collection. Each item gets the file name as its title and the file's modification time as its description. For a PDF, the year and the faculty typed into its document properties (Subject and Keywords) are kept as well. If the collection's form requires a date and a type, they are set to 2211 and \"Other\" as placeholders, to be corrected later.",
+      lead: "Uploads the PDFs in a folder (or, with PDF extension only unticked, every file) to a DSpace collection. Each item gets the file name as its title and the file's modification time as its description. For a PDF, the year and the faculty typed into its document properties (Subject and Keywords) are kept as well. If the collection's form requires a date and a type, they are set to 2211 and \"Other\" as placeholders, to be corrected later.",
       repository: "Repository", email: "Email", password: "Password",
       login: "Log in", connecting: "Connecting…", quick: "Fill in default settings:", ub: "Université du Burundi", demo: "Use demo server",
       demoHint: "The demo server (demo.dspace.org) is public and reset regularly: try it with dummy files only, never real documents.",
@@ -129,9 +129,12 @@
       changed: "already in the collection, but the file has changed since: not uploaded again",
       pdfOnly: "PDF extension only",
       iPdfOnly: "Ticked: only files whose name ends in .pdf (in any case, such as .PDF) are counted and uploaded; other files in the folder are left alone. Untick it to upload every file.",
+      testSession: "Test session: Crossref's live system is switched off, and usage data is marked as a test.",
+      folderFixed: "(set when the app was started; it cannot be changed here)",
+      startupError: "Command line:",
     },
     fr: {
-      lead: `Téléverse chaque fichier d’un dossier dans une collection DSpace. Chaque élément reçoit le nom du fichier comme titre et la date de modification du fichier comme description. Pour un PDF, l’année et la faculté saisies dans ses propriétés (Sujet et Mots-clés) sont aussi conservées. Si le formulaire de la collection exige une date et un type, ils sont fixés à 2211 et «${NB}Other${NB}» comme valeurs provisoires, à corriger plus tard.`,
+      lead: `Téléverse les PDF d’un dossier (ou, si « Extension PDF uniquement » est décoché, tous les fichiers) dans une collection DSpace. Chaque élément reçoit le nom du fichier comme titre et la date de modification du fichier comme description. Pour un PDF, l’année et la faculté saisies dans ses propriétés (Sujet et Mots-clés) sont aussi conservées. Si le formulaire de la collection exige une date et un type, ils sont fixés à 2211 et «${NB}Other${NB}» comme valeurs provisoires, à corriger plus tard.`,
       repository: "Dépôt", email: "Adresse e-mail", password: "Mot de passe",
       login: "Se connecter", connecting: "Connexion…", quick: `Remplir les réglages par défaut${NB}:`, ub: "Université du Burundi", demo: "Serveur de démonstration",
       demoHint: `Le serveur de démonstration (demo.dspace.org) est public et réinitialisé régulièrement${NB}: essayez-le uniquement avec des fichiers fictifs, jamais avec de vrais documents.`,
@@ -238,9 +241,12 @@
       changed: "déjà dans la collection, mais le fichier a changé depuis : pas renvoyé",
       pdfOnly: "Extension PDF uniquement",
       iPdfOnly: "Coché : seuls les fichiers dont le nom se termine par .pdf (majuscules ou minuscules, par exemple .PDF) sont comptés et envoyés ; les autres fichiers du dossier sont laissés de côté. Décochez pour envoyer tous les fichiers.",
+      testSession: "Session de test : le système réel de Crossref est désactivé, et les données d’utilisation sont marquées comme test.",
+      folderFixed: "(fixé au lancement de l’application ; il ne peut pas être changé ici)",
+      startupError: "Ligne de commande :",
     },
     es: {
-      lead: "Sube todos los archivos de una carpeta a una colección de DSpace. Cada ítem recibe el nombre del archivo como título y la fecha de modificación del archivo como descripción. En un PDF, también se conservan el año y la facultad escritos en sus propiedades (Asunto y Palabras clave). Si el formulario de la colección exige una fecha y un tipo, se rellenan provisionalmente con 2211 y «Other», para corregirlos más adelante.",
+      lead: "Sube los PDF de una carpeta (o, si «Solo la extensión PDF» está desmarcado, todos los archivos) a una colección de DSpace. Cada ítem recibe el nombre del archivo como título y la fecha de modificación del archivo como descripción. En un PDF, también se conservan el año y la facultad escritos en sus propiedades (Asunto y Palabras clave). Si el formulario de la colección exige una fecha y un tipo, se rellenan provisionalmente con 2211 y «Other», para corregirlos más adelante.",
       repository: "Repositorio", email: "Correo electrónico", password: "Contraseña",
       login: "Iniciar sesión", connecting: "Conectando…", quick: "Rellenar la configuración predeterminada:", ub: "Université du Burundi", demo: "Servidor de demostración",
       demoHint: "El servidor de demostración (demo.dspace.org) es público y se reinicia con regularidad: pruébelo solo con archivos de prueba, nunca con documentos reales.",
@@ -347,9 +353,12 @@
       changed: "ya está en la colección, pero el archivo ha cambiado desde entonces: no se vuelve a subir",
       pdfOnly: "Solo la extensión PDF",
       iPdfOnly: "Marcado: solo se cuentan y suben los archivos cuyo nombre termina en .pdf (en mayúsculas o minúsculas, como .PDF); los demás archivos de la carpeta se dejan. Desmárquelo para subir todos los archivos.",
+      testSession: "Sesión de prueba: el sistema real de Crossref está desactivado y los datos de uso se marcan como prueba.",
+      folderFixed: "(fijada al iniciar la aplicación; no se puede cambiar aquí)",
+      startupError: "Línea de comandos:",
     },
     pt: {
-      lead: "Envia todos os ficheiros de uma pasta para uma coleção DSpace. Cada item recebe o nome do ficheiro como título e a data de modificação do ficheiro como descrição. Num PDF, o ano e a faculdade escritos nas suas propriedades (Assunto e Palavras-chave) também são mantidos. Se o formulário da coleção exigir uma data e um tipo, são preenchidos provisoriamente com 2211 e «Other», a corrigir mais tarde.",
+      lead: "Envia os PDF de uma pasta (ou, com «Apenas a extensão PDF» desmarcado, todos os ficheiros) para uma coleção DSpace. Cada item recebe o nome do ficheiro como título e a data de modificação do ficheiro como descrição. Num PDF, o ano e a faculdade escritos nas suas propriedades (Assunto e Palavras-chave) também são mantidos. Se o formulário da coleção exigir uma data e um tipo, são preenchidos provisoriamente com 2211 e «Other», a corrigir mais tarde.",
       repository: "Repositório", email: "E-mail", password: "Palavra-passe",
       login: "Iniciar sessão", connecting: "A ligar…", quick: "Preencher as definições predefinidas:", ub: "Université du Burundi", demo: "Servidor de demonstração",
       demoHint: "O servidor de demonstração (demo.dspace.org) é público e reposto regularmente: experimente-o apenas com ficheiros fictícios, nunca com documentos reais.",
@@ -456,9 +465,12 @@
       changed: "já está na coleção, mas o ficheiro mudou desde então: não é enviado de novo",
       pdfOnly: "Apenas a extensão PDF",
       iPdfOnly: "Marcado: só são contados e enviados os ficheiros cujo nome termina em .pdf (em maiúsculas ou minúsculas, como .PDF); os outros ficheiros da pasta ficam de fora. Desmarque para enviar todos os ficheiros.",
+      testSession: "Sessão de teste: o sistema real do Crossref está desligado e os dados de utilização são marcados como teste.",
+      folderFixed: "(definida ao iniciar a aplicação; não pode ser alterada aqui)",
+      startupError: "Linha de comandos:",
     },
     sw: {
-      lead: "Hupakia kila faili lililo kwenye folda kwenye mkusanyiko wa DSpace. Kila kipengele hupewa jina la faili kama kichwa na tarehe ya mwisho faili lilipobadilishwa kama maelezo. Kwa PDF, mwaka na kitivo vilivyoandikwa kwenye sifa zake (Subject na Keywords) huhifadhiwa pia. Ikiwa fomu ya mkusanyiko inahitaji tarehe na aina, zinajazwa kwa muda kama 2211 na \"Other\", ili zirekebishwe baadaye.",
+      lead: "Hupakia PDF zilizo kwenye folda (au, \"Kiendelezi cha PDF pekee\" kisipochaguliwa, kila faili) kwenye mkusanyiko wa DSpace. Kila kipengele hupewa jina la faili kama kichwa na tarehe ya mwisho faili lilipobadilishwa kama maelezo. Kwa PDF, mwaka na kitivo vilivyoandikwa kwenye sifa zake (Subject na Keywords) huhifadhiwa pia. Ikiwa fomu ya mkusanyiko inahitaji tarehe na aina, zinajazwa kwa muda kama 2211 na \"Other\", ili zirekebishwe baadaye.",
       repository: "Hazina", email: "Barua pepe", password: "Nenosiri",
       login: "Ingia", connecting: "Inaunganisha…", quick: "Jaza mipangilio chaguo-msingi:", ub: "Université du Burundi", demo: "Seva ya majaribio",
       demoHint: "Seva ya majaribio (demo.dspace.org) ni ya umma na huwekwa upya mara kwa mara: ijaribu kwa faili za majaribio tu, kamwe si nyaraka halisi.",
@@ -565,9 +577,12 @@
       changed: "tayari iko kwenye mkusanyiko, lakini faili limebadilika tangu hapo: halipakiwi tena",
       pdfOnly: "Kiendelezi cha PDF pekee",
       iPdfOnly: "Likichaguliwa: faili ambazo majina yake yanaishia na .pdf tu (herufi kubwa au ndogo, kama .PDF) ndizo zinazohesabiwa na kupakiwa; faili nyingine kwenye folda zinaachwa. Liondoe ili kupakia kila faili.",
+      testSession: "Kipindi cha majaribio: mfumo halisi wa Crossref umezimwa, na data ya matumizi imewekwa alama ya majaribio.",
+      folderFixed: "(imewekwa programu ilipoanzishwa; haiwezi kubadilishwa hapa)",
+      startupError: "Mstari wa amri:",
     },
     ar: {
-      lead: "يرفع كل ملفات مجلد إلى مجموعة في DSpace. يأخذ كل عنصر اسم الملف عنوانًا له، وتاريخ آخر تعديل للملف وصفًا له. وفي ملفات PDF، يُحتفظ أيضًا بالسنة والكلية المكتوبتين في خصائص الملف (الموضوع والكلمات المفتاحية). إذا تطلّب نموذج المجموعة تاريخًا ونوعًا، يُملآن مؤقتًا بالقيمتين 2211 و\"Other\" لتصحيحهما لاحقًا.",
+      lead: "يرفع ملفات PDF الموجودة في مجلد (أو كل الملفات إذا أُلغي تحديد «امتداد PDF فقط») إلى مجموعة في DSpace. يأخذ كل عنصر اسم الملف عنوانًا له، وتاريخ آخر تعديل للملف وصفًا له. وفي ملفات PDF، يُحتفظ أيضًا بالسنة والكلية المكتوبتين في خصائص الملف (الموضوع والكلمات المفتاحية). إذا تطلّب نموذج المجموعة تاريخًا ونوعًا، يُملآن مؤقتًا بالقيمتين 2211 و\"Other\" لتصحيحهما لاحقًا.",
       repository: "المستودع", email: "البريد الإلكتروني", password: "كلمة المرور",
       login: "تسجيل الدخول", connecting: "جارٍ الاتصال…", quick: "ملء الإعدادات الافتراضية:", ub: "Université du Burundi", demo: "خادم العرض التجريبي",
       demoHint: "خادم العرض التجريبي (demo.dspace.org) عام ويُعاد ضبطه بانتظام: جرّبه بملفات تجريبية فقط، ولا تستخدم أبدًا وثائق حقيقية.",
@@ -674,6 +689,9 @@
       changed: "موجود في المجموعة، لكن الملف تغيّر منذ ذلك الحين: لم يُرفع مرة أخرى",
       pdfOnly: "امتداد PDF فقط",
       iPdfOnly: "عند تحديده: لا تُحتسب ولا تُرفع إلا الملفات التي ينتهي اسمها بـ ‎.pdf‎ (بأحرف كبيرة أو صغيرة، مثل ‎.PDF‎)، وتُترك بقية ملفات المجلد. ألغِ التحديد لرفع كل الملفات.",
+      testSession: "جلسة اختبار: النظام الفعلي لـ Crossref معطَّل، وتُعلَّم بيانات الاستخدام على أنها اختبار.",
+      folderFixed: "(حُدِّد عند تشغيل التطبيق؛ ولا يمكن تغييره هنا)",
+      startupError: "سطر الأوامر:",
     },
   };
   type Lang = keyof typeof T;
@@ -726,6 +744,9 @@
   let account = $state<Account | null>(null);
   let collection = $state(localStorage.getItem("collection") ?? "");
   let folder = $state(localStorage.getItem("folder") ?? "");
+  // from the command line (--folder, --test): a locked folder, a test session
+  type Startup = { folder: string | null; test: boolean; error: string | null };
+  let startupOpts = $state<Startup>({ folder: null, test: false, error: null });
   // only *.pdf files (any case); on unless the person turned it off
   let pdfOnly = $state(localStorage.getItem("pdfOnly") !== "off");
   let scan = $state<Scan | null>(null);
@@ -793,13 +814,18 @@
   }
 
   onMount(() => {
+    invoke<Startup>("startup_options").then((st) => {
+      startupOpts = st;
+      if (st.folder) folder = st.folder; // not remembered: it is for this session only
+      if (st.test) cr.live = false;
+    });
     invoke<Prefs>("get_prefs").then((p) => {
       prefs = p;
       if (p.dspace.base) base = p.dspace.base;
       if (p.dspace.user) user = p.dspace.user;
       if (p.dspace.password) password = p.dspace.password;
       remember = p.dspace.remember || !p.dspace.base;
-      cr = { ...cr, ...p.crossref };
+      cr = { ...cr, ...p.crossref, live: p.crossref.live && !startupOpts.test };
     }).catch(() => {});
     const unDoi = listen<DoiRow>("doi", (e) => onDoi(e.payload));
     getVersion().then((v) => (appVersion = v)).catch(() => {});
@@ -958,7 +984,26 @@
     }
   }
 
+  // Keyboard shortcuts, only for things that cannot do harm: Ctrl+1/2/3 (⌘ on a Mac) for the
+  // tabs, Ctrl+O to choose a folder, Esc to close a note. Start, Register and Stop have none.
+  function shortcut(e: KeyboardEvent) {
+    if (e.key === "Escape") { openInfo = null; return; }
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || consent === null) return;
+    const tab = ({ "1": "login", "2": "upload", "3": "doi" } as const)[e.key as "1" | "2" | "3"];
+    if (tab) {
+      e.preventDefault();
+      if ((tab === "upload" && doiRunning) || (tab === "doi" && running)) return;
+      mode = tab;
+    } else if (e.key.toLowerCase() === "o") {
+      e.preventDefault();
+      if (!account || running || doiRunning || startupOpts.folder) return;
+      mode = "upload";
+      pickFolder();
+    }
+  }
+
   async function pickFolder() {
+    if (running || startupOpts.folder) return;
     const f = await open({ directory: true, multiple: false, defaultPath: folder || undefined });
     if (typeof f === "string") {
       folder = f;
@@ -1001,7 +1046,7 @@
   </select>
 {/snippet}
 
-<svelte:window onclick={() => (openInfo = null)} onkeydown={(e) => { if (e.key === "Escape") openInfo = null; }} />
+<svelte:window onclick={() => (openInfo = null)} onkeydown={shortcut} />
 
 {#snippet info(text: string)}
   <span class="info">
@@ -1046,10 +1091,12 @@
   {/if}
 
   <nav class="tabs">
-    <button class:active={mode === "login"} onclick={() => (mode = "login")}>{t.tabLogin}</button>
-    <button class:active={mode === "upload"} onclick={() => (mode = "upload")} disabled={doiRunning}>{t.tabUpload}</button>
-    <button class:active={mode === "doi"} onclick={() => (mode = "doi")} disabled={running}>{t.tabDoi}</button>
+    <button class:active={mode === "login"} onclick={() => (mode = "login")} title="Ctrl+1">{t.tabLogin}</button>
+    <button class:active={mode === "upload"} onclick={() => (mode = "upload")} disabled={doiRunning} title="Ctrl+2">{t.tabUpload}</button>
+    <button class:active={mode === "doi"} onclick={() => (mode = "doi")} disabled={running} title="Ctrl+3">{t.tabDoi}</button>
   </nav>
+  {#if startupOpts.test}<p class="testbar">{t.testSession}</p>{/if}
+  {#if startupOpts.error}<p class="warn"><span dir="auto">{t.startupError}</span> <bdi dir="ltr">{startupOpts.error}</bdi></p>{/if}
 
   {#if mode === "login"}
     <section class="card">
@@ -1095,9 +1142,10 @@
       </label>
 
       <div class="row">
-        <button onclick={pickFolder} disabled={running}>{t.chooseFolder}</button>
+        <button onclick={pickFolder} disabled={running || !!startupOpts.folder} title="Ctrl+O">{t.chooseFolder}</button>
         {@render info(t.iFolder)}
         <span class="path" dir={folder ? "ltr" : undefined}>{folder || t.noFolder}</span>
+        {#if startupOpts.folder}<span class="dim">{t.folderFixed}</span>{/if}
       </div>
       <label class="check"><input type="checkbox" bind:checked={pdfOnly} disabled={running}
         onchange={() => { localStorage.setItem("pdfOnly", pdfOnly ? "on" : "off"); rescan(); }} /> {t.pdfOnly} {@render info(t.iPdfOnly)}</label>
@@ -1153,7 +1201,7 @@
         <summary>{t.crSettings} {@render info(t.iCrSystem)}</summary>
         <div class="grid">
           <label class="check"><input type="radio" name="crsys" value={false} bind:group={cr.live} /> {t.crTest}</label>
-          <label class="check"><input type="radio" name="crsys" value={true} bind:group={cr.live} /> <strong>{t.crLive}</strong></label>
+          <label class="check"><input type="radio" name="crsys" value={true} bind:group={cr.live} disabled={startupOpts.test} /> <strong>{t.crLive}</strong></label>
           <label><span>{t.crPrefix} {@render info(t.iCrPrefix)}</span> <input bind:value={cr.prefix} placeholder="10.12345" dir="ltr" /></label>
           <label><span>{t.crStem} {@render info(t.iCrStem)}</span> <input bind:value={cr.stem} placeholder="ubgsm" dir="ltr" /></label>
           <p class="hint">{t.crExample(String.fromCodePoint(0x2066) + crExampleDoi + String.fromCodePoint(0x2069))}</p>
@@ -1319,4 +1367,12 @@
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); cursor: auto; }
   input[aria-invalid="true"] { border-color: #a15c00; }
   .message { background: #fff7e0; border: 1px solid #ecd48a; padding: 10px 12px; border-radius: 6px; }
+  .testbar {
+    background: #fff3cd;
+    color: #5c4400;
+    border: 1px solid #e0c060;
+    border-radius: 4px;
+    padding: 0.3rem 0.6rem;
+    font-size: 0.9rem;
+  }
 </style>

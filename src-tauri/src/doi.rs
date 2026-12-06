@@ -280,6 +280,9 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
     let mut guard = state.ds.try_lock().map_err(|_| busy())?;
     state.cancel.store(false, Ordering::SeqCst);
     let cfg = prefs::load(app).crossref;
+    if cfg.live && state.startup.test {
+        return Err("this is a test session (--test): Crossref's live system is not used".into());
+    }
     // the window says which system it means; the saved settings must say the same
     if cfg.live != live {
         return Err("the Crossref system chosen in the window is not the one in the saved settings: save the settings and try again".into());
