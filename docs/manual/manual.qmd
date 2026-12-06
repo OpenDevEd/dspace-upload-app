@@ -1,0 +1,189 @@
+---
+title: "DSpace Upload: user manual"
+subtitle: "Version 0.4.1"
+lang: en-GB
+---
+
+# About the app {#sec-about}
+
+DSpace Upload is a small desktop app for putting scanned documents into a DSpace repository (version 7 or later) quickly, with little metadata, so that they are safe in the repository before anyone catalogues them. It also finds items in the repository that have no DOI and registers Crossref DOIs for theses whose metadata is complete.
+
+The app has three tabs:
+
+- **Login:** the login to the repository (@sec-login).
+- **Upload:** sends every PDF in a folder to a collection, one item per file (@sec-upload).
+- **Crossref DOI:** checks items against Crossref and registers DOIs (@sec-doi).
+
+The interface is in English, French, Spanish, Portuguese, Swahili and Arabic. The screenshots in this manual were taken with the app in English, using the public DSpace test server (sandbox.dspace.org) and its demonstration account.
+
+# Installing and updating {#sec-install}
+
+The installers are on the release page, <https://github.com/OpenDevEd/dspace-upload-app/releases/latest> (no GitHub account is needed):
+
+- **Windows:** the file ending in `-setup.exe` (or the `.msi`). The installers are not yet code-signed, so Windows may warn about an unknown publisher: choose *More info*, then *Run anyway*.
+- **Linux:** the `.AppImage` (make it executable and start it), or the `.deb` or `.rpm` package.
+
+The Windows installer is small (about 2.5 MB), because the app uses the web view that is already part of Windows.
+
+The app updates itself. When it starts, it checks for a newer version and, if there is one, shows **Update now** at the top of the window. One click downloads the signed update, installs it and restarts the app; this is not offered while an upload is running. **Check for updates**, next to the version number at the bottom of the window, does the same at any time. Next to it, **GitHub** opens the app's page, where problems can be reported.
+
+# The first start {#sec-first-start}
+
+On its first start, the app asks whether it may send usage data to its developers (@fig-consent). Nothing is sent unless you choose **Yes, send usage data**. With **No, thanks**, the app sends nothing.
+
+![The question on first start. The language menu is at the top right.](img/01-consent.png){#fig-consent width=75%}
+
+If you agree, the app sends logins (the server and email address, never the password), each file’s path within the folder, its title, PDF properties and whether the upload worked (with the error message), a summary of each run, and the counts from each Check and Register run. It never sends the files themselves. The box **Enable telemetry** at the bottom of the window changes the choice at any time.
+
+# Logging in {#sec-login}
+
+The **Login** tab holds the login form (@fig-login). The language menu is at the top right of the window, on every tab.
+
+![The Login tab, filled in for the public DSpace test server.](img/02-login.png){#fig-login width=75%}
+
+- **Language:** the app starts in the computer’s language if it is one of the six, and remembers your choice. Arabic is shown right to left (@fig-arabic).
+- **Repository:** the address of the DSpace repository, starting with `https://`. The menu **Pick default…** beside it fills in a known server: **Université du Burundi** (the university’s repository), or **Use demo server** (DSpace’s public demonstration server and its published account, for trying the app with dummy files). The demonstration server is public and reset regularly: never put real documents there.
+- **Email** and **Password:** your DSpace account.
+- **Remember the password on this computer:** ticked, the DSpace and Crossref passwords are kept in the app’s settings file on this computer (@sec-files), so you do not need to type them again. Untick it on a computer that other people use.
+
+Each field marked (i) has a short note: click the (i) to show it, and again (or press Esc) to hide it.
+
+![The same tab in Arabic.](img/03-login-arabic.png){#fig-arabic width=75%}
+
+After **Log in**, the app goes to the tab you used last. The Login tab then shows who is logged in, with **Log out** (@fig-logged-in). The repository address, email, collection and last folder are remembered for the next start.
+
+![The Login tab after logging in.](img/06-logged-in.png){#fig-logged-in width=75%}
+
+# Uploading files {#sec-upload}
+
+## Choosing the collection and folder
+
+On the **Upload** tab (@fig-upload-ready):
+
+1. Choose the **Collection**. The list shows the collections your account may submit to. The collection’s access rules apply to the new items: a private collection gives private items.
+2. Click **Choose folder…** and choose the folder with the scans. Subfolders are included.
+3. Leave **PDF extension only** ticked to upload only files whose names end in `.pdf`. Unticked, every file is uploaded. Hidden and system files (such as `Thumbs.db` and `desktop.ini`) are always skipped.
+
+The app then counts the files and says how many are in the folder, how many are already in the collection, and how many it will upload.
+
+![The Upload tab, ready to upload two files.](img/04-upload-ready.png){#fig-upload-ready width=75%}
+
+## Starting and stopping
+
+Click **Start upload**. Each file becomes one item in the collection. The progress bar and the list below it show each file as it goes, with its handle once it is in the repository (@fig-upload-finished).
+
+![The upload has finished.](img/05-upload-finished.png){#fig-upload-finished width=75%}
+
+**Stop** interrupts the file being sent and stops the run. Starting again later continues where it left off: files already in the collection are skipped. You can close the app, or lose the connection, and run the same folder again later.
+
+## What each item contains
+
+The app records little about each file, so that the scans are safe in the repository quickly. Cataloguing comes later, in DSpace.
+
+- **Title:** the file name without its extension.
+- **Description:** when the file was last changed, and its path within the folder.
+- **PDF properties:** if the scanning team typed the year into the PDF’s *Subject* and the faculty into its *Keywords* (in the PDF reader’s document properties), the app keeps them: the year becomes the date issued (for an academic year such as 2014–2015, the later year), the keywords become the subject, and both are added to the description as written. This matters because DSpace rewrites PDFs when they are downloaded (it adds a cover page), which drops these properties.
+- **Placeholders:** if the collection’s submission form requires a date issued or a type that the file does not give, the app fills in the placeholder `2211` (an impossible year) or `Other`. Search the repository for 2211 to find these items and correct them.
+
+## Files already in the collection
+
+Before uploading, the app reads what is already in the collection:
+
+- A file that is already there, with its file, is skipped.
+- An item that is there without its file (because an earlier upload broke off) gets its file, and keeps its handle.
+- A file that has changed since it was uploaded is reported and not uploaded again. Replacing a file in the repository is left to a person.
+
+Records that were not made by this app are never changed.
+
+## When something goes wrong
+
+- **Temporary problems** (a lost connection, a slow or busy server) are retried after 15 seconds, 1 minute and 3 minutes. Files that still fail get a second try at the end of the run.
+- **Permanent problems** (for example, no permission, or a file too large for the server) are not retried; the list shows the error.
+- **A failed upload leaves nothing half-made:** the app removes the unfinished item, or finishes it on the next attempt.
+- **Login:** an expired login (after about 30 minutes) is renewed during long runs without asking.
+
+Running the same folder again retries whatever is still missing.
+
+## The ledger in the folder
+
+The app writes a file called `.dspace-upload-ledger.jsonl` into the folder (so the folder must be writable). It has one line for every attempt: the file, its size and date, what happened, and, for uploaded files, the handle and the repository’s checksum. The file name starts with a dot, so most file managers hide it. The app uses it to continue an interrupted run; you can open it in a text editor to see what was uploaded.
+
+# Registering DOIs with Crossref {#sec-doi}
+
+The **Crossref DOI** tab finds items in the repository that have no DOI and registers Crossref DOIs for theses. It works through the repository’s normal interface: nothing has to be changed on the DSpace server. The institution needs a Crossref membership (with its DOI prefix and a Crossref login).
+
+## Crossref settings
+
+Open **Crossref settings** (@fig-crossref-settings) and fill in:
+
+- **Test system** or **Live system.** On Crossref’s test system (`test.crossref.org`), nothing is published and DSpace is not changed: use it first. On the live system, DOIs are registered for good and added to the items in DSpace.
+- **DOI prefix:** the institution’s prefix, such as `10.12345`.
+- **Start of the DOI suffix:** a short code for the repository. DOIs then have the form `10.12345/ubgsm.1095`, where 1095 is the number at the end of the item’s handle. Registering an item again updates its record; it never makes a second DOI.
+- **Crossref username** and **Crossref password:** the institution’s Crossref login. A personal Crossref account is written as `email/role`.
+- **Depositor name** and **Depositor email:** who is sending the records (Crossref writes to this address about problems).
+- **Institution:** the name of the university, used in the thesis records.
+
+Click **Save**. The settings are kept on this computer (@sec-files).
+
+![Crossref settings, with example values.](img/07-crossref-settings.png){#fig-crossref-settings width=75%}
+
+## Check
+
+**Check** changes nothing, in Crossref or in DSpace. Choose the collection (or the whole repository) and which items (all, articles only, or theses only), then click **Check**. For each item that has no DOI in DSpace, the app searches Crossref by title and first author, and lists what it finds (@fig-crossref-check):
+
+- **found in Crossref:** very likely the same work, with its DOI and Crossref’s details (such as the journal, volume and pages);
+- **possibly in Crossref:** similar, to be checked by hand;
+- **not in Crossref;**
+- **ready for a DOI**, or **missing** (with the fields still missing), for theses;
+- **uploaded, not catalogued yet:** items uploaded by this app that have no author yet, whose title is still the file name;
+- **already has a DOI.**
+
+**Save report (CSV)** saves the full list as a spreadsheet file.
+
+![A Check of a collection.](img/08-crossref-check.png){#fig-crossref-check width=75%}
+
+## Register
+
+**Register DOIs** gives DOIs to theses that:
+
+- are marked as a thesis or mémoire in the repository (the type field);
+- are public (not private, withdrawn or waiting for review);
+- have a title, at least one author (a person’s name), a real year (not the placeholder 2211), and a handle;
+- are not already known to Crossref.
+
+Set **Theses to register, at most** to the number to register in this run, then click **Register DOIs**. The heading above the results says which system is used. The app sends the theses to Crossref in batches of 20 and waits for Crossref’s answer, which can take a few minutes. On the live system, the app asks for confirmation first, and adds each DOI that Crossref accepts to the item in DSpace (this needs an account that may edit the items).
+
+**Stop** sends nothing more; a batch that has already been sent cannot be called back. If Crossref has not finished with a batch, the theses are listed as pending: registering again later is safe.
+
+Start with the test system and a limit of one or two theses. Check the results, then switch to the live system.
+
+Articles, books and other types are checked but not registered. A repository copy of an article that the publisher has already given a DOI must not get a second one.
+
+# Where the app keeps its files {#sec-files}
+
+- **Settings** (the login and the Crossref settings, including the passwords if they are remembered): `prefs.json`, readable only by your own account. On Windows it is in `%LOCALAPPDATA%\org.opendeved.dspaceupload`; on Linux in `~/.config/org.opendeved.dspaceupload`.
+- **Crossref records** (the reports of each Check and Register run, the list of registrations, and each batch sent to Crossref with Crossref’s answer): in the app’s data folder, `%APPDATA%\org.opendeved.dspaceupload` on Windows and `~/.local/share/org.opendeved.dspaceupload` on Linux.
+- **Upload ledger:** in each uploaded folder (@sec-upload).
+
+# Keyboard and command line {#sec-keyboard}
+
+Keyboard shortcuts exist only for actions that cannot do harm:
+
+- **Ctrl+1, Ctrl+2, Ctrl+3:** the Login, Upload and Crossref DOI tabs (⌘ instead of Ctrl on a Mac).
+- **Ctrl+O:** choose a folder.
+- **Esc:** close an (i) note.
+
+Start upload, Register and Stop have no shortcut, so that a stray key cannot start or stop a run.
+
+The app can be started with a folder already chosen, for example by dropping the folder on the app’s icon in Windows, or from a command line:
+
+```
+dspace-upload-app [--test] [--folder FOLDER]
+```
+
+- `--folder FOLDER` opens the app with that folder chosen and locked, so nothing else can be uploaded in that session.
+- `--test` starts a test session: Crossref’s live system cannot be chosen, and a yellow bar says so.
+
+# Getting help {#sec-help}
+
+Problems and suggestions are welcome as an issue on the app’s GitHub page, <https://github.com/OpenDevEd/dspace-upload-app/issues>, or through **GitHub** at the bottom of the app’s window. Please say which version you use (shown at the bottom of the window), what you did, and what the app showed.

@@ -1,0 +1,83 @@
+name: manual
+
+# Rebuilds the user manual (docs/manual/DSpace-Upload-manual.pdf) on every push to main and
+# for each release tag: builds the app, drives it on an invisible display to take fresh
+# screenshots (against the public DSpace sandbox, with a throwaway profile; see
+# scripts/manual/make-manual.sh), and renders the PDF with Quarto/Typst. If the screenshots
+# cannot be taken (say, the sandbox is down), the committed ones are used. The PDF is kept
+# as a run artifact; for a tag v* it is also attached to the release.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  manual:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: System packages (app build, WebDriver, invisible display, image tools)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf \
+            webkit2gtk-driver xvfb libimage-exiftool-perl imagemagick poppler-utils
+          sudo apt-get install -y fonts-ubuntu || true
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+          cache: npm
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: "./src-tauri -> target"
+
+      - run: npm ci
+
+      - name: tauri-driver
+        run: cargo install tauri-driver --locked
+
+      - name: Build the app (debug, pages built in, no installers)
+        run: npx tauri build --debug --no-bundle
+
+      - uses: quarto-dev/quarto-actions/setup@v2
+
+      - name: Screenshots and PDF
+        env:
+          APP: ${{ github.workspace }}/src-tauri/target/debug/dspace-upload-app
+          TAURI_DRIVER: /home/runner/.cargo/bin/tauri-driver
+        run: |
+          if ! scripts/manual/make-manual.sh; then
+            echo "::warning::new screenshots could not be taken; the manual uses the committed ones"
+            scripts/manual/make-manual.sh --no-shots
+          fi
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: manual
+          path: |
+            docs/manual/DSpace-Upload-manual.pdf
+            docs/manual/img/
+
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          # the release (a draft until the build workflow publishes it) is made by the build
+          # workflow; wait for it for up to 30 minutes
+          for _ in $(seq 60); do
+            gh release view "$TAG" >/dev/null 2>&1 && break
+            sleep 30
+          done
+          cp docs/manual/DSpace-Upload-manual.pdf "DSpace-Upload-manual-$TAG.pdf"
+          gh release upload "$TAG" "DSpace-Upload-manual-$TAG.pdf" --clobber

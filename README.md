@@ -60,6 +60,12 @@ A test run of the app: `dspace-upload-app --test --folder ~/test-pdfs`.
 
 Keyboard shortcuts, only for things that cannot do harm: **Ctrl+1**, **Ctrl+2**, **Ctrl+3** (⌘ on a Mac) for the Login, Upload and Crossref DOI tabs, **Ctrl+O** to choose a folder, **Esc** to close an (i) note. Start upload, Register and Stop have no shortcut, so a stray key press cannot start or stop a run.
 
+## User manual
+
+A user manual with screenshots, in PDF: [docs/manual/DSpace-Upload-manual.pdf](docs/manual/DSpace-Upload-manual.pdf); each release also carries it. It is rebuilt by `scripts/manual/make-manual.sh`, which drives the app through WebDriver (`tauri-driver` and `WebKitWebDriver`) on an invisible display with a throwaway profile, logs in to the public DSpace sandbox with its demo account, uploads two dummy PDFs, runs a Crossref Check, takes the screenshots, and renders `docs/manual/manual.qmd` with Quarto and Typst. GitHub Actions (`.github/workflows/manual.yml`) does the same on every push to `main` and attaches the PDF to each release; if the screenshots cannot be taken, the committed ones are used.
+
+Notes on an Android version (the Crossref DOI tab only): [docs/android.md](docs/android.md).
+
 ## Updates
 
 From version 0.2.0 the app updates itself: when it starts, it checks the latest GitHub release and, if there is a newer version, shows **Update now** (in the chosen language). **Check for updates**, next to the version number at the bottom of the window, does the same at any time. One click downloads the signed installer, installs it and restarts the app (not during an upload). Version 0.1.0 has no updater, so install 0.2.0 or later by hand once.

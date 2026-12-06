@@ -1,0 +1,39 @@
+# House style, A4 formal (reports, proposals, documents for external readers).
+# Copy as _metadata.yml into the folder of the .qmd files (or merge into their YAML).
+# Adjust font-paths to point at a folder holding the static Ubuntu fonts (see SKILL.md).
+# The footer organisation name is set in the #set page block below; change it per document if needed.
+number-sections: true
+format:
+  typst:
+    papersize: a4
+    fontsize: 12pt
+    linestretch: 1.15
+    mainfont: Ubuntu
+    font-paths: ../../local/fonts
+    section-numbering: "1.1."
+    margin:
+      x: 2.5cm
+      y: 2.5cm
+    include-in-header:
+      text: |
+        #set page(
+          header: context {
+            if counter(page).get().first() > 1 {
+              set text(size: 0.8em, fill: luma(90))
+              document.title
+            }
+          },
+          footer: context {
+            set text(size: 0.8em, fill: luma(90))
+            grid(columns: (1fr, auto), [Open Development & Education], counter(page).display())
+          },
+        )
+    include-before-body:
+      text: |
+        #set par(justify: false)
+        #show heading.where(level: 1): it => block(width: 100%, above: 1.8em, below: 1em, sticky: true, {
+          set block(above: 0pt, below: 0pt)
+          it
+          v(0.3em)
+          line(length: 100%, stroke: 0.7pt)
+        })
