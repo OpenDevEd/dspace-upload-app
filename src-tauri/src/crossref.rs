@@ -82,8 +82,9 @@ pub fn doi_in(v: &str) -> Option<String> {
 /// Words of a dc.type that make the item a thesis (accents folded).
 const THESIS_TYPES: [&str; 4] = ["thesis", "these", "memoire", "dissertation"];
 /// Words and starts of phrases that suggest a thesis when there is no dc.type (a guess:
-/// good enough for Check, not for registering).
-const THESIS_WORDS: [&str; 6] = ["memoire", "these", "thesis", "dissertation", "doctorat", "master"];
+/// good enough for Check, not for registering). Not "these" (folded "thèse": the English
+/// word is in every other abstract) and "master" only in the title ("master regulator").
+const THESIS_WORDS: [&str; 4] = ["memoire", "thesis", "dissertation", "doctorat"];
 const THESIS_PHRASES: [&str; 5] = ["projet de fin d", "travail de fin d", "en vue de l obtention", "grade de licen", "diplome de"];
 
 fn has_word(words: &[String], w: &str) -> bool {
@@ -98,9 +99,15 @@ pub fn kind_of(dc_type: Option<&str>, title: &str, description: &str) -> Kind {
         Some(w) if has_word(&w, "article") => Kind::Article,
         Some(_) => Kind::Other,
         None => {
+            let raw = format!("{title} {description}").to_lowercase();
+            let these = raw.split(|c: char| !c.is_alphanumeric()).any(|x| x == "thèse" || x == "thèses");
             let w = norm_words(&format!("{title} {description}"));
             let text = format!(" {} ", w.join(" "));
-            if THESIS_WORDS.iter().any(|t| has_word(&w, t)) || THESIS_PHRASES.iter().any(|p| text.contains(&format!(" {p}"))) {
+            if these
+                || has_word(&norm_words(title), "master")
+                || THESIS_WORDS.iter().any(|t| has_word(&w, t))
+                || THESIS_PHRASES.iter().any(|p| text.contains(&format!(" {p}")))
+            {
                 Kind::Dissertation
             } else {
                 Kind::Unknown
@@ -747,6 +754,10 @@ mod tests {
         assert_eq!(kind_of(None, "Mastering the campus", ""), Kind::Unknown);
         assert_eq!(kind_of(None, "Synthèse de travaux", ""), Kind::Unknown);
         assert_eq!(kind_of(None, "Master plan for the campus", ""), Kind::Dissertation);
+        // English "these", and "master" in an abstract, are not theses
+        assert_eq!(kind_of(None, "Computational models", "These results show a master regulator"), Kind::Unknown);
+        assert_eq!(kind_of(None, "Etude du sol", "Thèse de doctorat en agronomie"), Kind::Dissertation);
+        assert_eq!(kind_of(None, "THÈSE présentée", ""), Kind::Dissertation);
         let mut g = item();
         g["metadata"].as_object_mut().unwrap().remove("dc.type");
         assert!(candidate(&g).kind_guessed);
