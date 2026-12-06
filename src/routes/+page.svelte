@@ -25,6 +25,7 @@
       lead: "Uploads the PDFs in a folder (or, with PDF extension only unticked, every file) to a DSpace collection. Each item gets the file name as its title and the file's modification time as its description. For a PDF, the year and the faculty typed into its document properties (Subject and Keywords) are kept as well. If the collection's form requires a date and a type, they are set to 2211 and \"Other\" as placeholders, to be corrected later.",
       repository: "Repository", email: "Email", password: "Password",
       login: "Log in", connecting: "Connecting…", ub: "Université du Burundi", pickDefault: "Pick default…", demo: "Use demo server",
+      doiBusy: "Available when the upload has finished", uploadBusy: "Available when the Crossref run has finished",
       // the item types in Check and Register, and the colon after a value (French: a narrow no-break space before it)
       kindNames: {"thesis": "thesis", "thesis?": "thesis?", "article": "article", "other": "other type", "unknown": "no type"} as Record<string, string>,
       colon: ": ",
@@ -143,6 +144,7 @@
       lead: `Téléverse les PDF d’un dossier (ou, si « Extension PDF uniquement » est décoché, tous les fichiers) dans une collection DSpace. Chaque élément reçoit le nom du fichier comme titre et la date de modification du fichier comme description. Pour un PDF, l’année et la faculté saisies dans ses propriétés (Sujet et Mots-clés) sont aussi conservées. Si le formulaire de la collection exige une date et un type, ils sont fixés à 2211 et «${NB}Other${NB}» comme valeurs provisoires, à corriger plus tard.`,
       repository: "Dépôt", email: "Adresse e-mail", password: "Mot de passe",
       login: "Se connecter", connecting: "Connexion…", ub: "Université du Burundi", pickDefault: "Choisir un réglage par défaut…", demo: "Serveur de démonstration",
+      doiBusy: "Disponible quand le téléversement est terminé", uploadBusy: "Disponible quand l’opération Crossref est terminée",
       // the item types in Check and Register, and the colon after a value (French: a narrow no-break space before it)
       kindNames: {"thesis": "thèse", "thesis?": "thèse ?", "article": "article", "other": "autre type", "unknown": "sans type"} as Record<string, string>,
       colon: " : ",
@@ -261,6 +263,7 @@
       lead: "Sube los PDF de una carpeta (o, si «Solo la extensión PDF» está desmarcado, todos los archivos) a una colección de DSpace. Cada ítem recibe el nombre del archivo como título y la fecha de modificación del archivo como descripción. En un PDF, también se conservan el año y la facultad escritos en sus propiedades (Asunto y Palabras clave). Si el formulario de la colección exige una fecha y un tipo, se rellenan provisionalmente con 2211 y «Other», para corregirlos más adelante.",
       repository: "Repositorio", email: "Correo electrónico", password: "Contraseña",
       login: "Iniciar sesión", connecting: "Conectando…", ub: "Université du Burundi", pickDefault: "Elegir un valor predeterminado…", demo: "Servidor de demostración",
+      doiBusy: "Disponible cuando termine la subida", uploadBusy: "Disponible cuando termine la operación de Crossref",
       // the item types in Check and Register, and the colon after a value (French: a narrow no-break space before it)
       kindNames: {"thesis": "tesis", "thesis?": "¿tesis?", "article": "artículo", "other": "otro tipo", "unknown": "sin tipo"} as Record<string, string>,
       colon: ": ",
@@ -379,6 +382,7 @@
       lead: "Envia os PDF de uma pasta (ou, com «Apenas a extensão PDF» desmarcado, todos os ficheiros) para uma coleção DSpace. Cada item recebe o nome do ficheiro como título e a data de modificação do ficheiro como descrição. Num PDF, o ano e a faculdade escritos nas suas propriedades (Assunto e Palavras-chave) também são mantidos. Se o formulário da coleção exigir uma data e um tipo, são preenchidos provisoriamente com 2211 e «Other», a corrigir mais tarde.",
       repository: "Repositório", email: "E-mail", password: "Palavra-passe",
       login: "Iniciar sessão", connecting: "A ligar…", ub: "Université du Burundi", pickDefault: "Escolher uma predefinição…", demo: "Servidor de demonstração",
+      doiBusy: "Disponível quando o envio terminar", uploadBusy: "Disponível quando a operação Crossref terminar",
       // the item types in Check and Register, and the colon after a value (French: a narrow no-break space before it)
       kindNames: {"thesis": "tese", "thesis?": "tese?", "article": "artigo", "other": "outro tipo", "unknown": "sem tipo"} as Record<string, string>,
       colon: ": ",
@@ -497,6 +501,7 @@
       lead: "Hupakia PDF zilizo kwenye folda (au, \"Kiendelezi cha PDF pekee\" kisipochaguliwa, kila faili) kwenye mkusanyiko wa DSpace. Kila kipengele hupewa jina la faili kama kichwa na tarehe ya mwisho faili lilipobadilishwa kama maelezo. Kwa PDF, mwaka na kitivo vilivyoandikwa kwenye sifa zake (Subject na Keywords) huhifadhiwa pia. Ikiwa fomu ya mkusanyiko inahitaji tarehe na aina, zinajazwa kwa muda kama 2211 na \"Other\", ili zirekebishwe baadaye.",
       repository: "Hazina", email: "Barua pepe", password: "Nenosiri",
       login: "Ingia", connecting: "Inaunganisha…", ub: "Université du Burundi", pickDefault: "Chagua chaguo-msingi…", demo: "Seva ya majaribio",
+      doiBusy: "Itapatikana upakiaji ukikamilika", uploadBusy: "Itapatikana kazi ya Crossref ikikamilika",
       // the item types in Check and Register, and the colon after a value (French: a narrow no-break space before it)
       kindNames: {"thesis": "tasnifu", "thesis?": "tasnifu?", "article": "makala", "other": "aina nyingine", "unknown": "hakuna aina"} as Record<string, string>,
       colon: ": ",
@@ -615,6 +620,7 @@
       lead: "يرفع ملفات PDF الموجودة في مجلد (أو كل الملفات إذا أُلغي تحديد «امتداد PDF فقط») إلى مجموعة في DSpace. يأخذ كل عنصر اسم الملف عنوانًا له، وتاريخ آخر تعديل للملف وصفًا له. وفي ملفات PDF، يُحتفظ أيضًا بالسنة والكلية المكتوبتين في خصائص الملف (الموضوع والكلمات المفتاحية). إذا تطلّب نموذج المجموعة تاريخًا ونوعًا، يُملآن مؤقتًا بالقيمتين 2211 و\"Other\" لتصحيحهما لاحقًا.",
       repository: "المستودع", email: "البريد الإلكتروني", password: "كلمة المرور",
       login: "تسجيل الدخول", connecting: "جارٍ الاتصال…", ub: "Université du Burundi", pickDefault: "اختر إعدادًا افتراضيًا…", demo: "خادم العرض التجريبي",
+      doiBusy: "متاح عند انتهاء الرفع", uploadBusy: "متاح عند انتهاء عملية Crossref",
       // the item types in Check and Register, and the colon after a value (French: a narrow no-break space before it)
       kindNames: {"thesis": "أطروحة", "thesis?": "أطروحة؟", "article": "مقال", "other": "نوع آخر", "unknown": "بلا نوع"} as Record<string, string>,
       colon: ": ",
@@ -1184,8 +1190,14 @@
 
   <nav class="tabs">
     <button class:active={mode === "login"} onclick={() => (mode = "login")} title="Ctrl+1">{t.tabLogin}</button>
-    <button class:active={mode === "upload"} onclick={() => (mode = "upload")} disabled={doiRunning} title="Ctrl+2">{t.tabUpload}</button>
-    <button class:active={mode === "doi"} onclick={() => (mode = "doi")} disabled={running} title="Ctrl+3">{t.tabDoi}</button>
+    <!-- a tab switched off during the other kind of run says why: the note is on a wrapper, as a
+         disabled button does not show its tooltip in every web view -->
+    <span class="tabwrap" title={doiRunning ? t.uploadBusy : "Ctrl+2"}>
+      <button class:active={mode === "upload"} onclick={() => (mode = "upload")} disabled={doiRunning}>{t.tabUpload}</button>
+    </span>
+    <span class="tabwrap" title={running ? t.doiBusy : "Ctrl+3"}>
+      <button class:active={mode === "doi"} onclick={() => (mode = "doi")} disabled={running}>{t.tabDoi}</button>
+    </span>
   </nav>
   {#if startupOpts.test}<p class="testbar">{t.testSession}</p>{/if}
   {#if startupOpts.error}<p class="warn"><span dir="auto">{t.startupError}</span> <bdi dir="ltr">{startupOpts.error}</bdi></p>{/if}
@@ -1449,6 +1461,8 @@
   .field { display: grid; gap: 4px; }
   .field label { font-weight: 500; }
   select.pick { font-size: 13px; padding: 3px 6px; }
+  .tabwrap { display: inline-flex; }
+  .tabwrap button:disabled { pointer-events: none; }
   .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
   .tabs button.active { background: #1f5fbf; border-color: #1f5fbf; color: #fff; }
   .grid { display: grid; gap: 10px; margin-top: 10px; }
