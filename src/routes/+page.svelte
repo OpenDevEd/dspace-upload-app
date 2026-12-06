@@ -132,6 +132,7 @@
       testSession: "Test session: Crossref's live system is switched off, and usage data is marked as a test.",
       folderFixed: "(set when the app was started; it cannot be changed here)",
       startupError: "Command line:",
+      stoppingDoi: "Stopping: nothing more is sent to Crossref. A batch already sent cannot be called back.",
     },
     fr: {
       lead: `Téléverse les PDF d’un dossier (ou, si « Extension PDF uniquement » est décoché, tous les fichiers) dans une collection DSpace. Chaque élément reçoit le nom du fichier comme titre et la date de modification du fichier comme description. Pour un PDF, l’année et la faculté saisies dans ses propriétés (Sujet et Mots-clés) sont aussi conservées. Si le formulaire de la collection exige une date et un type, ils sont fixés à 2211 et «${NB}Other${NB}» comme valeurs provisoires, à corriger plus tard.`,
@@ -244,6 +245,7 @@
       testSession: "Session de test : le système réel de Crossref est désactivé, et les données d’utilisation sont marquées comme test.",
       folderFixed: "(fixé au lancement de l’application ; il ne peut pas être changé ici)",
       startupError: "Ligne de commande :",
+      stoppingDoi: "Arrêt : plus rien n’est envoyé à Crossref. Un lot déjà envoyé ne peut pas être rappelé.",
     },
     es: {
       lead: "Sube los PDF de una carpeta (o, si «Solo la extensión PDF» está desmarcado, todos los archivos) a una colección de DSpace. Cada ítem recibe el nombre del archivo como título y la fecha de modificación del archivo como descripción. En un PDF, también se conservan el año y la facultad escritos en sus propiedades (Asunto y Palabras clave). Si el formulario de la colección exige una fecha y un tipo, se rellenan provisionalmente con 2211 y «Other», para corregirlos más adelante.",
@@ -356,6 +358,7 @@
       testSession: "Sesión de prueba: el sistema real de Crossref está desactivado y los datos de uso se marcan como prueba.",
       folderFixed: "(fijada al iniciar la aplicación; no se puede cambiar aquí)",
       startupError: "Línea de comandos:",
+      stoppingDoi: "Deteniendo: no se envía nada más a Crossref. Un lote ya enviado no se puede retirar.",
     },
     pt: {
       lead: "Envia os PDF de uma pasta (ou, com «Apenas a extensão PDF» desmarcado, todos os ficheiros) para uma coleção DSpace. Cada item recebe o nome do ficheiro como título e a data de modificação do ficheiro como descrição. Num PDF, o ano e a faculdade escritos nas suas propriedades (Assunto e Palavras-chave) também são mantidos. Se o formulário da coleção exigir uma data e um tipo, são preenchidos provisoriamente com 2211 e «Other», a corrigir mais tarde.",
@@ -468,6 +471,7 @@
       testSession: "Sessão de teste: o sistema real do Crossref está desligado e os dados de utilização são marcados como teste.",
       folderFixed: "(definida ao iniciar a aplicação; não pode ser alterada aqui)",
       startupError: "Linha de comandos:",
+      stoppingDoi: "A parar: nada mais é enviado ao Crossref. Um lote já enviado não pode ser retirado.",
     },
     sw: {
       lead: "Hupakia PDF zilizo kwenye folda (au, \"Kiendelezi cha PDF pekee\" kisipochaguliwa, kila faili) kwenye mkusanyiko wa DSpace. Kila kipengele hupewa jina la faili kama kichwa na tarehe ya mwisho faili lilipobadilishwa kama maelezo. Kwa PDF, mwaka na kitivo vilivyoandikwa kwenye sifa zake (Subject na Keywords) huhifadhiwa pia. Ikiwa fomu ya mkusanyiko inahitaji tarehe na aina, zinajazwa kwa muda kama 2211 na \"Other\", ili zirekebishwe baadaye.",
@@ -580,6 +584,7 @@
       testSession: "Kipindi cha majaribio: mfumo halisi wa Crossref umezimwa, na data ya matumizi imewekwa alama ya majaribio.",
       folderFixed: "(imewekwa programu ilipoanzishwa; haiwezi kubadilishwa hapa)",
       startupError: "Mstari wa amri:",
+      stoppingDoi: "Inasimama: hakuna kitu kingine kinachotumwa kwa Crossref. Kundi lililokwisha tumwa haliwezi kurudishwa.",
     },
     ar: {
       lead: "يرفع ملفات PDF الموجودة في مجلد (أو كل الملفات إذا أُلغي تحديد «امتداد PDF فقط») إلى مجموعة في DSpace. يأخذ كل عنصر اسم الملف عنوانًا له، وتاريخ آخر تعديل للملف وصفًا له. وفي ملفات PDF، يُحتفظ أيضًا بالسنة والكلية المكتوبتين في خصائص الملف (الموضوع والكلمات المفتاحية). إذا تطلّب نموذج المجموعة تاريخًا ونوعًا، يُملآن مؤقتًا بالقيمتين 2211 و\"Other\" لتصحيحهما لاحقًا.",
@@ -692,6 +697,7 @@
       testSession: "جلسة اختبار: النظام الفعلي لـ Crossref معطَّل، وتُعلَّم بيانات الاستخدام على أنها اختبار.",
       folderFixed: "(حُدِّد عند تشغيل التطبيق؛ ولا يمكن تغييره هنا)",
       startupError: "سطر الأوامر:",
+      stoppingDoi: "جارٍ الإيقاف: لن يُرسل شيء آخر إلى Crossref. ولا يمكن استرجاع دفعة أُرسلت بالفعل.",
     },
   };
   type Lang = keyof typeof T;
@@ -741,6 +747,10 @@
   let prefs = $state<Prefs | null>(null);
   let cr = $state<CrossrefPrefs>({ live: false, prefix: "", stem: "ubgsm", user: "", password: "", depositor_name: "", email: "", institution: "Université du Burundi" });
   let crSaved = $state(false);
+  // the Crossref settings start open when something is missing; after that only the person
+  // opens and closes them (not while they type: completing the last field used to close the
+  // panel under their fingers)
+  let crOpen = $state(true);
   let account = $state<Account | null>(null);
   let collection = $state(localStorage.getItem("collection") ?? "");
   let folder = $state(localStorage.getItem("folder") ?? "");
@@ -826,6 +836,7 @@
       if (p.dspace.password) password = p.dspace.password;
       remember = p.dspace.remember || !p.dspace.base;
       cr = { ...cr, ...p.crossref, live: p.crossref.live && !startupOpts.test };
+      crOpen = crMissing;
     }).catch(() => {});
     const unDoi = listen<DoiRow>("doi", (e) => onDoi(e.payload));
     getVersion().then((v) => (appVersion = v)).catch(() => {});
@@ -947,8 +958,8 @@
     doiRunning = true;
     try {
       if (kind === "register") {
-        if (crUserBad) { message = { key: "crUserBad" }; return; }
-        if (crMissing) { message = { key: "settingsMissing" }; return; }
+        if (crUserBad) { message = { key: "crUserBad" }; crOpen = true; return; }
+        if (crMissing) { message = { key: "settingsMissing" }; crOpen = true; return; }
         if (cr.live && !(await ask(t.confirmLive(doiLimit), { title: "Crossref", kind: "warning" }))) return;
         await savePrefs();
       }
@@ -964,6 +975,8 @@
       message = fromError(err);
     } finally {
       doiRunning = false;
+      // the rows say what became of each thesis
+      if (message?.key === "stoppingDoi") message = null;
     }
   }
 
@@ -1035,7 +1048,7 @@
 
   async function stop() {
     await invoke("cancel");
-    message = { key: "stopping" };
+    message = { key: doiRunning ? "stoppingDoi" : "stopping" };
   }
 </script>
 
@@ -1197,7 +1210,7 @@
     {:else}
     <section class="card">
       <p class="hint">{t.doiLead}</p>
-      <details open={crMissing}>
+      <details bind:open={crOpen}>
         <summary>{t.crSettings} {@render info(t.iCrSystem)}</summary>
         <div class="grid">
           <label class="check"><input type="radio" name="crsys" value={false} bind:group={cr.live} /> {t.crTest}</label>
