@@ -25,6 +25,9 @@
       lead: "Uploads the PDFs in a folder (or, with PDF extension only unticked, every file) to a DSpace collection. Each item gets the file name as its title and the file's modification time as its description. For a PDF, the year and the faculty typed into its document properties (Subject and Keywords) are kept as well. If the collection's form requires a date and a type, they are set to 2211 and \"Other\" as placeholders, to be corrected later.",
       repository: "Repository", email: "Email", password: "Password",
       login: "Log in", connecting: "Connecting…", ub: "Université du Burundi", pickDefault: "Pick default…", demo: "Use demo server",
+      // the item types in Check and Register, and the colon after a value (French: a narrow no-break space before it)
+      kindNames: {"thesis": "thesis", "thesis?": "thesis?", "article": "article", "other": "other type", "unknown": "no type"} as Record<string, string>,
+      colon: ": ",
       demoHint: "The demo server (demo.dspace.org) is public and reset regularly: try it with dummy files only, never real documents.",
       loggedInAs: "Logged in as", logout: "Log out", collection: "Collection",
       chooseFolder: "Choose folder…", noFolder: "No folder chosen",
@@ -33,6 +36,9 @@
       start: "Start upload", stop: "Stop",
       nOfM: (i: number, n: number) => `${i} of ${n}:`,
       uploadedN: (n: number) => `${n} uploaded`, failedN: (n: number) => `, ${n} failed`,
+      tooLarge: (size: string) => `too large for the repository’s web server (${size}). Its administrator can raise the limit (nginx: client_max_body_size).`,
+      speedWindow: (rate: string) => `Speed: ${rate} (average over the last 2 minutes)`, speedStart: (rate: string) => `Speed: ${rate} (average since the start)`,
+      eta: (d: string, at: string) => `About ${d} left: finishing around ${at}`, etaSoon: (at: string) => `Finishing in less than a minute, around ${at}`, unitH: "h", unitMin: "min",
       bytesOf: (a: string, b: string) => `${a} of ${b}`, noHandle: "(no handle)",
       noCollections: "Logged in, but this account cannot submit to any collection. Ask the repository administrator for submit (or collection-admin) rights.",
       checking: "Checking what is already in the collection…", exists: "already in the collection", awaiting: "awaiting review",
@@ -137,6 +143,9 @@
       lead: `Téléverse les PDF d’un dossier (ou, si « Extension PDF uniquement » est décoché, tous les fichiers) dans une collection DSpace. Chaque élément reçoit le nom du fichier comme titre et la date de modification du fichier comme description. Pour un PDF, l’année et la faculté saisies dans ses propriétés (Sujet et Mots-clés) sont aussi conservées. Si le formulaire de la collection exige une date et un type, ils sont fixés à 2211 et «${NB}Other${NB}» comme valeurs provisoires, à corriger plus tard.`,
       repository: "Dépôt", email: "Adresse e-mail", password: "Mot de passe",
       login: "Se connecter", connecting: "Connexion…", ub: "Université du Burundi", pickDefault: "Choisir un réglage par défaut…", demo: "Serveur de démonstration",
+      // the item types in Check and Register, and the colon after a value (French: a narrow no-break space before it)
+      kindNames: {"thesis": "thèse", "thesis?": "thèse ?", "article": "article", "other": "autre type", "unknown": "sans type"} as Record<string, string>,
+      colon: " : ",
       demoHint: `Le serveur de démonstration (demo.dspace.org) est public et réinitialisé régulièrement${NB}: essayez-le uniquement avec des fichiers fictifs, jamais avec de vrais documents.`,
       loggedInAs: "Connecté en tant que", logout: "Se déconnecter", collection: "Collection",
       chooseFolder: "Choisir un dossier…", noFolder: "Aucun dossier choisi",
@@ -145,6 +154,9 @@
       start: "Démarrer le téléversement", stop: "Arrêter",
       nOfM: (i: number, n: number) => `${i} sur ${n}${NB}:`,
       uploadedN: (n: number) => `${n} téléversés`, failedN: (n: number) => `, ${n} en échec`,
+      tooLarge: (size: string) => `trop volumineux pour le serveur web du dépôt (${size}). Son administrateur peut relever la limite (nginx${NB}: client_max_body_size).`,
+      speedWindow: (rate: string) => `Débit${NB}: ${rate} (moyenne sur les 2 dernières minutes)`, speedStart: (rate: string) => `Débit${NB}: ${rate} (moyenne depuis le début)`,
+      eta: (d: string, at: string) => `Encore environ ${d}${NB}: fin vers ${at}`, etaSoon: (at: string) => `Fin dans moins d’une minute, vers ${at}`, unitH: "h", unitMin: "min",
       bytesOf: (a: string, b: string) => `${a} sur ${b}`, noHandle: "(pas de handle)",
       noCollections: "Connecté, mais ce compte ne peut déposer dans aucune collection. Demandez à l’administrateur du dépôt les droits de dépôt (ou d’administrateur de collection).",
       checking: "Vérification de ce qui se trouve déjà dans la collection…", exists: "déjà dans la collection", awaiting: "en attente de validation",
@@ -249,6 +261,9 @@
       lead: "Sube los PDF de una carpeta (o, si «Solo la extensión PDF» está desmarcado, todos los archivos) a una colección de DSpace. Cada ítem recibe el nombre del archivo como título y la fecha de modificación del archivo como descripción. En un PDF, también se conservan el año y la facultad escritos en sus propiedades (Asunto y Palabras clave). Si el formulario de la colección exige una fecha y un tipo, se rellenan provisionalmente con 2211 y «Other», para corregirlos más adelante.",
       repository: "Repositorio", email: "Correo electrónico", password: "Contraseña",
       login: "Iniciar sesión", connecting: "Conectando…", ub: "Université du Burundi", pickDefault: "Elegir un valor predeterminado…", demo: "Servidor de demostración",
+      // the item types in Check and Register, and the colon after a value (French: a narrow no-break space before it)
+      kindNames: {"thesis": "tesis", "thesis?": "¿tesis?", "article": "artículo", "other": "otro tipo", "unknown": "sin tipo"} as Record<string, string>,
+      colon: ": ",
       demoHint: "El servidor de demostración (demo.dspace.org) es público y se reinicia con regularidad: pruébelo solo con archivos de prueba, nunca con documentos reales.",
       loggedInAs: "Sesión iniciada como", logout: "Cerrar sesión", collection: "Colección",
       chooseFolder: "Elegir carpeta…", noFolder: "Ninguna carpeta elegida",
@@ -257,6 +272,9 @@
       start: "Iniciar la subida", stop: "Detener",
       nOfM: (i: number, n: number) => `${i} de ${n}:`,
       uploadedN: (n: number) => `${n} subidos`, failedN: (n: number) => `, ${n} con error`,
+      tooLarge: (size: string) => `demasiado grande para el servidor web del repositorio (${size}). Su administrador puede aumentar el límite (nginx: client_max_body_size).`,
+      speedWindow: (rate: string) => `Velocidad: ${rate} (media de los últimos 2 minutos)`, speedStart: (rate: string) => `Velocidad: ${rate} (media desde el inicio)`,
+      eta: (d: string, at: string) => `Quedan unos ${d}: fin hacia las ${at}`, etaSoon: (at: string) => `Termina en menos de un minuto, hacia las ${at}`, unitH: "h", unitMin: "min",
       bytesOf: (a: string, b: string) => `${a} de ${b}`, noHandle: "(sin handle)",
       noCollections: "Sesión iniciada, pero esta cuenta no puede depositar en ninguna colección. Pida al administrador del repositorio permisos de depósito (o de administrador de colección).",
       checking: "Comprobando lo que ya está en la colección…", exists: "ya está en la colección", awaiting: "pendiente de revisión",
@@ -361,6 +379,9 @@
       lead: "Envia os PDF de uma pasta (ou, com «Apenas a extensão PDF» desmarcado, todos os ficheiros) para uma coleção DSpace. Cada item recebe o nome do ficheiro como título e a data de modificação do ficheiro como descrição. Num PDF, o ano e a faculdade escritos nas suas propriedades (Assunto e Palavras-chave) também são mantidos. Se o formulário da coleção exigir uma data e um tipo, são preenchidos provisoriamente com 2211 e «Other», a corrigir mais tarde.",
       repository: "Repositório", email: "E-mail", password: "Palavra-passe",
       login: "Iniciar sessão", connecting: "A ligar…", ub: "Université du Burundi", pickDefault: "Escolher uma predefinição…", demo: "Servidor de demonstração",
+      // the item types in Check and Register, and the colon after a value (French: a narrow no-break space before it)
+      kindNames: {"thesis": "tese", "thesis?": "tese?", "article": "artigo", "other": "outro tipo", "unknown": "sem tipo"} as Record<string, string>,
+      colon: ": ",
       demoHint: "O servidor de demonstração (demo.dspace.org) é público e reposto regularmente: experimente-o apenas com ficheiros fictícios, nunca com documentos reais.",
       loggedInAs: "Sessão iniciada como", logout: "Terminar sessão", collection: "Coleção",
       chooseFolder: "Escolher pasta…", noFolder: "Nenhuma pasta escolhida",
@@ -369,6 +390,9 @@
       start: "Iniciar o envio", stop: "Parar",
       nOfM: (i: number, n: number) => `${i} de ${n}:`,
       uploadedN: (n: number) => `${n} enviados`, failedN: (n: number) => `, ${n} com erro`,
+      tooLarge: (size: string) => `demasiado grande para o servidor web do repositório (${size}). O administrador pode aumentar o limite (nginx: client_max_body_size).`,
+      speedWindow: (rate: string) => `Velocidade: ${rate} (média dos últimos 2 minutos)`, speedStart: (rate: string) => `Velocidade: ${rate} (média desde o início)`,
+      eta: (d: string, at: string) => `Faltam cerca de ${d}: fim por volta das ${at}`, etaSoon: (at: string) => `Termina em menos de um minuto, por volta das ${at}`, unitH: "h", unitMin: "min",
       bytesOf: (a: string, b: string) => `${a} de ${b}`, noHandle: "(sem handle)",
       noCollections: "Sessão iniciada, mas esta conta não pode depositar em nenhuma coleção. Peça ao administrador do repositório permissões de depósito (ou de administrador de coleção).",
       checking: "A verificar o que já está na coleção…", exists: "já está na coleção", awaiting: "a aguardar revisão",
@@ -473,6 +497,9 @@
       lead: "Hupakia PDF zilizo kwenye folda (au, \"Kiendelezi cha PDF pekee\" kisipochaguliwa, kila faili) kwenye mkusanyiko wa DSpace. Kila kipengele hupewa jina la faili kama kichwa na tarehe ya mwisho faili lilipobadilishwa kama maelezo. Kwa PDF, mwaka na kitivo vilivyoandikwa kwenye sifa zake (Subject na Keywords) huhifadhiwa pia. Ikiwa fomu ya mkusanyiko inahitaji tarehe na aina, zinajazwa kwa muda kama 2211 na \"Other\", ili zirekebishwe baadaye.",
       repository: "Hazina", email: "Barua pepe", password: "Nenosiri",
       login: "Ingia", connecting: "Inaunganisha…", ub: "Université du Burundi", pickDefault: "Chagua chaguo-msingi…", demo: "Seva ya majaribio",
+      // the item types in Check and Register, and the colon after a value (French: a narrow no-break space before it)
+      kindNames: {"thesis": "tasnifu", "thesis?": "tasnifu?", "article": "makala", "other": "aina nyingine", "unknown": "hakuna aina"} as Record<string, string>,
+      colon: ": ",
       demoHint: "Seva ya majaribio (demo.dspace.org) ni ya umma na huwekwa upya mara kwa mara: ijaribu kwa faili za majaribio tu, kamwe si nyaraka halisi.",
       loggedInAs: "Umeingia kama", logout: "Toka", collection: "Mkusanyiko",
       chooseFolder: "Chagua folda…", noFolder: "Hakuna folda iliyochaguliwa",
@@ -481,6 +508,9 @@
       start: "Anza kupakia", stop: "Simamisha",
       nOfM: (i: number, n: number) => `${i} kati ya ${n}:`,
       uploadedN: (n: number) => `${n} zimepakiwa`, failedN: (n: number) => `, ${n} zimeshindwa`,
+      tooLarge: (size: string) => `ni kubwa mno kwa seva ya wavuti ya hazina (${size}). Msimamizi wake anaweza kuongeza kikomo (nginx: client_max_body_size).`,
+      speedWindow: (rate: string) => `Kasi: ${rate} (wastani wa dakika 2 zilizopita)`, speedStart: (rate: string) => `Kasi: ${rate} (wastani tangu mwanzo)`,
+      eta: (d: string, at: string) => `Zimebaki takriban ${d}: itamalizika karibu saa ${at}`, etaSoon: (at: string) => `Itamalizika ndani ya chini ya dakika moja, karibu saa ${at}`, unitH: "saa", unitMin: "dak.",
       bytesOf: (a: string, b: string) => `${a} kati ya ${b}`, noHandle: "(hakuna handle)",
       noCollections: "Umeingia, lakini akaunti hii haiwezi kuweka kwenye mkusanyiko wowote. Muombe msimamizi wa hazina ruhusa ya kuweka (au ya msimamizi wa mkusanyiko).",
       checking: "Inakagua kilichopo tayari kwenye mkusanyiko…", exists: "tayari kipo kwenye mkusanyiko", awaiting: "kinasubiri kukaguliwa",
@@ -585,6 +615,9 @@
       lead: "يرفع ملفات PDF الموجودة في مجلد (أو كل الملفات إذا أُلغي تحديد «امتداد PDF فقط») إلى مجموعة في DSpace. يأخذ كل عنصر اسم الملف عنوانًا له، وتاريخ آخر تعديل للملف وصفًا له. وفي ملفات PDF، يُحتفظ أيضًا بالسنة والكلية المكتوبتين في خصائص الملف (الموضوع والكلمات المفتاحية). إذا تطلّب نموذج المجموعة تاريخًا ونوعًا، يُملآن مؤقتًا بالقيمتين 2211 و\"Other\" لتصحيحهما لاحقًا.",
       repository: "المستودع", email: "البريد الإلكتروني", password: "كلمة المرور",
       login: "تسجيل الدخول", connecting: "جارٍ الاتصال…", ub: "Université du Burundi", pickDefault: "اختر إعدادًا افتراضيًا…", demo: "خادم العرض التجريبي",
+      // the item types in Check and Register, and the colon after a value (French: a narrow no-break space before it)
+      kindNames: {"thesis": "أطروحة", "thesis?": "أطروحة؟", "article": "مقال", "other": "نوع آخر", "unknown": "بلا نوع"} as Record<string, string>,
+      colon: ": ",
       demoHint: "خادم العرض التجريبي (demo.dspace.org) عام ويُعاد ضبطه بانتظام: جرّبه بملفات تجريبية فقط، ولا تستخدم أبدًا وثائق حقيقية.",
       loggedInAs: "تم تسجيل الدخول باسم", logout: "تسجيل الخروج", collection: "المجموعة",
       chooseFolder: "اختيار مجلد…", noFolder: "لم يُختر أي مجلد",
@@ -593,6 +626,9 @@
       start: "بدء الرفع", stop: "إيقاف",
       nOfM: (i: number, n: number) => `${i} من ${n}:`,
       uploadedN: (n: number) => `${n} مرفوعة`, failedN: (n: number) => `، ${n} فشلت`,
+      tooLarge: (size: string) => `أكبر من أن يقبله خادم الويب الخاص بالمستودع (${size}). يمكن لمسؤوله رفع الحدّ (nginx: client_max_body_size).`,
+      speedWindow: (rate: string) => `السرعة: ${rate} (متوسط آخر دقيقتين)`, speedStart: (rate: string) => `السرعة: ${rate} (المتوسط منذ البداية)`,
+      eta: (d: string, at: string) => `يتبقى نحو ${d}: ينتهي حوالي ${at}`, etaSoon: (at: string) => `ينتهي خلال أقل من دقيقة، حوالي ${at}`, unitH: "س", unitMin: "د",
       bytesOf: (a: string, b: string) => `${a} من ${b}`, noHandle: "(بلا معرّف handle)",
       noCollections: "تم تسجيل الدخول، لكن هذا الحساب لا يستطيع الإيداع في أي مجموعة. اطلب من مسؤول المستودع صلاحيات الإيداع (أو صلاحيات مسؤول المجموعة).",
       checking: "جارٍ التحقق مما هو موجود في المجموعة…", exists: "موجود مسبقًا في المجموعة", awaiting: "بانتظار المراجعة",
@@ -783,6 +819,48 @@
 
   const mb = (b: number) => (b / 1e6).toFixed(1) + " MB";
 
+  // Speed and estimated finish: a sample (time, bytes uploaded) at each file uploaded; the speed is
+  // the average over the last 2 minutes (or since the start, in the first 2 minutes). Files skipped
+  // as already there move the progress bar but are not counted as uploaded.
+  const SPEED_WINDOW = 120_000;
+  let samples: { t: number; up: number }[] = [];
+  let upBytes = 0;
+  let lastDone = 0;
+  let runStart = 0;
+  let speed = $state<{ bps: number; whole: boolean } | null>(null);
+  function resetSpeed() {
+    samples = []; upBytes = 0; lastDone = 0; runStart = Date.now(); speed = null;
+  }
+  function trackSpeed(p: Progress) {
+    const delta = p.bytes_done - lastDone;
+    lastDone = p.bytes_done;
+    if (delta <= 0 || (p.status !== "submitted" && p.status !== "repaired")) return;
+    upBytes += delta;
+    const now = Date.now();
+    samples.push({ t: now, up: upBytes });
+    // the oldest sample still at least 2 minutes old is the window's start; else the run's start
+    while (samples.length > 1 && now - samples[1].t >= SPEED_WINDOW) samples.shift();
+    const whole = now - runStart < SPEED_WINDOW;
+    const from = whole || samples.length < 2 ? { t: runStart, up: 0 } : samples[0];
+    const secs = (now - from.t) / 1000;
+    if (secs >= 1) speed = { bps: (upBytes - from.up) / secs, whole };
+  }
+  // a file's size, from the scan of the folder (for the "too large" message)
+  const fileSize = (rel: string) => {
+    const f = scan?.todo.find((x) => x.rel === rel);
+    return f ? mb(f.size) : "?";
+  };
+  const rateText = (bps: number) => (bps >= 1e6 ? (bps / 1e6).toFixed(1) + " MB/s" : Math.round(bps / 1e3) + " kB/s");
+  function durText(secs: number) {
+    const m = Math.round(secs / 60);
+    return m < 60 ? `${m} ${t.unitMin}` : `${Math.floor(m / 60)} ${t.unitH} ${String(m % 60).padStart(2, "0")} ${t.unitMin}`;
+  }
+  function etaText(p: Progress, bps: number) {
+    const left = (p.bytes_total - p.bytes_done) / bps;
+    const at = new Date(Date.now() + left * 1000).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    return left < 60 ? t.etaSoon(at) : t.eta(durText(left), at);
+  }
+
   // updates: checked at start; installing restarts the app, so not during an upload
   let update = $state<Update | null>(null);
   let updatePct = $state<number | null>(null);
@@ -838,6 +916,7 @@
     const un = listen<Progress>("progress", (e) => {
       const p = e.payload;
       current = p;
+      trackSpeed(p);
       if (["submitted", "repaired", "error", "exists", "changed"].includes(p.status)) log = [p, ...log].slice(0, 500);
       if (p.status === "finished" || p.status === "cancelled") {
         running = false;
@@ -1039,7 +1118,7 @@
 
   async function start() {
     if (running || doiRunning) return;
-    running = true; message = null; log = []; current = null;
+    running = true; message = null; log = []; current = null; resetSpeed();
     try {
       await invoke("upload", { folder, collection, pdfOnly });
     } catch (err) {
@@ -1200,15 +1279,19 @@
             {t.nOfM(current.index, current.total)} <bdi dir="ltr">{current.file}</bdi>
           {/if}
           <br />{t.uploadedN(uploaded)}{errors ? t.failedN(errors) : ""} · {t.bytesOf(mb(current.bytes_done), mb(current.bytes_total))}
+          {#if running && speed && speed.bps > 0}
+            <br />{speed.whole ? t.speedStart(rateText(speed.bps)) : t.speedWindow(rateText(speed.bps))}
+            {#if current.bytes_total > current.bytes_done} · {etaText(current, speed.bps)}{/if}
+          {/if}
         </p>
         <ul class="log">
           {#each log as p}
             <li class={p.status}>
               {#if p.status === "submitted"}✓ <bdi dir="ltr">{p.file}</bdi> → <bdi dir="ltr">{p.handle ?? t.noHandle}</bdi>{p.archived ? "" : ` (${t.awaiting})`} <span class="dim">{p.seconds} s</span>
               {:else if p.status === "repaired"}✓ <bdi dir="ltr">{p.file}</bdi> → <bdi dir="ltr">{p.handle ?? t.noHandle}</bdi> <span class="dim">({t.repaired}) {p.seconds} s</span>
-              {:else if p.status === "exists"}= <bdi dir="ltr">{p.file}</bdi>: <span class="dim">{t.exists}</span>
-              {:else if p.status === "changed"}≠ <bdi dir="ltr">{p.file}</bdi> → <bdi dir="ltr">{p.handle ?? t.noHandle}</bdi>: <span class="warn">{t.changed}</span>
-              {:else}✗ <bdi dir="ltr">{p.file}</bdi>: <bdi dir="ltr">{p.error}</bdi>{/if}
+              {:else if p.status === "exists"}= <bdi dir="ltr">{p.file}</bdi>{t.colon}<span class="dim">{t.exists}</span>
+              {:else if p.status === "changed"}≠ <bdi dir="ltr">{p.file}</bdi> → <bdi dir="ltr">{p.handle ?? t.noHandle}</bdi>{t.colon}<span class="warn">{t.changed}</span>
+              {:else}✗ <bdi dir="ltr">{p.file}</bdi>{t.colon}{#if p.error?.includes("HTTP 413")}{t.tooLarge(fileSize(p.file))}{:else}<bdi dir="ltr">{p.error}</bdi>{/if}{/if}
             </li>
           {/each}
         </ul>
@@ -1268,7 +1351,7 @@
         {#if doiAction}
           <p class={doiAction.kind === "register" && doiAction.live ? "warn" : "summary"}><strong>
             {#if doiAction.kind === "check"}{t.checkNote}
-            {:else}{t.registerOn} {doiAction.live ? "doi.crossref.org" : "test.crossref.org"}: {doiAction.live ? t.crLive : t.crTest}{/if}
+            {:else}{t.registerOn} {doiAction.live ? "doi.crossref.org" : "test.crossref.org"}{t.colon}{doiAction.live ? t.crLive : t.crTest}{/if}
           </strong></p>
         {/if}
         {#if doiRunning && doiCurrent}
@@ -1279,13 +1362,13 @@
           </p>
         {/if}
         <p class="summary">
-          {#each Object.entries(doiCounts).filter(([, n]) => n > 0) as [st, n]}<span class="chip {st}">{stLabel(st)}: {n}</span> {/each}
+          {#each Object.entries(doiCounts).filter(([, n]) => n > 0) as [st, n]}<span class="chip {st}">{stLabel(st)}{t.colon}{n}</span> {/each}
         </p>
         {#if doiReport && !doiRunning}<div class="row"><button onclick={saveReport}>{t.saveReport}</button></div>{/if}
         <ul class="log">
           {#each doiRows as r}
             <li class={["failed", "lookup_failed", "doi_not_registered", "doi_conflict"].includes(r.status) ? "error" : ""}>
-              <bdi dir="ltr">{r.handle}</bdi> <span class="dim">({r.kind})</span> <bdi>{r.title}</bdi>:
+              <bdi dir="ltr">{r.handle}</bdi> <span class="dim">({t.kindNames[r.kind] ?? r.kind})</span> <bdi>{r.title}</bdi>{t.colon}
               <strong>{stLabel(r.status)}</strong>
               {#if r.doi}
                 {#if r.status === "test_ok" || r.status === "ready" || r.status === "pending"}<bdi dir="ltr">{r.doi}</bdi>
@@ -1303,7 +1386,7 @@
   {#if message}
     <p class="message">
       {#if message.key}{t[message.key]}{/if}
-      {#if message.key && message.raw}<br /><span class="dim">{t.details}: {message.raw}</span>
+      {#if message.key && message.raw}<br /><span class="dim">{t.details}{t.colon}{message.raw}</span>
       {:else if message.raw}{message.raw}{/if}
     </p>
   {/if}

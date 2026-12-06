@@ -192,9 +192,9 @@ L’application compte alors les fichiers et indique combien se trouvent dans le
 A(fig("04-upload-ready", "The Upload tab, ready to upload two files.", "L’onglet Envoi, prêt à téléverser deux fichiers."))
 A(h(2, "Starting and stopping", "Démarrer et arrêter"))
 A(par("""
-Click **Start upload**. Each file becomes one item in the collection. The progress bar and the list below it show each file as it goes, with its handle once it is in the repository.
+Click **Start upload**. Each file becomes one item in the collection. The progress bar and the list below it show each file as it goes, with its handle once it is in the repository. Below the bar, the app shows the upload speed, averaged over the last 2 minutes (in the first 2 minutes, since the start), and an estimate of when the run will finish. Files skipped because they are already in the collection do not count towards the speed.
 """, """
-Cliquez sur **Démarrer le téléversement**. Chaque fichier devient un élément de la collection. La barre de progression et la liste en dessous montrent chaque fichier au fur et à mesure, avec son handle (identifiant) une fois qu’il est dans le dépôt.
+Cliquez sur **Démarrer le téléversement**. Chaque fichier devient un élément de la collection. La barre de progression et la liste en dessous montrent chaque fichier au fur et à mesure, avec son handle (identifiant) une fois qu’il est dans le dépôt. Sous la barre, l’application affiche le débit, en moyenne sur les 2 dernières minutes (pendant les 2 premières minutes, depuis le début), et une estimation de l’heure de fin. Les fichiers ignorés parce qu’ils sont déjà dans la collection ne comptent pas dans le débit.
 """))
 A(fig("05-upload-finished", "The upload has finished.", "Le téléversement est terminé."))
 A(par("""
@@ -239,14 +239,16 @@ Les notices qui n’ont pas été créées par cette application ne sont jamais 
 A(h(2, "When something goes wrong", "En cas de problème"))
 A(par("""
 - **Temporary problems** (a lost connection, a slow or busy server) are retried after 15 seconds, 1 minute and 3 minutes. Files that still fail get a second try at the end of the run.
-- **Permanent problems** (for example, no permission, or a file too large for the server) are not retried; the list shows the error.
+- **Permanent problems** (for example, no permission) are not retried; the list shows the error.
+- **Files too large for the server:** the web server in front of a repository often accepts files only up to a size its administrator sets, smaller than DSpace’s own limit (512 MB). Larger files are listed as too large, with their size; the administrator can raise the limit (for the nginx web server, the setting `client_max_body_size`).
 - **A failed upload leaves nothing half-made:** the app removes the unfinished item, or finishes it on the next attempt.
 - **Login:** an expired login (after about 30 minutes) is renewed during long runs without asking.
 
 Running the same folder again retries whatever is still missing.
 """, """
 - **Les problèmes temporaires** (connexion perdue, serveur lent ou surchargé) sont retentés après 15 secondes, 1 minute et 3 minutes. Les fichiers encore en échec ont un second essai à la fin de la session.
-- **Les problèmes permanents** (par exemple, une autorisation manquante ou un fichier trop volumineux pour le serveur) ne sont pas retentés ; la liste affiche l’erreur.
+- **Les problèmes permanents** (par exemple, une autorisation manquante) ne sont pas retentés ; la liste affiche l’erreur.
+- **Fichiers trop volumineux pour le serveur :** le serveur web placé devant un dépôt n’accepte souvent les fichiers que jusqu’à une taille fixée par son administrateur, inférieure à la limite de DSpace lui-même (512 Mo). Les fichiers plus volumineux sont indiqués comme trop volumineux, avec leur taille ; l’administrateur peut relever la limite (pour le serveur web nginx, le réglage `client_max_body_size`).
 - **Un téléversement en échec ne laisse rien d’inachevé :** l’application supprime l’élément inachevé, ou le termine à la tentative suivante.
 - **Connexion :** une connexion expirée (après environ 30 minutes) est renouvelée sans rien demander pendant les longues sessions.
 
