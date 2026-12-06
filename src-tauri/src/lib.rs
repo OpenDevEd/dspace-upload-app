@@ -79,6 +79,11 @@ struct FileEntry {
     path: PathBuf,
 }
 
+/// A PDF by its name: the extension .pdf in any case (Thesis.PDF too).
+fn is_pdf(name: &str) -> bool {
+    Path::new(name).extension().is_some_and(|e| e.eq_ignore_ascii_case("pdf"))
+}
+
 /// Files that are not documents: made by Windows, macOS or Office, not by people.
 fn is_system_file(name: &str) -> bool {
     let l = name.to_lowercase();
@@ -144,7 +149,9 @@ fn ledger_done(folder: &Path, base: &str, collection: &str) -> HashSet<(String, 
     done
 }
 
-fn list_files(folder: &Path) -> Vec<FileEntry> {
+/// The files to upload: every file under `folder` but hidden and system ones, or with
+/// `pdf_only` only those named *.pdf.
+fn list_files(folder: &Path, pdf_only: bool) -> Vec<FileEntry> {
     let mut out = vec![];
     let walker = walkdir::WalkDir::new(folder)
         .sort_by_file_name()
@@ -152,7 +159,8 @@ fn list_files(folder: &Path) -> Vec<FileEntry> {
         .into_iter()
         .filter_entry(|e| e.depth() == 0 || !(e.file_name().to_string_lossy().starts_with('.') || e.metadata().is_ok_and(|m| hidden_or_system(&m))));
     for e in walker.flatten() {
-        if !e.file_type().is_file() || is_system_file(&e.file_name().to_string_lossy()) {
+        let name = e.file_name().to_string_lossy();
+        if !e.file_type().is_file() || is_system_file(&name) || (pdf_only && !is_pdf(&name)) {
             continue;
         }
         let Ok(md) = e.metadata() else { continue };
@@ -169,8 +177,8 @@ fn list_files(folder: &Path) -> Vec<FileEntry> {
     out
 }
 
-fn pending(folder: &Path, base: &str, collection: &str) -> (usize, Vec<FileEntry>) {
-    let files = list_files(folder);
+fn pending(folder: &Path, base: &str, collection: &str, pdf_only: bool) -> (usize, Vec<FileEntry>) {
+    let files = list_files(folder, pdf_only);
     let done = ledger_done(folder, base, collection);
     let total = files.len();
     let todo = files
@@ -210,9 +218,9 @@ async fn login(state: State<'_, AppState>, base: String, user: String, password:
 }
 
 #[tauri::command]
-async fn scan(state: State<'_, AppState>, folder: String, collection: String) -> Result<Scan, String> {
+async fn scan(state: State<'_, AppState>, folder: String, collection: String, pdf_only: bool) -> Result<Scan, String> {
     let base = state.ds.lock().await.as_ref().map(|d| d.base.clone()).unwrap_or_default();
-    let (total, todo) = pending(Path::new(&folder), &base, &collection);
+    let (total, todo) = pending(Path::new(&folder), &base, &collection, pdf_only);
     Ok(Scan { total, done: total - todo.len(), bytes_todo: todo.iter().map(|f| f.size).sum(), todo })
 }
 
@@ -348,14 +356,15 @@ struct RunStats {
 }
 
 #[tauri::command]
-async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: String, collection: String) -> Result<(), String> {
+async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: String, collection: String, pdf_only: bool) -> Result<(), String> {
     let t0 = std::time::Instant::now();
     let mut stats = RunStats::default();
-    let res = run_upload(&app, &state, &folder, &collection, &mut stats).await;
+    let res = run_upload(&app, &state, &folder, &collection, pdf_only, &mut stats).await;
     let base = state.ds.lock().await.as_ref().map(|d| d.base.clone()).unwrap_or_default();
     let mut props = json!(stats);
     props["server"] = base.into();
     props["collection"] = collection.into();
+    props["pdf_only"] = pdf_only.into();
     // the folder's name only: its full path often has the computer's user name in it
     props["folder"] = Path::new(&folder).file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default().into();
     props["seconds"] = t0.elapsed().as_secs().into();
@@ -368,7 +377,7 @@ async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: Strin
 }
 
 async fn run_upload(app: &tauri::AppHandle, state: &State<'_, AppState>, folder: &str, collection: &str,
-                    stats: &mut RunStats) -> Result<(), String> {
+                    pdf_only: bool, stats: &mut RunStats) -> Result<(), String> {
     let collection = collection.to_string();
     let mut guard = state.ds.try_lock().map_err(|_| "another upload or DOI run is still going: wait for it to finish or press Stop".to_string())?;
     state.cancel.store(false, Ordering::SeqCst);
@@ -384,7 +393,7 @@ async fn run_upload(app: &tauri::AppHandle, state: &State<'_, AppState>, folder:
         .append(true)
         .open(&ledger_path)
         .map_err(|e| format!("cannot write the list of uploaded files ({}): {e}. Copy the folder somewhere you can write to.", ledger_path.display()))?;
-    let (_, todo) = pending(&folder, &base, &collection);
+    let (_, todo) = pending(&folder, &base, &collection, pdf_only);
     let total = todo.len();
     stats.files = total;
     let bytes_total: u64 = todo.iter().map(|f| f.size).sum();
@@ -605,6 +614,16 @@ mod tests {
         assert_eq!(ix.candidates("x/thesis.pdf", "thesis.pdf", "thesis").1.len(), 1);
         // records not made by this app are never used
         assert!(ix.candidates("report.pdf", "report.pdf", "report").1.is_empty());
+    }
+
+    #[test]
+    fn pdf_by_extension() {
+        for n in ["a.pdf", "Thesis.PDF", "x.Pdf", "two.dots.pdf"] {
+            assert!(is_pdf(n), "{n}");
+        }
+        for n in ["a.pdf.txt", "pdf", "a.docx", "a.pdfx", ".pdf"] {
+            assert!(!is_pdf(n), "{n}");
+        }
     }
 
     #[test]

@@ -127,6 +127,8 @@
       st_doi_conflict: "the DOI is registered for another page",
       st_not_sent: "not sent (stopped)",
       changed: "already in the collection, but the file has changed since: not uploaded again",
+      pdfOnly: "PDF extension only",
+      iPdfOnly: "Ticked: only files whose name ends in .pdf (in any case, such as .PDF) are counted and uploaded; other files in the folder are left alone. Untick it to upload every file.",
     },
     fr: {
       lead: `Téléverse chaque fichier d’un dossier dans une collection DSpace. Chaque élément reçoit le nom du fichier comme titre et la date de modification du fichier comme description. Pour un PDF, l’année et la faculté saisies dans ses propriétés (Sujet et Mots-clés) sont aussi conservées. Si le formulaire de la collection exige une date et un type, ils sont fixés à 2211 et «${NB}Other${NB}» comme valeurs provisoires, à corriger plus tard.`,
@@ -234,6 +236,8 @@
       st_doi_conflict: "le DOI est enregistré pour une autre page",
       st_not_sent: "non envoyé (arrêté)",
       changed: "déjà dans la collection, mais le fichier a changé depuis : pas renvoyé",
+      pdfOnly: "Extension PDF uniquement",
+      iPdfOnly: "Coché : seuls les fichiers dont le nom se termine par .pdf (majuscules ou minuscules, par exemple .PDF) sont comptés et envoyés ; les autres fichiers du dossier sont laissés de côté. Décochez pour envoyer tous les fichiers.",
     },
     es: {
       lead: "Sube todos los archivos de una carpeta a una colección de DSpace. Cada ítem recibe el nombre del archivo como título y la fecha de modificación del archivo como descripción. En un PDF, también se conservan el año y la facultad escritos en sus propiedades (Asunto y Palabras clave). Si el formulario de la colección exige una fecha y un tipo, se rellenan provisionalmente con 2211 y «Other», para corregirlos más adelante.",
@@ -341,6 +345,8 @@
       st_doi_conflict: "el DOI está registrado para otra página",
       st_not_sent: "no enviado (detenido)",
       changed: "ya está en la colección, pero el archivo ha cambiado desde entonces: no se vuelve a subir",
+      pdfOnly: "Solo la extensión PDF",
+      iPdfOnly: "Marcado: solo se cuentan y suben los archivos cuyo nombre termina en .pdf (en mayúsculas o minúsculas, como .PDF); los demás archivos de la carpeta se dejan. Desmárquelo para subir todos los archivos.",
     },
     pt: {
       lead: "Envia todos os ficheiros de uma pasta para uma coleção DSpace. Cada item recebe o nome do ficheiro como título e a data de modificação do ficheiro como descrição. Num PDF, o ano e a faculdade escritos nas suas propriedades (Assunto e Palavras-chave) também são mantidos. Se o formulário da coleção exigir uma data e um tipo, são preenchidos provisoriamente com 2211 e «Other», a corrigir mais tarde.",
@@ -448,6 +454,8 @@
       st_doi_conflict: "o DOI está registado para outra página",
       st_not_sent: "não enviado (parado)",
       changed: "já está na coleção, mas o ficheiro mudou desde então: não é enviado de novo",
+      pdfOnly: "Apenas a extensão PDF",
+      iPdfOnly: "Marcado: só são contados e enviados os ficheiros cujo nome termina em .pdf (em maiúsculas ou minúsculas, como .PDF); os outros ficheiros da pasta ficam de fora. Desmarque para enviar todos os ficheiros.",
     },
     sw: {
       lead: "Hupakia kila faili lililo kwenye folda kwenye mkusanyiko wa DSpace. Kila kipengele hupewa jina la faili kama kichwa na tarehe ya mwisho faili lilipobadilishwa kama maelezo. Kwa PDF, mwaka na kitivo vilivyoandikwa kwenye sifa zake (Subject na Keywords) huhifadhiwa pia. Ikiwa fomu ya mkusanyiko inahitaji tarehe na aina, zinajazwa kwa muda kama 2211 na \"Other\", ili zirekebishwe baadaye.",
@@ -555,6 +563,8 @@
       st_doi_conflict: "DOI imesajiliwa kwa ukurasa mwingine",
       st_not_sent: "haijatumwa (imesimamishwa)",
       changed: "tayari iko kwenye mkusanyiko, lakini faili limebadilika tangu hapo: halipakiwi tena",
+      pdfOnly: "Kiendelezi cha PDF pekee",
+      iPdfOnly: "Likichaguliwa: faili ambazo majina yake yanaishia na .pdf tu (herufi kubwa au ndogo, kama .PDF) ndizo zinazohesabiwa na kupakiwa; faili nyingine kwenye folda zinaachwa. Liondoe ili kupakia kila faili.",
     },
     ar: {
       lead: "يرفع كل ملفات مجلد إلى مجموعة في DSpace. يأخذ كل عنصر اسم الملف عنوانًا له، وتاريخ آخر تعديل للملف وصفًا له. وفي ملفات PDF، يُحتفظ أيضًا بالسنة والكلية المكتوبتين في خصائص الملف (الموضوع والكلمات المفتاحية). إذا تطلّب نموذج المجموعة تاريخًا ونوعًا، يُملآن مؤقتًا بالقيمتين 2211 و\"Other\" لتصحيحهما لاحقًا.",
@@ -662,6 +672,8 @@
       st_doi_conflict: "معرّف DOI مسجَّل لصفحة أخرى",
       st_not_sent: "لم يُرسل (أُوقف)",
       changed: "موجود في المجموعة، لكن الملف تغيّر منذ ذلك الحين: لم يُرفع مرة أخرى",
+      pdfOnly: "امتداد PDF فقط",
+      iPdfOnly: "عند تحديده: لا تُحتسب ولا تُرفع إلا الملفات التي ينتهي اسمها بـ ‎.pdf‎ (بأحرف كبيرة أو صغيرة، مثل ‎.PDF‎)، وتُترك بقية ملفات المجلد. ألغِ التحديد لرفع كل الملفات.",
     },
   };
   type Lang = keyof typeof T;
@@ -714,6 +726,8 @@
   let account = $state<Account | null>(null);
   let collection = $state(localStorage.getItem("collection") ?? "");
   let folder = $state(localStorage.getItem("folder") ?? "");
+  // only *.pdf files (any case); on unless the person turned it off
+  let pdfOnly = $state(localStorage.getItem("pdfOnly") !== "off");
   let scan = $state<Scan | null>(null);
   let running = $state(false);
   let busy = $state(false);
@@ -957,7 +971,7 @@
     if (!account || !folder || !collection) { scan = null; return; }
     localStorage.setItem("collection", collection);
     try {
-      scan = await invoke<Scan>("scan", { folder, collection });
+      scan = await invoke<Scan>("scan", { folder, collection, pdfOnly });
     } catch (err) {
       message = fromError(err);
     }
@@ -967,7 +981,7 @@
     if (running || doiRunning) return;
     running = true; message = null; log = []; current = null;
     try {
-      await invoke("upload", { folder, collection });
+      await invoke("upload", { folder, collection, pdfOnly });
     } catch (err) {
       message = fromError(err);
       running = false;
@@ -1085,6 +1099,8 @@
         {@render info(t.iFolder)}
         <span class="path" dir={folder ? "ltr" : undefined}>{folder || t.noFolder}</span>
       </div>
+      <label class="check"><input type="checkbox" bind:checked={pdfOnly} disabled={running}
+        onchange={() => { localStorage.setItem("pdfOnly", pdfOnly ? "on" : "off"); rescan(); }} /> {t.pdfOnly} {@render info(t.iPdfOnly)}</label>
 
       {#if scan}
         <p class="summary">
