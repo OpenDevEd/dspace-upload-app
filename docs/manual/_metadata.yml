@@ -32,8 +32,10 @@ format:
     include-before-body:
       text: |
         #set par(justify: false)
-        // one screenshot per language column: captions without "Figure n:", which would number each screenshot twice
-        #show figure.caption: it => emph(it.body)
+        // captions above the figures (house style); the numbers are in the caption text, one per
+        // screenshot for both language columns, so Typst's own "Figure n:" is left out
+        #set figure.caption(position: top)
+        #show figure.caption: it => it.body
         #show heading.where(level: 1): it => block(width: 100%, above: 1.8em, below: 1em, sticky: true, {
           set block(above: 0pt, below: 0pt)
           it

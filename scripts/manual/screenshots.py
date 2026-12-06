@@ -147,7 +147,8 @@ def set_lang(app, code):
 def run(app, out, lang):
     t = T[lang]
     shot = lambda name: app.shot(out, f"{name}-{lang}.png")
-    app.s("POST", "/window/rect", {"width": 860, "height": 1000})
+    # tall enough that no tab scrolls: a scroll bar would cover the right edge of the content
+    app.s("POST", "/window/rect", {"width": 860, "height": 1500})
 
     # first start: the telemetry question (the language menu is already there); the manual's run answers No
     app.find("//select[contains(@class,'lang')]", wait=60)

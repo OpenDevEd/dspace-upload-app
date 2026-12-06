@@ -3,7 +3,8 @@
 #   scripts/manual/make-manual.sh [--no-shots]
 # 1. two dummy PDFs in a scratch folder; 2. screenshots, by driving the app through
 # tauri-driver on an invisible display (xvfb-run), with a throwaway profile; 3. trim them;
-# 4. render docs/manual/manual.qmd with Quarto/Typst (static Ubuntu fonts in local/fonts).
+# 4. write docs/manual/manual.qmd (scripts/manual/build_qmd.py: the English/French text) and
+# render it with Quarto/Typst (static Ubuntu fonts in local/fonts).
 # Needs: an app binary with the pages built in (APP, default local/target-manual/debug/
 # dspace-upload-app; build it with: CARGO_TARGET_DIR=local/target-manual npx tauri build
 # --debug --no-bundle), tauri-driver (TAURI_DRIVER, default local/tools/bin/tauri-driver),
@@ -39,7 +40,7 @@ if [ "${1:-}" != "--no-shots" ]; then
     exiftool -q -overwrite_original -Subject="2014-2015" -Keywords="Faculté des Sciences" "$FILES/EX-0001 $lang $stamp.pdf"
     exiftool -q -overwrite_original -Subject="2016" -Keywords="Faculté de Médecine" "$FILES/EX-0002 $lang $stamp.pdf"
     XDG_CONFIG_HOME="$P/config" XDG_DATA_HOME="$P/data" XDG_CACHE_HOME="$P/cache" \
-      xvfb-run -a -s "-screen 0 1280x1400x24" python3 scripts/manual/screenshots.py "$APP" "$FILES" "$IMG.new" "$lang"
+      xvfb-run -a -s "-screen 0 1280x1700x24" python3 scripts/manual/screenshots.py "$APP" "$FILES" "$IMG.new" "$lang"
   done
   # trim the empty background below the content, keep a margin
   for f in "$IMG.new"/*.png; do
@@ -55,6 +56,7 @@ for f in ubuntu/Ubuntu-Regular ubuntu/Ubuntu-Bold ubuntu/Ubuntu-Italic ubuntu/Ub
 done
 
 export XDG_CACHE_HOME="$ROOT/local/.cache" XDG_DATA_HOME="$ROOT/local/.local"
+python3 scripts/manual/build_qmd.py docs/manual/manual.qmd
 quarto render docs/manual/manual.qmd --to typst -M subtitle:"Version $VERSION"
 mv -f docs/manual/manual.pdf docs/manual/DSpace-Upload-manual.pdf
 pdfinfo docs/manual/DSpace-Upload-manual.pdf | grep -E 'Pages|Page size'
