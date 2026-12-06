@@ -34,3 +34,7 @@ The `phc_` project token can only send events, not read them, and PostHog intend
 ## Data protection
 
 The events include email addresses, file names and titles, so this is personal data. Because collection is opt-in, with an explanation shown before the choice, consent is the basis. It is still worth setting a retention period in PostHog, turning on *Discard client IP data*, and telling the partner institutions.
+
+## Reading the data
+
+`scripts/telemetry-report.py [DAYS]` (default 14) prints the installations (version, system, language, server, last seen), the events per day and the upload runs with their error classes. It needs a PostHog personal API key with read access (`phx_…`) in the gitignored `local/telemetry-personal.conf` (a line `secret_key=phx_…`) or in `$POSTHOG_PERSONAL_KEY`; the key is never printed. An installation whose user chose "No, thanks" sends nothing, so it does not appear at all.
