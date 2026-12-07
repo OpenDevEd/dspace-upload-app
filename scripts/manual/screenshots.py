@@ -205,7 +205,7 @@ def run(app, out, lang):
     app.click(button(t["tab_doi"]))
     app.find(button(t["check"]))
     app.type(label_input(t["prefix"]), "10.12345")
-    app.type(label_input(t["stem"]), "ubgsm")
+    app.type(label_input(t["stem"]), "dub")
     app.type(label_input(t["cr_user"]), "library@example.org/exrole")
     app.type(label_input(t["cr_password"]), "example")
     app.type(label_input(t["depositor"]), t["depositor_value"])

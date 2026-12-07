@@ -2,7 +2,7 @@
 //! build deposit XML for dissertations (schema 5.3.1), send a batch to Crossref's test or
 //! live system, and read the batch's result.
 //!
-//! DOIs are 10.<prefix>/<stem>.<handle number>, e.g. 10.12345/ubgsm.1095 for handle
+//! DOIs are 10.<prefix>/<stem>.<handle number>, e.g. 10.12345/dub.1095 for handle
 //! 123456789/1095, so registering an item again updates its record instead of making a
 //! second DOI.
 
@@ -720,7 +720,7 @@ mod tests {
     use serde_json::json;
 
     fn cfg() -> CrossrefPrefs {
-        CrossrefPrefs { prefix: "10.99999".into(), stem: "ubgsm".into(), user: "u".into(), password: "p".into(), depositor_name: "Dep".into(),
+        CrossrefPrefs { prefix: "10.99999".into(), stem: "dub".into(), user: "u".into(), password: "p".into(), depositor_name: "Dep".into(),
                         email: "dep@example.org".into(), institution: "Université du Burundi".into(), ..Default::default() }
     }
 
@@ -741,7 +741,7 @@ mod tests {
         assert_eq!(c.kind, Kind::Dissertation);
         assert_eq!(c.year.as_deref(), Some("2009"));
         assert!(missing(&c).is_empty(), "{:?}", missing(&c));
-        assert_eq!(doi_for(&cfg(), &c.handle).as_deref(), Some("10.99999/ubgsm.1095"));
+        assert_eq!(doi_for(&cfg(), &c.handle).as_deref(), Some("10.99999/dub.1095"));
         assert_eq!(kind_of(Some("Article"), "", ""), Kind::Article);
         assert_eq!(kind_of(None, "Rapport annuel", ""), Kind::Unknown);
         let mut i = item();
@@ -855,7 +855,7 @@ mod tests {
         c2.abstract_ = Some("Résumé <court> \u{1} avec \"guillemets\"".into());
         c2.language = None;
         c2.month_day = Some(("06".into(), Some("30".into())));
-        let x = batch_xml(&cfg(), &[(&c, "10.99999/ubgsm.1095".into()), (&c2, "10.99999/ubgsm.1096".into())], "ubgsm-test-1", "20261205120000");
+        let x = batch_xml(&cfg(), &[(&c, "10.99999/dub.1095".into()), (&c2, "10.99999/dub.1096".into())], "dub-test-1", "20261205120000");
         assert!(x.contains("<given_name>Pierre Claver</given_name><surname>Niyonizigiye</surname>"));
         assert!(x.contains("<surname>Ndikumana &amp; Fils</surname>"));
         assert!(x.contains("<institution_department>UB, Institut Technique Supérieur</institution_department>"));
@@ -887,9 +887,9 @@ mod tests {
     fn results() {
         let done = r#"<?xml version="1.0"?><doi_batch_diagnostic status="completed" sp="x">
           <submission_id>1</submission_id><batch_id>b</batch_id>
-          <record_diagnostic status="Success"><doi>10.99999/ubgsm.1095</doi><msg>Successfully added</msg></record_diagnostic>
-          <record_diagnostic status="Failure"><doi>10.99999/ubgsm.1096</doi><msg>Bad thing</msg></record_diagnostic>
-          <record_diagnostic status="Warning"><doi>10.99999/ubgsm.1097</doi><msg>Added with conflict</msg></record_diagnostic>
+          <record_diagnostic status="Success"><doi>10.99999/dub.1095</doi><msg>Successfully added</msg></record_diagnostic>
+          <record_diagnostic status="Failure"><doi>10.99999/dub.1096</doi><msg>Bad thing</msg></record_diagnostic>
+          <record_diagnostic status="Warning"><doi>10.99999/dub.1097</doi><msg>Added with conflict</msg></record_diagnostic>
           <batch_data><record_count>2</record_count></batch_data></doi_batch_diagnostic>"#;
         let r = parse_result(done).unwrap();
         assert_eq!(r.len(), 3);

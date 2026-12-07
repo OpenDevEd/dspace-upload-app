@@ -355,7 +355,7 @@ The **Crossref settings** are at the top of the tab, always in view, so that you
 
 - **Test system** or **Live system.** On Crossref’s test system (`test.crossref.org`), nothing is published and DSpace is not changed: use it first. On the live system, DOIs are registered for good and added to the items in DSpace.
 - **DOI prefix:** the institution’s prefix, such as `10.12345`.
-- **Start of the DOI suffix:** a short code for the repository. DOIs then have the form `10.12345/ubgsm.1095`, where 1095 is the number at the end of the item’s handle. Registering an item again updates its record; it never makes a second DOI.
+- **Start of the DOI suffix:** a short code for the repository. DOIs then have the form `10.12345/dub.1095`, where 1095 is the number at the end of the item’s handle. Registering an item again updates its record; it never makes a second DOI.
 - **Crossref username** and **Crossref password:** the institution’s Crossref login. A personal Crossref account is written as `email/role`.
 - **Depositor name** and **Depositor email:** who is sending the records (Crossref writes to this address about problems).
 - **Institution:** the name of the university, used in the thesis records.
@@ -368,7 +368,7 @@ Les **Réglages Crossref** se trouvent en haut de l’onglet, toujours visibles,
 
 - **Système de test** ou **Système réel.** Sur le système de test de Crossref (`test.crossref.org`), rien n’est publié et DSpace n’est pas modifié : commencez par lui. Sur le système réel, les DOI sont enregistrés définitivement et ajoutés aux éléments dans DSpace.
 - **Préfixe DOI :** le préfixe de l’établissement, par exemple `10.12345`.
-- **Début du suffixe DOI :** un code court pour le dépôt. Les DOI ont alors la forme `10.12345/ubgsm.1095`, où 1095 est le nombre à la fin du handle de l’élément. Enregistrer de nouveau un élément met à jour sa notice ; cela ne crée jamais de second DOI.
+- **Début du suffixe DOI :** un code court pour le dépôt. Les DOI ont alors la forme `10.12345/dub.1095`, où 1095 est le nombre à la fin du handle de l’élément. Enregistrer de nouveau un élément met à jour sa notice ; cela ne crée jamais de second DOI.
 - **Nom d’utilisateur Crossref** et **Mot de passe Crossref :** l’identifiant Crossref de l’établissement. Un compte Crossref personnel s’écrit `e-mail/rôle`.
 - **Nom du déposant** et **E-mail du déposant :** qui envoie les notices (Crossref écrit à cette adresse en cas de problème).
 - **Établissement :** le nom de l’université, utilisé dans les notices de thèses.

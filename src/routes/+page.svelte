@@ -795,7 +795,7 @@
                          depositor_name: string; email: string; institution: string };
   type Prefs = { dspace: { base: string; user: string; password: string; remember: boolean }; crossref: CrossrefPrefs };
   let prefs = $state<Prefs | null>(null);
-  let cr = $state<CrossrefPrefs>({ live: false, prefix: "", stem: "ubgsm", user: "", password: "", depositor_name: "", email: "", institution: "Université du Burundi" });
+  let cr = $state<CrossrefPrefs>({ live: false, prefix: "", stem: "dub", user: "", password: "", depositor_name: "", email: "", institution: "Université du Burundi" });
   let crSaved = $state(false);
   // the Crossref settings start open when something is missing; after that only the person
   // opens and closes them (not while they type: completing the last field used to close the
@@ -940,6 +940,9 @@
       if (p.dspace.password) password = p.dspace.password;
       remember = p.dspace.remember || !p.dspace.base;
       cr = { ...cr, ...p.crossref, live: p.crossref.live && !startupOpts.test };
+      // the University of Burundi chose "dub" (10.71105/dub.2461) over the app's first
+      // default, "ubgsm", before any DOI was registered with it: a saved "ubgsm" becomes "dub"
+      if (cr.stem.trim() === "ubgsm") cr.stem = "dub";
     }).catch(() => {});
     const unDoi = listen<DoiRow>("doi", (e) => onDoi(e.payload));
     getVersion().then((v) => (appVersion = v)).catch(() => {});
@@ -980,7 +983,8 @@
   function useUB() {
     base = "https://repository.ub.edu.bi";
     // the university's Crossref details, where nothing else has been entered
-    if (!cr.stem.trim()) cr.stem = "ubgsm";
+    if (!cr.prefix.trim()) cr.prefix = "10.71105";
+    if (!cr.stem.trim()) cr.stem = "dub";
     if (!cr.institution.trim()) cr.institution = "Université du Burundi";
     if (user === DEMO.user) user = "";
     if (password === DEMO.password) password = "";
@@ -1360,7 +1364,7 @@
           <label class="check"><input type="radio" name="crsys" value={false} bind:group={cr.live} /> {t.crTest}</label>
           <label class="check"><input type="radio" name="crsys" value={true} bind:group={cr.live} disabled={startupOpts.test} /> <strong>{t.crLive}</strong></label>
           <label><span>{t.crPrefix} {@render info(t.iCrPrefix)}</span> <input bind:value={cr.prefix} placeholder="10.12345" dir="ltr" /></label>
-          <label><span>{t.crStem} {@render info(t.iCrStem)}</span> <input bind:value={cr.stem} placeholder="ubgsm" dir="ltr" /></label>
+          <label><span>{t.crStem} {@render info(t.iCrStem)}</span> <input bind:value={cr.stem} placeholder="dub" dir="ltr" /></label>
           <p class="hint">{t.crExample(String.fromCodePoint(0x2066) + crExampleDoi + String.fromCodePoint(0x2069))}</p>
           <label><span>{t.crUser} {@render info(t.iCrUser)}</span> <input bind:value={cr.user} autocomplete="off" dir="ltr" aria-invalid={crUserBad} /></label>
           {#if crUserBad}<p class="warn">{t.crUserBad}</p>{/if}
