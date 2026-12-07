@@ -245,11 +245,11 @@ Cliquez sur **Démarrer le téléversement**. Chaque fichier devient un élémen
 
 ::: {.parallel layout-ncol="2"}
 ::: {.source lang="en" dir="ltr"}
-**Stop** interrupts the file being sent and stops the run. Starting again later continues where it left off: files already in the collection are skipped. You can close the app, or lose the connection, and run the same folder again later.
+**Pause** interrupts the file being sent and pauses the run. **Resume upload** continues where it left off: files already in the collection are skipped. A paused upload is remembered when the app is closed: after the next login the Upload tab shows it again, with the folder and collection chosen, how many files are left and **Resume upload**. The same happens when the app was closed, or the computer switched off, during an upload (the note then says *interrupted*).
 :::
 
 ::: {.trans lang="fr" dir="ltr"}
-**Arrêter** interrompt le fichier en cours d’envoi et arrête la session. Relancer plus tard reprend là où l’on s’était arrêté : les fichiers déjà dans la collection sont ignorés. Vous pouvez fermer l’application, ou perdre la connexion, et relancer le même dossier plus tard.
+**Pause** interrompt le fichier en cours d’envoi et met la session en pause. **Reprendre le téléversement** continue là où l’on s’était arrêté : les fichiers déjà dans la collection sont ignorés. Un téléversement en pause est mémorisé à la fermeture de l’application : après la connexion suivante, l’onglet **Envoi** l’affiche de nouveau, avec le dossier et la collection choisis, le nombre de fichiers restants et **Reprendre le téléversement**. Il en va de même si l’application a été fermée, ou l’ordinateur éteint, pendant un téléversement (la note indique alors *interrompu*).
 :::
 :::
 

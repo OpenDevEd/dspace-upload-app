@@ -34,6 +34,9 @@
       inFolder: (n: number) => `${n} files in the folder`, already: (n: number) => `${n} already uploaded`,
       toUpload: (n: number) => `${n} to upload`,
       start: "Start upload", stop: "Stop",
+      pause: "Pause", resume: "Resume upload",
+      pausedNote: (when: string, n: number) => `Upload paused (${when}): ${n} files left.`,
+      interruptedNote: (when: string, n: number) => `Upload interrupted (${when}), as the app was closed: ${n} files left.`,
       nOfM: (i: number, n: number) => `${i} of ${n}:`,
       uploadedN: (n: number) => `${n} uploaded`, failedN: (n: number) => `, ${n} failed`,
       tooLarge: (size: string) => `too large for the repository’s web server (${size}). Its administrator can raise the limit (nginx: client_max_body_size).`,
@@ -44,8 +47,8 @@
       checking: "Checking what is already in the collection…", exists: "already in the collection", awaiting: "awaiting review",
       retrying: "Temporary problem, retrying:", repaired: "file added to the existing item",
       secondPass: "Trying the failed files once more in a minute…",
-      finished: "Finished.", stopped: "Stopped. Start again to continue where it left off.",
-      stopping: "Stopping after the current file…",
+      finished: "Finished.", stopped: "Paused. Resume continues where it left off, also after the app has been closed.",
+      stopping: "Pausing after the current file…",
       loginFailed: "Login failed: check the email address and password.",
       connectFailed: "Could not reach the repository: check the address and the internet connection.",
       details: "Details",
@@ -152,6 +155,9 @@
       inFolder: (n: number) => `${n} fichiers dans le dossier`, already: (n: number) => `${n} déjà téléversés`,
       toUpload: (n: number) => `${n} à téléverser`,
       start: "Démarrer le téléversement", stop: "Arrêter",
+      pause: "Pause", resume: "Reprendre le téléversement",
+      pausedNote: (when: string, n: number) => `Téléversement en pause (${when})${NB}: ${n} fichiers restants.`,
+      interruptedNote: (when: string, n: number) => `Téléversement interrompu (${when}), l’application ayant été fermée${NB}: ${n} fichiers restants.`,
       nOfM: (i: number, n: number) => `${i} sur ${n}${NB}:`,
       uploadedN: (n: number) => `${n} téléversés`, failedN: (n: number) => `, ${n} en échec`,
       tooLarge: (size: string) => `trop volumineux pour le serveur web du dépôt (${size}). Son administrateur peut relever la limite (nginx${NB}: client_max_body_size).`,
@@ -162,8 +168,8 @@
       checking: "Vérification de ce qui se trouve déjà dans la collection…", exists: "déjà dans la collection", awaiting: "en attente de validation",
       retrying: `Problème temporaire, nouvel essai${NB}:`, repaired: "fichier ajouté à l’élément existant",
       secondPass: "Nouvel essai des fichiers en échec dans une minute…",
-      finished: "Terminé.", stopped: "Arrêté. Relancez pour reprendre là où le téléversement s’est arrêté.",
-      stopping: "Arrêt après le fichier en cours…",
+      finished: "Terminé.", stopped: `En pause. «${NB}Reprendre${NB}» continue là où le téléversement s’est arrêté, même après la fermeture de l’application.`,
+      stopping: "Mise en pause après le fichier en cours…",
       loginFailed: "Échec de la connexion : vérifiez l’adresse e-mail et le mot de passe.".replace(" :", NB + ":"),
       connectFailed: `Dépôt injoignable${NB}: vérifiez l’adresse et la connexion internet.`,
       details: "Détails",
@@ -270,6 +276,9 @@
       inFolder: (n: number) => `${n} archivos en la carpeta`, already: (n: number) => `${n} ya subidos`,
       toUpload: (n: number) => `${n} por subir`,
       start: "Iniciar la subida", stop: "Detener",
+      pause: "Pausa", resume: "Reanudar la subida",
+      pausedNote: (when: string, n: number) => `Subida en pausa (${when}): quedan ${n} archivos.`,
+      interruptedNote: (when: string, n: number) => `Subida interrumpida (${when}) al cerrarse la aplicación: quedan ${n} archivos.`,
       nOfM: (i: number, n: number) => `${i} de ${n}:`,
       uploadedN: (n: number) => `${n} subidos`, failedN: (n: number) => `, ${n} con error`,
       tooLarge: (size: string) => `demasiado grande para el servidor web del repositorio (${size}). Su administrador puede aumentar el límite (nginx: client_max_body_size).`,
@@ -280,8 +289,8 @@
       checking: "Comprobando lo que ya está en la colección…", exists: "ya está en la colección", awaiting: "pendiente de revisión",
       retrying: "Problema temporal, reintentando:", repaired: "archivo añadido al ítem existente",
       secondPass: "Se volverán a intentar los archivos con error dentro de un minuto…",
-      finished: "Terminado.", stopped: "Detenido. Vuelva a iniciar para continuar donde se quedó.",
-      stopping: "Deteniendo después del archivo actual…",
+      finished: "Terminado.", stopped: "En pausa. «Reanudar la subida» continúa donde se quedó, también después de cerrar la aplicación.",
+      stopping: "Pausando después del archivo actual…",
       loginFailed: "Error al iniciar sesión: compruebe el correo electrónico y la contraseña.",
       connectFailed: "No se pudo acceder al repositorio: compruebe la dirección y la conexión a internet.",
       details: "Detalles",
@@ -388,6 +397,9 @@
       inFolder: (n: number) => `${n} ficheiros na pasta`, already: (n: number) => `${n} já enviados`,
       toUpload: (n: number) => `${n} por enviar`,
       start: "Iniciar o envio", stop: "Parar",
+      pause: "Pausa", resume: "Retomar o envio",
+      pausedNote: (when: string, n: number) => `Envio em pausa (${when}): faltam ${n} ficheiros.`,
+      interruptedNote: (when: string, n: number) => `Envio interrompido (${when}) ao fechar a aplicação: faltam ${n} ficheiros.`,
       nOfM: (i: number, n: number) => `${i} de ${n}:`,
       uploadedN: (n: number) => `${n} enviados`, failedN: (n: number) => `, ${n} com erro`,
       tooLarge: (size: string) => `demasiado grande para o servidor web do repositório (${size}). O administrador pode aumentar o limite (nginx: client_max_body_size).`,
@@ -398,8 +410,8 @@
       checking: "A verificar o que já está na coleção…", exists: "já está na coleção", awaiting: "a aguardar revisão",
       retrying: "Problema temporário, nova tentativa:", repaired: "ficheiro adicionado ao item existente",
       secondPass: "Nova tentativa dos ficheiros com erro dentro de um minuto…",
-      finished: "Concluído.", stopped: "Parado. Volte a iniciar para continuar onde parou.",
-      stopping: "A parar depois do ficheiro atual…",
+      finished: "Concluído.", stopped: "Em pausa. «Retomar o envio» continua onde parou, mesmo depois de fechar a aplicação.",
+      stopping: "A pausar depois do ficheiro atual…",
       loginFailed: "Falha ao iniciar sessão: verifique o e-mail e a palavra-passe.",
       connectFailed: "Não foi possível aceder ao repositório: verifique o endereço e a ligação à internet.",
       details: "Detalhes",
@@ -506,6 +518,9 @@
       inFolder: (n: number) => `Faili ${n} kwenye folda`, already: (n: number) => `${n} tayari zimepakiwa`,
       toUpload: (n: number) => `${n} za kupakia`,
       start: "Anza kupakia", stop: "Simamisha",
+      pause: "Sitisha", resume: "Endelea kupakia",
+      pausedNote: (when: string, n: number) => `Upakiaji umesitishwa (${when}): faili ${n} zimebaki.`,
+      interruptedNote: (when: string, n: number) => `Upakiaji ulikatizwa (${when}) programu ilipofungwa: faili ${n} zimebaki.`,
       nOfM: (i: number, n: number) => `${i} kati ya ${n}:`,
       uploadedN: (n: number) => `${n} zimepakiwa`, failedN: (n: number) => `, ${n} zimeshindwa`,
       tooLarge: (size: string) => `ni kubwa mno kwa seva ya wavuti ya hazina (${size}). Msimamizi wake anaweza kuongeza kikomo (nginx: client_max_body_size).`,
@@ -516,8 +531,8 @@
       checking: "Inakagua kilichopo tayari kwenye mkusanyiko…", exists: "tayari kipo kwenye mkusanyiko", awaiting: "kinasubiri kukaguliwa",
       retrying: "Tatizo la muda, inajaribu tena:", repaired: "faili limeongezwa kwenye kipengele kilichopo",
       secondPass: "Itajaribu tena faili zilizoshindwa baada ya dakika moja…",
-      finished: "Imekamilika.", stopped: "Imesimamishwa. Anza tena ili kuendelea ulipoishia.",
-      stopping: "Inasimama baada ya faili la sasa…",
+      finished: "Imekamilika.", stopped: "Imesitishwa. \"Endelea kupakia\" huendelea ulipoishia, hata baada ya kufunga programu.",
+      stopping: "Inasitisha baada ya faili la sasa…",
       loginFailed: "Kuingia kumeshindwa: hakiki barua pepe na nenosiri.",
       connectFailed: "Haiwezi kufikia hazina: hakiki anwani na muunganisho wa intaneti.",
       details: "Maelezo",
@@ -624,6 +639,9 @@
       inFolder: (n: number) => `${n} ملفات في المجلد`, already: (n: number) => `${n} مرفوعة مسبقًا`,
       toUpload: (n: number) => `${n} للرفع`,
       start: "بدء الرفع", stop: "إيقاف",
+      pause: "إيقاف مؤقت", resume: "استئناف الرفع",
+      pausedNote: (when: string, n: number) => `الرفع متوقف مؤقتًا (${when}): بقي ${n} من الملفات.`,
+      interruptedNote: (when: string, n: number) => `انقطع الرفع (${when}) عند إغلاق التطبيق: بقي ${n} من الملفات.`,
       nOfM: (i: number, n: number) => `${i} من ${n}:`,
       uploadedN: (n: number) => `${n} مرفوعة`, failedN: (n: number) => `، ${n} فشلت`,
       tooLarge: (size: string) => `أكبر من أن يقبله خادم الويب الخاص بالمستودع (${size}). يمكن لمسؤوله رفع الحدّ (nginx: client_max_body_size).`,
@@ -634,8 +652,8 @@
       checking: "جارٍ التحقق مما هو موجود في المجموعة…", exists: "موجود مسبقًا في المجموعة", awaiting: "بانتظار المراجعة",
       retrying: "مشكلة مؤقتة، جارٍ إعادة المحاولة:", repaired: "أُضيف الملف إلى العنصر الموجود",
       secondPass: "ستُعاد محاولة الملفات الفاشلة بعد دقيقة…",
-      finished: "انتهى.", stopped: "توقّف. ابدأ من جديد للمتابعة من حيث توقّف.",
-      stopping: "جارٍ الإيقاف بعد الملف الحالي…",
+      finished: "انتهى.", stopped: "متوقف مؤقتًا. يتابع «استئناف الرفع» من حيث توقّف، حتى بعد إغلاق التطبيق.",
+      stopping: "جارٍ الإيقاف المؤقت بعد الملف الحالي…",
       loginFailed: "فشل تسجيل الدخول: تحقّق من البريد الإلكتروني وكلمة المرور.",
       connectFailed: "تعذّر الوصول إلى المستودع: تحقّق من العنوان ومن الاتصال بالإنترنت.",
       details: "التفاصيل",
@@ -814,6 +832,19 @@
     invoke("set_telemetry", { enabled: telemetry, install, lang, started }).catch(() => {});
   });
   let current = $state<Progress | null>(null);
+  // the upload last started, kept until it has finished: a paused upload, or one cut off when the
+  // app was closed, is offered for Resume (after the next login too). The list of uploaded files
+  // in the folder is what makes Resume continue where it left off.
+  type Paused = { base: string; folder: string; collection: string; pdfOnly: boolean; at: string; status: "running" | "paused" };
+  const readPaused = (): Paused | null => { try { return JSON.parse(localStorage.getItem("pausedUpload") ?? "null"); } catch { return null; } };
+  let pausedRec = $state<Paused | null>(readPaused());
+  function setPaused(p: Paused | null) {
+    pausedRec = p;
+    if (p) localStorage.setItem("pausedUpload", JSON.stringify(p)); else localStorage.removeItem("pausedUpload");
+  }
+  // the paused upload is the one now chosen (same server, collection and folder) and has files left
+  let paused = $derived(!running && !!pausedRec && !!account && pausedRec.base === base && pausedRec.folder === folder
+                        && pausedRec.collection === collection && !!scan && scan.todo.length > 0 ? pausedRec : null);
   // a file that failed in the first pass and worked in the second counts as uploaded, not failed
   let errors = $derived(log.filter((p) => p.status === "error" && !log.some((q) => q.file === p.file && q !== p && q.status !== "error")).length);
   let uploaded = $derived(log.filter((p) => p.status === "submitted" || p.status === "repaired").length);
@@ -920,6 +951,8 @@
       if (["submitted", "repaired", "error", "exists", "changed"].includes(p.status)) log = [p, ...log].slice(0, 500);
       if (p.status === "finished" || p.status === "cancelled") {
         running = false;
+        if (p.status === "finished") setPaused(null);
+        else if (pausedRec) setPaused({ ...pausedRec, status: "paused", at: new Date().toISOString() });
         message = { key: p.status === "finished" ? "finished" : "stopped" };
         rescan();
       }
@@ -962,6 +995,13 @@
       localStorage.setItem("user", user);
       await savePrefs();
       mode = lastTab();
+      // a paused (or cut-off) upload on this server: choose it again, on the Upload tab
+      const pr = pausedRec;
+      if (pr && pr.base === base && account.collections.some((c) => c.uuid === pr.collection)
+          && (!startupOpts.folder || startupOpts.folder === pr.folder)) {
+        folder = pr.folder; collection = pr.collection; pdfOnly = pr.pdfOnly;
+        mode = "upload";
+      }
       if (!account.collections.some((c) => c.uuid === collection)) collection = account.collections[0]?.uuid ?? "";
       if (account.collections.length === 0)
         message = { key: "noCollections" };
@@ -1120,6 +1160,7 @@
   async function start() {
     if (running || updatePct !== null) return;
     running = true; message = null; log = []; current = null; resetSpeed();
+    setPaused({ base, folder, collection, pdfOnly, at: new Date().toISOString(), status: "running" });
     try {
       await invoke("upload", { folder, collection, pdfOnly });
     } catch (err) {
@@ -1266,11 +1307,15 @@
 
       <div class="row">
         {#if !running}
-          <button class="primary" onclick={start} disabled={!scan || scan.todo.length === 0 || !collection}>{t.start}</button>
+          <button class="primary" onclick={start} disabled={!scan || scan.todo.length === 0 || !collection}>{paused ? t.resume : t.start}</button>
         {:else}
-          <button class="danger" onclick={stop}>{t.stop}</button>
+          <button class="pause" onclick={stop}>{t.pause}</button>
         {/if}
       </div>
+      {#if paused && !message}
+        {@const when = new Date(paused.at).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" })}
+        <p class="paused">{paused.status === "paused" ? t.pausedNote(when, scan?.todo.length ?? 0) : t.interruptedNote(when, scan?.todo.length ?? 0)}</p>
+      {/if}
     </section>
 
     {#if current && (running || log.length)}
@@ -1483,6 +1528,8 @@
     background: #1d2330; color: #fff; border-radius: 6px; font-size: 13px; font-weight: normal; line-height: 1.4; white-space: normal;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18); cursor: auto; }
   input[aria-invalid="true"] { border-color: #a15c00; }
+  .paused { background: #eef4ff; border: 1px solid #b9cdf0; padding: 8px 12px; border-radius: 6px; margin: 0; }
+  button.pause { background: #fff; border-color: #c08a00; color: #8a5a00; font-weight: 600; }
   .message { background: #fff7e0; border: 1px solid #ecd48a; padding: 10px 12px; border-radius: 6px; }
   .testbar {
     background: #fff3cd;
