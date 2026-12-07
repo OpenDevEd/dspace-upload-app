@@ -522,7 +522,9 @@ async fn run_upload(app: &tauri::AppHandle, state: &State<'_, AppState>, folder:
             let path = f.path.clone();
             let title = path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| f.rel.clone());
             let mtime: DateTime<Local> = DateTime::from_timestamp(f.mtime, 0).unwrap_or_default().into();
-            let mut description = format!("File last modified: {}\n{}{}", mtime.to_rfc3339_opts(chrono::SecondsFormat::Secs, false), dspace::SOURCE_LINE, f.rel);
+            // the app's version as a short tag ("DSU0.4.5"); the fuller note goes into the provenance
+            let mut description = format!("File last modified: {}\n{}{}\n{}", mtime.to_rfc3339_opts(chrono::SecondsFormat::Secs, false),
+                                          dspace::SOURCE_LINE, f.rel, dspace::VERSION_TAG);
 
             // metadata typed into the PDF (not needed when the item is already there)
             let embedded = if ix.by_source.contains_key(&f.rel) {

@@ -701,6 +701,12 @@ pub fn existing_of(it: &Value) -> Existing {
 /// The line this app writes into an item's description to say which file it was made from.
 pub const SOURCE_LINE: &str = "Source file: ";
 
+/// A short, cryptic note of the app's version for the public description ("DSU0.4.5").
+/// (A fuller note in dc.description.provenance, which DSpace hides from the public, is not
+/// possible: DSpace ignores that field when it comes through the REST API, at creation and
+/// in a later edit alike; tried on DSpace 9/10, 7 December 2026. The ledger keeps the version.)
+pub const VERSION_TAG: &str = concat!("DSU", env!("CARGO_PKG_VERSION"));
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -723,7 +729,7 @@ mod tests {
         assert!(check_secure("https://repository.ub.edu.bi").is_ok() && check_secure("http://localhost:8080").is_ok());
         assert!(check_secure("http://repository.ub.edu.bi").is_err());
         let it = json!({"uuid": "u", "metadata": {"dc.title": [{"value": "001"}],
-            "dc.description": [{"value": "File last modified: 2026-01-01T00:00:00+00:00\nSource file: FacA/001.pdf"}],
+            "dc.description": [{"value": "File last modified: 2026-01-01T00:00:00+00:00\nSource file: FacA/001.pdf\nDSU0.4.6"}],
             "dc.identifier.other": [{"value": "old-001.pdf"}]}});
         let e = existing_of(&it);
         assert_eq!(e.sources, vec!["FacA/001.pdf", "old-001.pdf"]);

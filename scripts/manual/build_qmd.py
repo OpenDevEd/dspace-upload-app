@@ -207,14 +207,14 @@ A(par("""
 The app records little about each file, so that the scans are safe in the repository quickly. Cataloguing comes later, in DSpace.
 
 - **Title:** the file name without its extension.
-- **Description:** when the file was last changed, and its path within the folder.
+- **Description:** when the file was last changed, its path within the folder, and a short tag of the app’s version (such as `DSU0.4.5`).
 - **PDF properties:** if the scanning team typed the year into the PDF’s *Subject* and the faculty into its *Keywords* (in the PDF reader’s document properties), the app keeps them: the year becomes the date issued (for an academic year such as 2014–2015, the later year), the keywords become the subject, and both are added to the description as written. This matters because DSpace rewrites PDFs when they are downloaded (it adds a cover page), which drops these properties.
 - **Placeholders:** if the collection’s submission form requires a date issued or a type that the file does not give, the app fills in the placeholder `2211` (an impossible year) or `Other`. Search the repository for 2211 to find these items and correct them.
 """, """
 L’application enregistre peu de choses sur chaque fichier, afin que les numérisations soient vite en sécurité dans le dépôt. Le catalogage se fait ensuite, dans DSpace.
 
 - **Titre :** le nom du fichier, sans son extension.
-- **Description :** la date de dernière modification du fichier et son chemin dans le dossier.
+- **Description :** la date de dernière modification du fichier, son chemin dans le dossier et une courte mention de la version de l’application (par exemple `DSU0.4.5`).
 - **Propriétés du PDF :** si l’équipe de numérisation a saisi l’année dans le *Sujet* du PDF et la faculté dans ses *Mots-clés* (dans les propriétés du document du lecteur PDF), l’application les conserve : l’année devient la date de publication (pour une année académique comme 2014–2015, la seconde année), les mots-clés deviennent le sujet, et les deux sont ajoutés tels quels à la description. C’est important, car DSpace réécrit les PDF au téléchargement (il ajoute une page de couverture), ce qui supprime ces propriétés.
 - **Valeurs provisoires :** si le formulaire de dépôt de la collection exige une date de publication ou un type que le fichier ne fournit pas, l’application inscrit la valeur provisoire `2211` (une année impossible) ou `Other`. Cherchez 2211 dans le dépôt pour retrouver ces éléments et les corriger.
 """))
