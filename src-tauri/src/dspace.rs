@@ -426,6 +426,17 @@ impl DSpace {
         self.json_patch(&format!("/core/items/{item}"), ops, "add metadata").await.map(|_| ())
     }
 
+    /// Replace one value of a field (found by its text, as the item stands now: places can shift).
+    pub async fn replace_metadata(&mut self, item: &str, field: &str, old: &str, value: &str) -> Result<(), String> {
+        let it = self.get_json(&format!("/core/items/{item}")).await?;
+        let place = it["metadata"][field]
+            .as_array()
+            .and_then(|a| a.iter().position(|v| v["value"].as_str().map(str::trim) == Some(old.trim())))
+            .ok_or_else(|| format!("{field} no longer has the value {old:?}"))?;
+        let ops = json!([{"op": "replace", "path": format!("/metadata/{field}/{place}"), "value": {"value": value}}]);
+        self.json_patch(&format!("/core/items/{item}"), ops, "replace metadata").await.map(|_| ())
+    }
+
     /// The sizes of the non-empty files in the item's ORIGINAL bundle, that bundle's uuid, and
     /// the item's handle.
     pub async fn item_files(&mut self, item: &str) -> Result<(Vec<u64>, Option<String>, Option<String>), String> {

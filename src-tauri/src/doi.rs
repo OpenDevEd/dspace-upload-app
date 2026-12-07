@@ -137,6 +137,16 @@ fn blockers(c: &Candidate) -> Vec<String> {
     out
 }
 
+/// Put a registered DOI on the item: in place of the value its own DOI was written in (one that
+/// was never registered, or a dc.identifier.doi with no DOI in it), else as a new dc.identifier.doi.
+async fn set_doi(ds: &mut crate::dspace::DSpace, c: &Candidate, doi: &str) -> Result<(), String> {
+    let v = format!("https://doi.org/{doi}");
+    match &c.doi_value {
+        Some((field, old)) => ds.replace_metadata(&c.uuid, field, old, &v).await,
+        None => ds.add_metadata(&c.uuid, "dc.identifier.doi", &v).await,
+    }
+}
+
 /// One Check or Register at a time (an upload has its own session and Stop, and can run alongside).
 fn busy() -> String {
     "another DOI run is still going: wait for it to finish or press Stop".into()
@@ -174,15 +184,26 @@ pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope:
                 if let Some(d) = &c.doi {
                     row.status = "has_doi".into();
                     row.doi = Some(d.clone());
-                    // a DOI under our own prefix: is it really registered, and for this item?
-                    if crossref::has_prefix(&cfg, d) {
+                    // a DOI under our own prefix: is it really registered, and for this item? And
+                    // any DOI written as the item's own: is it registered at all (or only an idea)?
+                    let ours = crossref::has_prefix(&cfg, d);
+                    if ours || c.doi_value.is_some() {
                         match crossref::doi_target(&client, d).await {
+                            Ok(Some(url)) if !ours => row.detail = Some(format!("registered (checked at doi.org), for {url}")),
                             Ok(Some(url)) if crossref::same_page(&url, &c.uri) => row.detail = Some("registered (checked at doi.org)".into()),
                             Ok(Some(url)) => {
                                 row.status = "doi_conflict".into();
                                 row.detail = Some(format!("registered for another page: {url}"));
                             }
-                            Ok(None) => row.status = "doi_not_registered".into(),
+                            Ok(None) => {
+                                row.status = "doi_not_registered".into();
+                                let b = blockers(&c);
+                                row.detail = Some(match c.kind {
+                                    Kind::Dissertation if b.is_empty() => "Register gives this thesis a new DOI, which replaces this one in DSpace".into(),
+                                    Kind::Dissertation => format!("a new DOI can be registered once it has: {}", b.join(", ")),
+                                    _ => "not a DOI that resolves".into(),
+                                });
+                            }
                             Err(e) => row.detail = Some(format!("could not check at doi.org: {e}")),
                         }
                     }
@@ -329,26 +350,34 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
             let mut row = Row { index, total, handle: c.handle.clone(), title: c.title.clone(), kind: kind.into(), ..Default::default() };
             let b = blockers(&c);
             let mut pick: Option<String> = None;
+            // a DOI written as the item's own that was never registered (an idea, not a DOI):
+            // the item is treated as having none, and the new DOI replaces it in DSpace
+            let mut stale: Option<String> = None;
+            let mut decided = false;
             if let Some(d) = c.doi.clone() {
                 row.doi = Some(d.clone());
                 row.status = "has_doi".into();
-                // a DOI from elsewhere is left alone; one under our prefix must really be registered
-                if crossref::has_prefix(&cfg, &d) {
+                decided = true;
+                // a DOI from elsewhere is left alone; one under our prefix must really be
+                // registered, for this item; one written as the item's own must be registered at all
+                let ours = crossref::has_prefix(&cfg, &d);
+                if ours || c.doi_value.is_some() {
                     let _ = app.emit("doi", &Row { status: "scanning".into(), ..row.clone() });
                     match crossref::doi_target(&client, &d).await {
+                        Ok(Some(_)) if !ours => {}
                         Ok(Some(url)) if crossref::same_page(&url, &c.uri) => row.detail = Some("registered (checked at doi.org)".into()),
                         Ok(Some(url)) => {
                             row.status = "doi_conflict".into();
                             row.detail = Some(format!("registered for another page: {url}"));
                         }
-                        // register it with the DOI it already has; DSpace already shows it
-                        Ok(None) if b.is_empty() => {
-                            row.detail = Some("has this DOI in DSpace, but it is not registered: registering it".into());
-                            pick = Some(d);
+                        Ok(None) if c.doi_value.is_some() => {
+                            stale = Some(d);
+                            row.doi = None;
+                            decided = false;
                         }
                         Ok(None) => {
                             row.status = "doi_not_registered".into();
-                            row.detail = Some(format!("cannot register it yet: {}", b.join(", ")));
+                            row.detail = Some("in a citation, not the item's own identifier: left alone".into());
                         }
                         Err(e) => {
                             row.status = "lookup_failed".into();
@@ -356,9 +385,19 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
                         }
                     }
                 }
+            }
+            let note = |row: &mut Row| {
+                if let Some(old) = &stale {
+                    let d = row.detail.take().map(|d| format!("; {d}")).unwrap_or_default();
+                    row.detail = Some(format!("its DOI {old} was never registered: a new DOI replaces it{d}"));
+                }
+            };
+            if decided {
+                // the row says it all: registered, a conflict, a DOI from elsewhere, or a failed lookup
             } else if !b.is_empty() {
                 row.status = "not_ready".into();
                 row.detail = Some(b.join(", "));
+                note(&mut row);
             } else if let Some(ours) = crossref::doi_for(&cfg, &c.handle) {
                 let _ = app.emit("doi", &Row { status: "scanning".into(), ..row.clone() });
                 // live: is our DOI for this item registered already? Either an earlier run was
@@ -368,7 +407,7 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
                 match earlier {
                     Ok(Some(url)) if crossref::same_page(&url, &c.uri) => {
                         row.doi = Some(ours.clone());
-                        match ds.add_metadata(&c.uuid, "dc.identifier.doi", &format!("https://doi.org/{ours}")).await {
+                        match set_doi(ds, &c, &ours).await {
                             Ok(()) => {
                                 row.status = "registered".into();
                                 row.detail = Some("registered with Crossref in an earlier run; now added to DSpace".into());
@@ -395,7 +434,10 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
                             row.doi = Some(f.doi.clone());
                             row.found = Some(f);
                         }
-                        Ok(None) => pick = Some(ours),
+                        Ok(None) => {
+                            pick = Some(ours);
+                            note(&mut row);
+                        }
                         Err(e) => {
                             row.status = "lookup_failed".into();
                             row.detail = Some(e);
@@ -495,11 +537,12 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
                     if !r.msg.is_empty() && !r.msg.to_lowercase().starts_with("successfully") {
                         row.detail = Some(r.msg.clone());
                     }
-                    // DSpace is changed only on the live system, and only if it lacks the DOI
-                    if cfg.live && c.doi.is_some() {
+                    // DSpace is changed only on the live system, and only if it lacks the DOI: it
+                    // is added, or replaces one that was never registered
+                    if cfg.live && c.doi.as_deref().is_some_and(|d| d.eq_ignore_ascii_case(doi)) {
                         row.status = "registered".into();
                     } else if cfg.live {
-                        match ds.add_metadata(&c.uuid, "dc.identifier.doi", &format!("https://doi.org/{doi}")).await {
+                        match set_doi(ds, c, doi).await {
                             Ok(()) => row.status = "registered".into(),
                             Err(e) => {
                                 row.status = "failed".into();

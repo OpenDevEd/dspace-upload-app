@@ -466,6 +466,8 @@ Indiquez dans **Thèses à enregistrer, au plus** le nombre à enregistrer lors 
 Start with the test system and a limit of one or two theses. Check the results, then switch to the live system.
 
 Articles, books and other types are checked but not registered. A repository copy of an article that the publisher has already given a DOI must not get a second one.
+
+A DOI in an item’s record that was never registered (an idea noted down, not a DOI) does not count. Check lists it as not registered, and Register gives the thesis a new DOI, which on the live system replaces the old one in DSpace.
 :::
 
 ::: {.trans lang="fr" dir="ltr"}
@@ -474,6 +476,8 @@ Articles, books and other types are checked but not registered. A repository cop
 Commencez par le système de test et une limite d’une ou deux thèses. Vérifiez les résultats, puis passez au système réel.
 
 Les articles, livres et autres types sont vérifiés mais pas enregistrés. La copie d’un article dans le dépôt, auquel l’éditeur a déjà attribué un DOI, ne doit pas en recevoir un second.
+
+Un DOI noté dans la notice d’un élément mais jamais enregistré (une idée notée, pas un DOI) ne compte pas. Vérifier l’indique comme non enregistré, et Enregistrer donne à la thèse un nouveau DOI, qui remplace l’ancien dans DSpace sur le système réel.
 :::
 :::
 

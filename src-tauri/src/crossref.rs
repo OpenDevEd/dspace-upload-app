@@ -39,6 +39,11 @@ pub struct Candidate {
     pub kind: Kind,
     /// a DOI the item already has in DSpace
     pub doi: Option<String>,
+    /// where the item's own DOI is written (an identifier field, not a citation): the field and
+    /// the value as it stands. Also a dc.identifier.doi value with no DOI in it (say "10"). A DOI
+    /// registered for the item replaces this value: one that was never registered (an idea, not
+    /// a DOI) gives way to a new one.
+    pub doi_value: Option<(String, String)>,
     /// no dc.type: the kind was guessed from the title and description (Check only; Register
     /// needs a dc.type that says thesis)
     pub kind_guessed: bool,
@@ -135,13 +140,19 @@ pub fn candidate(item: &Value) -> Candidate {
     let title = first(m, "dc.title").unwrap_or_default();
     let description = values(m, "dc.description").join(" ");
     let dc_type = first(m, "dc.type");
-    let mut doi = values(m, "dc.identifier.doi").iter().find_map(|v| doi_in(v));
+    // the item's own identifiers first; then a DOI in a citation or relation (a version published elsewhere)
+    let own = ["dc.identifier.doi", "dc.identifier", "dc.identifier.uri", "dc.identifier.other"];
+    let mut doi_value = own.iter().find_map(|f| values(m, f).into_iter().find(|v| doi_in(v).is_some()).map(|v| (f.to_string(), v)));
+    let mut doi = doi_value.as_ref().and_then(|(_, v)| doi_in(v));
     if doi.is_none() {
         let mut ids = vec![];
-        for f in ["dc.identifier", "dc.identifier.uri", "dc.identifier.other", "dc.identifier.citation", "dc.relation.uri"] {
+        for f in ["dc.identifier.citation", "dc.relation.uri"] {
             ids.extend(values(m, f));
         }
         doi = ids.iter().find_map(|v| doi_in(v));
+    }
+    if doi.is_none() {
+        doi_value = first(m, "dc.identifier.doi").map(|v| ("dc.identifier.doi".to_string(), v));
     }
     let handle = item["handle"].as_str().unwrap_or_default().to_string();
     // the landing page: the handle URL, else the first web address that is not a DOI
@@ -187,6 +198,7 @@ pub fn candidate(item: &Value) -> Candidate {
         abstract_: first(m, "dc.description.abstract"),
         dc_type,
         doi,
+        doi_value,
         uncatalogued: description.contains("File last modified:") && values(m, "dc.contributor.author").is_empty(),
     }
 }
@@ -810,6 +822,29 @@ mod tests {
         assert_eq!(candidate(&item()).month_day, None);
         assert_eq!(settings_missing(&CrossrefPrefs::default()), vec!["prefix", "user", "password", "depositor_name", "email", "institution"]);
         assert!(settings_missing(&CrossrefPrefs { stem: "ub gsm".into(), ..cfg() }).iter().any(|m| m.starts_with("stem")));
+    }
+
+    /// where the item's own DOI is written, so that a registered DOI can take its place
+    #[test]
+    fn own_doi_value() {
+        assert_eq!(candidate(&item()).doi_value, None);
+        let mut i = item();
+        // an idea written as the item's DOI (as on 123456789/494): its value is kept to be replaced
+        i["metadata"]["dc.identifier.doi"] = json!([{"value": "https://doi.org/10.71105/apzs5r35"}]);
+        let c = candidate(&i);
+        assert_eq!(c.doi.as_deref(), Some("10.71105/apzs5r35"));
+        assert_eq!(c.doi_value, Some(("dc.identifier.doi".into(), "https://doi.org/10.71105/apzs5r35".into())));
+        // no DOI in the field at all (as on 123456789/528): replaced too
+        i["metadata"]["dc.identifier.doi"] = json!([{"value": "10"}]);
+        let c = candidate(&i);
+        assert_eq!(c.doi, None);
+        assert_eq!(c.doi_value, Some(("dc.identifier.doi".into(), "10".into())));
+        // a DOI only in a citation (a version published elsewhere): not the item's own
+        i["metadata"]["dc.identifier.doi"] = json!([]);
+        i["metadata"]["dc.identifier.citation"] = json!([{"value": "Revue 4, 2021. https://doi.org/10.18162/fp.2021.565"}]);
+        let c = candidate(&i);
+        assert_eq!(c.doi.as_deref(), Some("10.18162/fp.2021.565"));
+        assert_eq!(c.doi_value, None);
     }
 
     #[test]
