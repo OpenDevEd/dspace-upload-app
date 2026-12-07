@@ -75,11 +75,11 @@ Le programme d’installation pour Windows est léger (environ 2,5 Mo), car l’
 
 ::: {.parallel layout-ncol="2"}
 ::: {.source lang="en" dir="ltr"}
-The app updates itself. When it starts, it checks for a newer version and, if there is one, shows **Update now** at the top of the window. One click downloads the signed update, installs it and restarts the app; this is not offered while an upload is running. **Check for updates**, next to the version number at the bottom of the window, does the same at any time. Next to it, **GitHub** opens the app’s page, where problems can be reported.
+The app updates itself. When it starts, it checks for a newer version and, if there is one, shows **Update now** at the top of the window. One click downloads the signed update, installs it and restarts the app; this is not offered while an upload, a Check or a Register is running. **Check for updates**, next to the version number at the bottom of the window, does the same at any time. Next to it, **GitHub** opens the app’s page, where problems can be reported.
 :::
 
 ::: {.trans lang="fr" dir="ltr"}
-L’application se met à jour elle-même. Au démarrage, elle vérifie s’il existe une version plus récente et, le cas échéant, affiche **Mettre à jour** en haut de la fenêtre. Un clic télécharge la mise à jour signée, l’installe et redémarre l’application ; ce n’est pas proposé pendant un téléversement. **Rechercher des mises à jour**, à côté du numéro de version en bas de la fenêtre, fait de même à tout moment. À côté, **GitHub** ouvre la page de l’application, où l’on peut signaler un problème.
+L’application se met à jour elle-même. Au démarrage, elle vérifie s’il existe une version plus récente et, le cas échéant, affiche **Mettre à jour** en haut de la fenêtre. Un clic télécharge la mise à jour signée, l’installe et redémarre l’application ; ce n’est pas proposé pendant un téléversement, une vérification ou un enregistrement. **Rechercher des mises à jour**, à côté du numéro de version en bas de la fenêtre, fait de même à tout moment. À côté, **GitHub** ouvre la page de l’application, où l’on peut signaler un problème.
 :::
 :::
 
@@ -339,11 +339,11 @@ L’application écrit un fichier nommé `.dspace-upload-ledger.jsonl` dans le d
 
 ::: {.parallel layout-ncol="2"}
 ::: {.source lang="en" dir="ltr"}
-The **Crossref DOI** tab finds items in the repository that have no DOI and registers Crossref DOIs for theses. It works through the repository’s normal interface: nothing has to be changed on the DSpace server. The institution needs a Crossref membership (with its DOI prefix and a Crossref login).
+The **Crossref DOI** tab finds items in the repository that have no DOI and registers Crossref DOIs for theses. It works through the repository’s normal interface: nothing has to be changed on the DSpace server. The institution needs a Crossref membership (with its DOI prefix and a Crossref login). A Check or Register can run while an upload is going, for example for a collection that is ready while another one is still being uploaded; each has its own **Stop**, and a dot on a tab shows that its run is going.
 :::
 
 ::: {.trans lang="fr" dir="ltr"}
-L’onglet **DOI Crossref** repère les éléments du dépôt qui n’ont pas de DOI et enregistre des DOI Crossref pour les thèses et mémoires. Il passe par l’interface normale du dépôt : rien n’est à modifier sur le serveur DSpace. L’établissement doit être membre de Crossref (avec son préfixe DOI et un identifiant Crossref).
+L’onglet **DOI Crossref** repère les éléments du dépôt qui n’ont pas de DOI et enregistre des DOI Crossref pour les thèses et mémoires. Il passe par l’interface normale du dépôt : rien n’est à modifier sur le serveur DSpace. L’établissement doit être membre de Crossref (avec son préfixe DOI et un identifiant Crossref). Une vérification ou un enregistrement peut se faire pendant un téléversement, par exemple pour une collection prête alors qu’une autre est encore en cours de téléversement ; chacun a son propre bouton **Arrêter**, et un point sur un onglet indique que son opération est en cours.
 :::
 :::
 

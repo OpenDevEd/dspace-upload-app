@@ -137,17 +137,17 @@ fn blockers(c: &Candidate) -> Vec<String> {
     out
 }
 
-/// One run at a time: the DSpace session is shared, and so is the Stop flag.
+/// One Check or Register at a time (an upload has its own session and Stop, and can run alongside).
 fn busy() -> String {
-    "another upload or DOI run is still going: wait for it to finish or press Stop".into()
+    "another DOI run is still going: wait for it to finish or press Stop".into()
 }
 
 /// Check: for each item without a DOI, what does Crossref know? And is a DOI under our own
 /// prefix really registered, for this item? Read-only: changes nothing.
 #[tauri::command]
 pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope: Option<String>, kinds: String) -> Result<Summary, String> {
-    let mut guard = state.ds.try_lock().map_err(|_| busy())?;
-    state.cancel.store(false, Ordering::SeqCst);
+    let mut guard = state.ds_doi.try_lock().map_err(|_| busy())?;
+    state.cancel_doi.store(false, Ordering::SeqCst);
     let ds = guard.as_mut().ok_or("not logged in")?;
     let client = crossref::client();
     let cfg = prefs::load(&app).crossref;
@@ -161,7 +161,7 @@ pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope:
             let (items, pages, total) = ds.items_page(scope.as_deref(), page).await?;
             for it in items {
                 index += 1;
-                if state.cancel.load(Ordering::SeqCst) {
+                if state.cancel_doi.load(Ordering::SeqCst) {
                     cancelled = true;
                     break 'pages;
                 }
@@ -266,7 +266,7 @@ pub async fn doi_register(app: tauri::AppHandle, state: State<'_, AppState>, sco
     let mut server = String::new();
     let res = run_register(&app, &state, scope, limit, live, &mut counts, &mut server).await;
     // a telemetry event for every run, also when it was stopped or failed
-    let mut props = json!({"live": live, "limit": limit, "counts": counts, "cancelled": state.cancel.load(Ordering::SeqCst)});
+    let mut props = json!({"live": live, "limit": limit, "counts": counts, "cancelled": state.cancel_doi.load(Ordering::SeqCst)});
     props["server"] = server.into();
     if let Err(e) = &res {
         props["error"] = e.chars().take(300).collect::<String>().into();
@@ -277,8 +277,8 @@ pub async fn doi_register(app: tauri::AppHandle, state: State<'_, AppState>, sco
 
 async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope: Option<String>, limit: usize, live: bool,
                       counts: &mut BTreeMap<String, usize>, server: &mut String) -> Result<Summary, String> {
-    let mut guard = state.ds.try_lock().map_err(|_| busy())?;
-    state.cancel.store(false, Ordering::SeqCst);
+    let mut guard = state.ds_doi.try_lock().map_err(|_| busy())?;
+    state.cancel_doi.store(false, Ordering::SeqCst);
     let cfg = prefs::load(app).crossref;
     if cfg.live && state.startup.test {
         return Err("this is a test session (--test): Crossref's live system is not used".into());
@@ -317,7 +317,7 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
         let (items, pages, total) = ds.items_page(scope.as_deref(), page).await?;
         for it in items {
             index += 1;
-            if state.cancel.load(Ordering::SeqCst) {
+            if state.cancel_doi.load(Ordering::SeqCst) {
                 let _ = app.emit("doi", &Row { status: "cancelled".into(), ..Default::default() });
                 return Ok(summary(counts, &report));
             }
@@ -433,7 +433,7 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
     for (n, batch) in chosen.chunks(BATCH).enumerate() {
         let first = n * BATCH + 1;
         // Stop: nothing more is sent (what was sent cannot be called back)
-        if state.cancel.load(Ordering::SeqCst) {
+        if state.cancel_doi.load(Ordering::SeqCst) {
             for (c, doi) in &chosen[n * BATCH..] {
                 let mut row = Row { index: first, total, handle: c.handle.clone(), title: c.title.clone(), kind: "thesis".into(),
                                     doi: Some(doi.clone()), status: "not_sent".into(), detail: Some("stopped before sending".into()), ..Default::default() };
@@ -468,7 +468,7 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
         if let Ok(sure) = sent {
             for _ in 0..if sure { POLL_TIMES } else { POLL_TIMES_UNSURE } {
                 let _ = app.emit("doi", &Row { index: first, total, status: "waiting".into(), detail: Some(batch_id.clone()), ..Default::default() });
-                if !crate::wait(&state.cancel, POLL_SECS).await {
+                if !crate::wait(&state.cancel_doi, POLL_SECS).await {
                     break;
                 }
                 match crossref::result(&client, &cfg, &batch_id).await {
@@ -547,12 +547,12 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
             report.add(c, &row);
             let _ = app.emit("doi", &row);
         }
-        if state.cancel.load(Ordering::SeqCst) {
+        if state.cancel_doi.load(Ordering::SeqCst) {
             // the batches not sent yet are listed at the top of the next round
             continue;
         }
     }
-    let cancelled = state.cancel.load(Ordering::SeqCst);
+    let cancelled = state.cancel_doi.load(Ordering::SeqCst);
     let _ = app.emit("doi", &Row { status: if cancelled { "cancelled" } else { "finished" }.into(), ..Default::default() });
     Ok(summary(counts, &report))
 }

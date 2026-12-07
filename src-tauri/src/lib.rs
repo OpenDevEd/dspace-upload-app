@@ -39,8 +39,14 @@ const PLACEHOLDER_TYPE: &str = "Other";
 
 #[derive(Default)]
 pub(crate) struct AppState {
+    /// the DSpace session of uploads, and their Stop
     ds: Mutex<Option<DSpace>>,
     cancel: Arc<AtomicBool>,
+    /// a second session (the same login) and Stop for Check and Register, so that a DOI
+    /// run can go on while an upload runs, e.g. on a collection that is ready while another
+    /// one is still being uploaded
+    pub(crate) ds_doi: Mutex<Option<DSpace>>,
+    pub(crate) cancel_doi: Arc<AtomicBool>,
     /// the last DOI report written (for "Save report")
     last_report: std::sync::Mutex<Option<PathBuf>>,
     /// Some((installation id, language)) while "Enable telemetry" is ticked
@@ -249,22 +255,25 @@ fn pending(folder: &Path, base: &str, collection: &str, pdf_only: bool) -> (usiz
 
 #[tauri::command]
 async fn login(state: State<'_, AppState>, base: String, user: String, password: String) -> Result<Account, String> {
-    if state.ds.try_lock().is_err() {
+    if state.ds.try_lock().is_err() || state.ds_doi.try_lock().is_err() {
         return Err("an upload or DOI run is still going: stop it first".into());
     }
     // never the password
     let res = async {
         let mut ds = DSpace::login(&base, &user, &password).await?;
         let acc = ds.account().await?;
-        Ok::<_, String>((ds, acc))
+        let mut ds_doi = DSpace::login(&base, &user, &password).await?;
+        ds_doi.set_cancel(state.cancel_doi.clone());
+        Ok::<_, String>((ds, ds_doi, acc))
     }
     .await;
     let mut props = json!({"server": dspace::normalise_base(&base), "email": user, "ok": res.is_ok()});
     match res {
-        Ok((ds, acc)) => {
+        Ok((ds, ds_doi, acc)) => {
             props["collections"] = acc.collections.len().into();
             state.tsend("login", props);
             *state.ds.lock().await = Some(ds);
+            *state.ds_doi.lock().await = Some(ds_doi);
             Ok(acc)
         }
         Err(e) => {
@@ -283,16 +292,21 @@ async fn scan(state: State<'_, AppState>, folder: String, collection: String, pd
     Ok(Scan { total, done: total - todo.len(), bytes_todo: todo.iter().map(|f| f.size).sum(), todo })
 }
 
+/// Stop: the upload, or with `run: "doi"` the Check or Register; the other run goes on.
 #[tauri::command]
-fn cancel(state: State<'_, AppState>) {
-    state.cancel.store(true, Ordering::SeqCst);
+fn cancel(state: State<'_, AppState>, run: Option<String>) {
+    let flag = if run.as_deref() == Some("doi") { &state.cancel_doi } else { &state.cancel };
+    flag.store(true, Ordering::SeqCst);
 }
 
 /// Forget the DSpace session (with the password it keeps in memory).
 #[tauri::command]
 async fn logout(state: State<'_, AppState>) -> Result<(), String> {
-    let mut g = state.ds.try_lock().map_err(|_| "an upload or DOI run is still going: stop it first".to_string())?;
+    let busy = || "an upload or DOI run is still going: stop it first".to_string();
+    let mut g = state.ds.try_lock().map_err(|_| busy())?;
+    let mut g2 = state.ds_doi.try_lock().map_err(|_| busy())?;
     *g = None;
+    *g2 = None;
     Ok(())
 }
 
@@ -438,7 +452,7 @@ async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: Strin
 async fn run_upload(app: &tauri::AppHandle, state: &State<'_, AppState>, folder: &str, collection: &str,
                     pdf_only: bool, stats: &mut RunStats) -> Result<(), String> {
     let collection = collection.to_string();
-    let mut guard = state.ds.try_lock().map_err(|_| "another upload or DOI run is still going: wait for it to finish or press Stop".to_string())?;
+    let mut guard = state.ds.try_lock().map_err(|_| "another upload is still going: wait for it to finish or press Stop".to_string())?;
     state.cancel.store(false, Ordering::SeqCst);
     let cancel = state.cancel.clone();
     let folder = PathBuf::from(folder);

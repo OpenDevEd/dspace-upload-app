@@ -25,7 +25,6 @@
       lead: "Uploads the PDFs in a folder (or, with PDF extension only unticked, every file) to a DSpace collection. Each item gets the file name as its title and the file's modification time as its description. For a PDF, the year and the faculty typed into its document properties (Subject and Keywords) are kept as well. If the collection's form requires a date and a type, they are set to 2211 and \"Other\" as placeholders, to be corrected later.",
       repository: "Repository", email: "Email", password: "Password",
       login: "Log in", connecting: "Connecting…", ub: "Université du Burundi", pickDefault: "Pick default…", demo: "Use demo server",
-      doiBusy: "Available when the upload has finished", uploadBusy: "Available when the Crossref run has finished",
       // the item types in Check and Register, and the colon after a value (French: a narrow no-break space before it)
       kindNames: {"thesis": "thesis", "thesis?": "thesis?", "article": "article", "other": "other type", "unknown": "no type"} as Record<string, string>,
       colon: ": ",
@@ -144,7 +143,6 @@
       lead: `Téléverse les PDF d’un dossier (ou, si « Extension PDF uniquement » est décoché, tous les fichiers) dans une collection DSpace. Chaque élément reçoit le nom du fichier comme titre et la date de modification du fichier comme description. Pour un PDF, l’année et la faculté saisies dans ses propriétés (Sujet et Mots-clés) sont aussi conservées. Si le formulaire de la collection exige une date et un type, ils sont fixés à 2211 et «${NB}Other${NB}» comme valeurs provisoires, à corriger plus tard.`,
       repository: "Dépôt", email: "Adresse e-mail", password: "Mot de passe",
       login: "Se connecter", connecting: "Connexion…", ub: "Université du Burundi", pickDefault: "Choisir un réglage par défaut…", demo: "Serveur de démonstration",
-      doiBusy: "Disponible quand le téléversement est terminé", uploadBusy: "Disponible quand l’opération Crossref est terminée",
       // the item types in Check and Register, and the colon after a value (French: a narrow no-break space before it)
       kindNames: {"thesis": "thèse", "thesis?": "thèse ?", "article": "article", "other": "autre type", "unknown": "sans type"} as Record<string, string>,
       colon: " : ",
@@ -263,7 +261,6 @@
       lead: "Sube los PDF de una carpeta (o, si «Solo la extensión PDF» está desmarcado, todos los archivos) a una colección de DSpace. Cada ítem recibe el nombre del archivo como título y la fecha de modificación del archivo como descripción. En un PDF, también se conservan el año y la facultad escritos en sus propiedades (Asunto y Palabras clave). Si el formulario de la colección exige una fecha y un tipo, se rellenan provisionalmente con 2211 y «Other», para corregirlos más adelante.",
       repository: "Repositorio", email: "Correo electrónico", password: "Contraseña",
       login: "Iniciar sesión", connecting: "Conectando…", ub: "Université du Burundi", pickDefault: "Elegir un valor predeterminado…", demo: "Servidor de demostración",
-      doiBusy: "Disponible cuando termine la subida", uploadBusy: "Disponible cuando termine la operación de Crossref",
       // the item types in Check and Register, and the colon after a value (French: a narrow no-break space before it)
       kindNames: {"thesis": "tesis", "thesis?": "¿tesis?", "article": "artículo", "other": "otro tipo", "unknown": "sin tipo"} as Record<string, string>,
       colon: ": ",
@@ -382,7 +379,6 @@
       lead: "Envia os PDF de uma pasta (ou, com «Apenas a extensão PDF» desmarcado, todos os ficheiros) para uma coleção DSpace. Cada item recebe o nome do ficheiro como título e a data de modificação do ficheiro como descrição. Num PDF, o ano e a faculdade escritos nas suas propriedades (Assunto e Palavras-chave) também são mantidos. Se o formulário da coleção exigir uma data e um tipo, são preenchidos provisoriamente com 2211 e «Other», a corrigir mais tarde.",
       repository: "Repositório", email: "E-mail", password: "Palavra-passe",
       login: "Iniciar sessão", connecting: "A ligar…", ub: "Université du Burundi", pickDefault: "Escolher uma predefinição…", demo: "Servidor de demonstração",
-      doiBusy: "Disponível quando o envio terminar", uploadBusy: "Disponível quando a operação Crossref terminar",
       // the item types in Check and Register, and the colon after a value (French: a narrow no-break space before it)
       kindNames: {"thesis": "tese", "thesis?": "tese?", "article": "artigo", "other": "outro tipo", "unknown": "sem tipo"} as Record<string, string>,
       colon: ": ",
@@ -501,7 +497,6 @@
       lead: "Hupakia PDF zilizo kwenye folda (au, \"Kiendelezi cha PDF pekee\" kisipochaguliwa, kila faili) kwenye mkusanyiko wa DSpace. Kila kipengele hupewa jina la faili kama kichwa na tarehe ya mwisho faili lilipobadilishwa kama maelezo. Kwa PDF, mwaka na kitivo vilivyoandikwa kwenye sifa zake (Subject na Keywords) huhifadhiwa pia. Ikiwa fomu ya mkusanyiko inahitaji tarehe na aina, zinajazwa kwa muda kama 2211 na \"Other\", ili zirekebishwe baadaye.",
       repository: "Hazina", email: "Barua pepe", password: "Nenosiri",
       login: "Ingia", connecting: "Inaunganisha…", ub: "Université du Burundi", pickDefault: "Chagua chaguo-msingi…", demo: "Seva ya majaribio",
-      doiBusy: "Itapatikana upakiaji ukikamilika", uploadBusy: "Itapatikana kazi ya Crossref ikikamilika",
       // the item types in Check and Register, and the colon after a value (French: a narrow no-break space before it)
       kindNames: {"thesis": "tasnifu", "thesis?": "tasnifu?", "article": "makala", "other": "aina nyingine", "unknown": "hakuna aina"} as Record<string, string>,
       colon: ": ",
@@ -620,7 +615,6 @@
       lead: "يرفع ملفات PDF الموجودة في مجلد (أو كل الملفات إذا أُلغي تحديد «امتداد PDF فقط») إلى مجموعة في DSpace. يأخذ كل عنصر اسم الملف عنوانًا له، وتاريخ آخر تعديل للملف وصفًا له. وفي ملفات PDF، يُحتفظ أيضًا بالسنة والكلية المكتوبتين في خصائص الملف (الموضوع والكلمات المفتاحية). إذا تطلّب نموذج المجموعة تاريخًا ونوعًا، يُملآن مؤقتًا بالقيمتين 2211 و\"Other\" لتصحيحهما لاحقًا.",
       repository: "المستودع", email: "البريد الإلكتروني", password: "كلمة المرور",
       login: "تسجيل الدخول", connecting: "جارٍ الاتصال…", ub: "Université du Burundi", pickDefault: "اختر إعدادًا افتراضيًا…", demo: "خادم العرض التجريبي",
-      doiBusy: "متاح عند انتهاء الرفع", uploadBusy: "متاح عند انتهاء عملية Crossref",
       // the item types in Check and Register, and the colon after a value (French: a narrow no-break space before it)
       kindNames: {"thesis": "أطروحة", "thesis?": "أطروحة؟", "article": "مقال", "other": "نوع آخر", "unknown": "بلا نوع"} as Record<string, string>,
       colon: ": ",
@@ -764,6 +758,8 @@
   // a message is a key (shown in the current language) and/or raw text from the server
   type Msg = { key?: Key; raw?: string };
   let message = $state<Msg | null>(null);
+  // the Crossref DOI tab's own message: an upload can run (and finish) alongside a DOI run
+  let doiMessage = $state<Msg | null>(null);
   function fromError(err: unknown): Msg {
     const raw = String(err);
     if (raw.startsWith("login failed")) return { key: "loginFailed" };
@@ -885,7 +881,7 @@
   }
 
   async function installUpdate() {
-    if (!update || running) return;
+    if (!update || running || doiRunning) return;
     updateError = "";
     let total = 0, got = 0;
     try {
@@ -990,6 +986,8 @@
   // tabs: Login, Upload, Crossref DOI. The app starts on Login; after login it goes to the
   // work tab used last
   let mode = $state<"login" | "upload" | "doi">("login");
+  // the message of the tab shown
+  let shown = $derived(mode === "doi" ? doiMessage : message);
   const lastTab = () => (localStorage.getItem("mode") === "doi" ? "doi" : "upload");
   $effect(() => { if (mode !== "login") localStorage.setItem("mode", mode); });
   let doiScope = $state("");
@@ -1038,13 +1036,13 @@
   }
 
   async function doiRun(kind: "check" | "register") {
-    if (doiRunning || running) return; // a second click while the first is starting
-    message = null;
+    if (doiRunning) return; // a second click while the first is starting
+    doiMessage = null;
     doiRunning = true;
     try {
       if (kind === "register") {
-        if (crUserBad) { message = { key: "crUserBad" }; return; }
-        if (crMissing) { message = { key: "settingsMissing" }; return; }
+        if (crUserBad) { doiMessage = { key: "crUserBad" }; return; }
+        if (crMissing) { doiMessage = { key: "settingsMissing" }; return; }
         if (cr.live && !(await ask(t.confirmLive(doiLimit), { title: "Crossref", kind: "warning" }))) return;
         await savePrefs();
       }
@@ -1057,11 +1055,11 @@
       doiCounts = res.counts;
       doiReport = res.report;
     } catch (err) {
-      message = fromError(err);
+      doiMessage = fromError(err);
     } finally {
       doiRunning = false;
       // the rows say what became of each thesis
-      if (message?.key === "stoppingDoi") message = null;
+      if (doiMessage?.key === "stoppingDoi") doiMessage = null;
     }
   }
 
@@ -1078,7 +1076,7 @@
     const name = doiReport.split(/[\\/]/).pop() || "doi-report.csv";
     const dest = await save({ defaultPath: name, filters: [{ name: "CSV", extensions: ["csv"] }] });
     if (dest) {
-      try { await invoke("doi_save_report", { dest }); } catch (err) { message = fromError(err); }
+      try { await invoke("doi_save_report", { dest }); } catch (err) { doiMessage = fromError(err); }
     }
   }
 
@@ -1090,11 +1088,10 @@
     const tab = ({ "1": "login", "2": "upload", "3": "doi" } as const)[e.key as "1" | "2" | "3"];
     if (tab) {
       e.preventDefault();
-      if ((tab === "upload" && doiRunning) || (tab === "doi" && running)) return;
       mode = tab;
     } else if (e.key.toLowerCase() === "o") {
       e.preventDefault();
-      if (!account || running || doiRunning || startupOpts.folder) return;
+      if (!account || running || startupOpts.folder) return;
       mode = "upload";
       pickFolder();
     }
@@ -1121,7 +1118,7 @@
   }
 
   async function start() {
-    if (running || doiRunning) return;
+    if (running) return;
     running = true; message = null; log = []; current = null; resetSpeed();
     try {
       await invoke("upload", { folder, collection, pdfOnly });
@@ -1131,9 +1128,14 @@
     }
   }
 
+  // each Stop stops its own run only: the upload, or the Check or Register
   async function stop() {
-    await invoke("cancel");
-    message = { key: doiRunning ? "stoppingDoi" : "stopping" };
+    await invoke("cancel", { run: "upload" });
+    message = { key: "stopping" };
+  }
+  async function stopDoi() {
+    await invoke("cancel", { run: "doi" });
+    doiMessage = { key: "stoppingDoi" };
   }
 </script>
 
@@ -1184,20 +1186,16 @@
         {:else}{t.updateAvailable(update.version)}{#if running} {t.updateAfterRun}{/if}{/if}
         {#if updateError}<br /><span class="dim">{t.updateFailed} {updateError}</span>{/if}
       </span>
-      <button class="primary" onclick={installUpdate} disabled={running || updatePct !== null}>{t.updateNow}</button>
+      <button class="primary" onclick={installUpdate} disabled={running || doiRunning || updatePct !== null}>{t.updateNow}</button>
     </div>
   {/if}
 
   <nav class="tabs">
     <button class:active={mode === "login"} onclick={() => (mode = "login")} title="Ctrl+1">{t.tabLogin}</button>
-    <!-- a tab switched off during the other kind of run says why: the note is on a wrapper, as a
-         disabled button does not show its tooltip in every web view -->
-    <span class="tabwrap" title={doiRunning ? t.uploadBusy : "Ctrl+2"}>
-      <button class:active={mode === "upload"} onclick={() => (mode = "upload")} disabled={doiRunning}>{t.tabUpload}</button>
-    </span>
-    <span class="tabwrap" title={running ? t.doiBusy : "Ctrl+3"}>
-      <button class:active={mode === "doi"} onclick={() => (mode = "doi")} disabled={running}>{t.tabDoi}</button>
-    </span>
+    <!-- an upload and a Check or Register can run at the same time; a dot on the tab of each
+         run that is going -->
+    <button class:active={mode === "upload"} class:going={running} onclick={() => (mode = "upload")} title="Ctrl+2">{t.tabUpload}</button>
+    <button class:active={mode === "doi"} class:going={doiRunning} onclick={() => (mode = "doi")} title="Ctrl+3">{t.tabDoi}</button>
   </nav>
   {#if startupOpts.test}<p class="testbar">{t.testSession}</p>{/if}
   {#if startupOpts.error}<p class="warn"><span dir="auto">{t.startupError}</span> <bdi dir="ltr">{startupOpts.error}</bdi></p>{/if}
@@ -1353,7 +1351,7 @@
         </div>
         <p class={cr.live ? "warn" : "hint"}>{cr.live ? t.crLive : t.crTest}</p>
       {:else}
-        <div class="row"><button class="danger" onclick={stop}>{t.stop}</button></div>
+        <div class="row"><button class="danger" onclick={stopDoi}>{t.stop}</button></div>
       {/if}
     </section>
 
@@ -1394,11 +1392,11 @@
     {/if}
   {/if}
 
-  {#if message}
+  {#if shown}
     <p class="message">
-      {#if message.key}{t[message.key]}{/if}
-      {#if message.key && message.raw}<br /><span class="dim">{t.details}{t.colon}{message.raw}</span>
-      {:else if message.raw}{message.raw}{/if}
+      {#if shown.key}{t[shown.key]}{/if}
+      {#if shown.key && shown.raw}<br /><span class="dim">{t.details}{t.colon}{shown.raw}</span>
+      {:else if shown.raw}{shown.raw}{/if}
     </p>
   {/if}
 
@@ -1461,8 +1459,8 @@
   .field { display: grid; gap: 4px; }
   .field label { font-weight: 500; }
   select.pick { font-size: 13px; padding: 3px 6px; }
-  .tabwrap { display: inline-flex; }
-  .tabwrap button:disabled { pointer-events: none; }
+  .tabs button.going::after { content: " ●"; color: #2e9b4f; }
+  .tabs button.active.going::after { color: #b9f2c9; }
   .tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
   .tabs button.active { background: #1f5fbf; border-color: #1f5fbf; color: #fff; }
   .grid { display: grid; gap: 10px; margin-top: 10px; }
