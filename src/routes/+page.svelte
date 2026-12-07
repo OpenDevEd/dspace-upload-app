@@ -882,6 +882,8 @@
     const f = scan?.todo.find((x) => x.rel === rel);
     return f ? mb(f.size) : "?";
   };
+  // dates and times: British order for English ("7 Dec 2026, 17:35"), a 24-hour clock everywhere
+  const dateLocale = (l: string) => (l === "en" ? "en-GB" : l);
   const rateText = (bps: number) => (bps >= 1e6 ? (bps / 1e6).toFixed(1) + " MB/s" : Math.round(bps / 1e3) + " kB/s");
   function durText(secs: number) {
     const m = Math.round(secs / 60);
@@ -889,7 +891,7 @@
   }
   function etaText(p: Progress, bps: number) {
     const left = (p.bytes_total - p.bytes_done) / bps;
-    const at = new Date(Date.now() + left * 1000).toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+    const at = new Date(Date.now() + left * 1000).toLocaleTimeString(dateLocale(lang), { hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
     return left < 60 ? t.etaSoon(at) : t.eta(durText(left), at);
   }
 
@@ -1317,7 +1319,7 @@
         {/if}
       </div>
       {#if paused && !message}
-        {@const when = new Date(paused.at).toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" })}
+        {@const when = new Date(paused.at).toLocaleString(dateLocale(lang), { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })}
         <p class="paused">{paused.status === "paused" ? t.pausedNote(when, scan?.todo.length ?? 0) : t.interruptedNote(when, scan?.todo.length ?? 0)}</p>
       {/if}
     </section>
