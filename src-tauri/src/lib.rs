@@ -262,7 +262,14 @@ async fn login(state: State<'_, AppState>, base: String, user: String, password:
     let res = async {
         let mut ds = DSpace::login(&base, &user, &password).await?;
         let acc = ds.account().await?;
-        let mut ds_doi = DSpace::login(&base, &user, &password).await?;
+        // the DOI runs' session; once more after a moment if the server did not answer
+        let mut ds_doi = match DSpace::login(&base, &user, &password).await {
+            Ok(d) => d,
+            Err(_) => {
+                tokio::time::sleep(std::time::Duration::from_secs(3)).await;
+                DSpace::login(&base, &user, &password).await?
+            }
+        };
         ds_doi.set_cancel(state.cancel_doi.clone());
         Ok::<_, String>((ds, ds_doi, acc))
     }

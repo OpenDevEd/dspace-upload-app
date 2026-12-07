@@ -50,7 +50,7 @@
       connectFailed: "Could not reach the repository: check the address and the internet connection.",
       details: "Details",
       updateAvailable: (v: string) => `Version ${v} is available.`, updateNow: "Update now",
-      updating: (pct: number) => `Downloading the update… ${pct}%`, updateAfterRun: "You can update when the upload has finished.",
+      updating: (pct: number) => `Downloading the update… ${pct}%`, updateAfterRun: "You can update when the upload, Check or Register has finished.",
       updateFailed: "The update could not be installed:", version: "Version",
       checkUpdates: "Check for updates", checkingUpdates: "Checking…", upToDate: "You have the latest version.",
       checkFailed: "Could not check for updates:",
@@ -168,7 +168,7 @@
       connectFailed: `Dépôt injoignable${NB}: vérifiez l’adresse et la connexion internet.`,
       details: "Détails",
       updateAvailable: (v: string) => `La version ${v} est disponible.`, updateNow: "Mettre à jour",
-      updating: (pct: number) => `Téléchargement de la mise à jour… ${pct}${NB}%`, updateAfterRun: "Vous pourrez mettre à jour à la fin du téléversement.",
+      updating: (pct: number) => `Téléchargement de la mise à jour… ${pct}${NB}%`, updateAfterRun: "Vous pourrez mettre à jour à la fin du téléversement, de la vérification ou de l’enregistrement.",
       updateFailed: `La mise à jour n’a pas pu être installée${NB}:`, version: "Version",
       checkUpdates: "Rechercher des mises à jour", checkingUpdates: "Recherche…", upToDate: "Vous avez la dernière version.",
       checkFailed: `Impossible de rechercher des mises à jour${NB}:`,
@@ -286,7 +286,7 @@
       connectFailed: "No se pudo acceder al repositorio: compruebe la dirección y la conexión a internet.",
       details: "Detalles",
       updateAvailable: (v: string) => `La versión ${v} está disponible.`, updateNow: "Actualizar ahora",
-      updating: (pct: number) => `Descargando la actualización… ${pct} %`, updateAfterRun: "Podrá actualizar cuando termine la subida.",
+      updating: (pct: number) => `Descargando la actualización… ${pct} %`, updateAfterRun: "Podrá actualizar cuando termine la subida, la comprobación o el registro.",
       updateFailed: "No se pudo instalar la actualización:", version: "Versión",
       checkUpdates: "Buscar actualizaciones", checkingUpdates: "Buscando…", upToDate: "Tiene la versión más reciente.",
       checkFailed: "No se pudieron buscar actualizaciones:",
@@ -404,7 +404,7 @@
       connectFailed: "Não foi possível aceder ao repositório: verifique o endereço e a ligação à internet.",
       details: "Detalhes",
       updateAvailable: (v: string) => `A versão ${v} está disponível.`, updateNow: "Atualizar agora",
-      updating: (pct: number) => `A transferir a atualização… ${pct} %`, updateAfterRun: "Poderá atualizar quando o envio terminar.",
+      updating: (pct: number) => `A transferir a atualização… ${pct} %`, updateAfterRun: "Poderá atualizar quando o envio, a verificação ou o registo terminar.",
       updateFailed: "Não foi possível instalar a atualização:", version: "Versão",
       checkUpdates: "Procurar atualizações", checkingUpdates: "A procurar…", upToDate: "Tem a versão mais recente.",
       checkFailed: "Não foi possível procurar atualizações:",
@@ -522,7 +522,7 @@
       connectFailed: "Haiwezi kufikia hazina: hakiki anwani na muunganisho wa intaneti.",
       details: "Maelezo",
       updateAvailable: (v: string) => `Toleo ${v} linapatikana.`, updateNow: "Sasisha sasa",
-      updating: (pct: number) => `Inapakua sasisho… ${pct}%`, updateAfterRun: "Unaweza kusasisha upakiaji utakapokamilika.",
+      updating: (pct: number) => `Inapakua sasisho… ${pct}%`, updateAfterRun: "Unaweza kusasisha upakiaji, ukaguzi au usajili utakapokamilika.",
       updateFailed: "Sasisho halikuweza kusakinishwa:", version: "Toleo",
       checkUpdates: "Angalia masasisho", checkingUpdates: "Inaangalia…", upToDate: "Una toleo jipya zaidi.",
       checkFailed: "Haikuweza kuangalia masasisho:",
@@ -640,7 +640,7 @@
       connectFailed: "تعذّر الوصول إلى المستودع: تحقّق من العنوان ومن الاتصال بالإنترنت.",
       details: "التفاصيل",
       updateAvailable: (v: string) => `الإصدار ${v} متاح.`, updateNow: "التحديث الآن",
-      updating: (pct: number) => `جارٍ تنزيل التحديث… ${pct}%`, updateAfterRun: "يمكنك التحديث عند انتهاء الرفع.",
+      updating: (pct: number) => `جارٍ تنزيل التحديث… ${pct}%`, updateAfterRun: "يمكنك التحديث عند انتهاء الرفع أو التحقق أو التسجيل.",
       updateFailed: "تعذّر تثبيت التحديث:", version: "الإصدار",
       checkUpdates: "البحث عن تحديثات", checkingUpdates: "جارٍ البحث…", upToDate: "لديك أحدث إصدار.",
       checkFailed: "تعذّر البحث عن تحديثات:",
@@ -955,7 +955,7 @@
 
   async function login(e: Event) {
     e.preventDefault();
-    busy = true; message = null;
+    busy = true; message = null; doiMessage = null;
     try {
       account = await invoke<Account>("login", { base, user, password });
       localStorage.setItem("base", base);
@@ -1036,7 +1036,7 @@
   }
 
   async function doiRun(kind: "check" | "register") {
-    if (doiRunning) return; // a second click while the first is starting
+    if (doiRunning || updatePct !== null) return; // a second click while the first is starting; or an update installing
     doiMessage = null;
     doiRunning = true;
     try {
@@ -1066,7 +1066,7 @@
   async function logout() {
     try {
       await invoke("logout");
-      account = null; scan = null;
+      account = null; scan = null; doiMessage = null;
     } catch (err) {
       message = fromError(err);
     }
@@ -1118,7 +1118,7 @@
   }
 
   async function start() {
-    if (running) return;
+    if (running || updatePct !== null) return;
     running = true; message = null; log = []; current = null; resetSpeed();
     try {
       await invoke("upload", { folder, collection, pdfOnly });
@@ -1131,11 +1131,11 @@
   // each Stop stops its own run only: the upload, or the Check or Register
   async function stop() {
     await invoke("cancel", { run: "upload" });
-    message = { key: "stopping" };
+    if (running) message = { key: "stopping" };
   }
   async function stopDoi() {
     await invoke("cancel", { run: "doi" });
-    doiMessage = { key: "stoppingDoi" };
+    if (doiRunning) doiMessage = { key: "stoppingDoi" };
   }
 </script>
 
@@ -1183,7 +1183,7 @@
     <div class="update row between">
       <span>
         {#if updatePct !== null}{t.updating(updatePct)}
-        {:else}{t.updateAvailable(update.version)}{#if running} {t.updateAfterRun}{/if}{/if}
+        {:else}{t.updateAvailable(update.version)}{#if running || doiRunning} {t.updateAfterRun}{/if}{/if}
         {#if updateError}<br /><span class="dim">{t.updateFailed} {updateError}</span>{/if}
       </span>
       <button class="primary" onclick={installUpdate} disabled={running || doiRunning || updatePct !== null}>{t.updateNow}</button>
