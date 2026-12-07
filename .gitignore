@@ -32,3 +32,4 @@ tmp/
 
 # Quarto render caches
 .quarto/
+emails/
