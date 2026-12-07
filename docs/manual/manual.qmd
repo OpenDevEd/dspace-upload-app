@@ -379,11 +379,11 @@ Cliquez sur **Enregistrer les réglages**. Les réglages sont conservés sur cet
 
 ::: {.parallel layout-ncol="2"}
 ::: {.source lang="en" dir="ltr"}
-![Figure 7: Crossref settings, with example values.](img/07-crossref-settings-en.png){width=65%}
+![Figure 7: Crossref settings, with example values.](img/07-crossref-settings-en.png){width=68%}
 :::
 
 ::: {.trans lang="fr" dir="ltr"}
-![Figure 7 : Réglages Crossref, avec des valeurs d’exemple.](img/07-crossref-settings-fr.png){width=65%}
+![Figure 7 : Réglages Crossref, avec des valeurs d’exemple.](img/07-crossref-settings-fr.png){width=68%}
 :::
 :::
 
