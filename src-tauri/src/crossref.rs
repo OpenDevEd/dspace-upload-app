@@ -407,6 +407,11 @@ pub async fn deposit(client: &reqwest::Client, cfg: &CrossrefPrefs, batch_id: &s
     Ok(())
 }
 
+/// Is this error Crossref refusing the login? (The message login_refused writes.)
+pub fn is_login_refused(e: &str) -> bool {
+    e.contains("refused the login")
+}
+
 /// Crossref refused the login: say what to check, in place of its login page.
 fn login_refused(cfg: &CrossrefPrefs, code: u16) -> String {
     let id = login_id(cfg);

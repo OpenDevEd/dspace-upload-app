@@ -309,6 +309,32 @@ pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope:
     res.map(|_| Summary { counts, report: report.path.display().to_string() })
 }
 
+/// After this many runs in a row in which Crossref refused the same login, Register does not
+/// start again until the user or password is changed: a wrong login tried again and again
+/// gets nowhere, and may get the account locked.
+const MAX_REFUSALS: u32 = 3;
+
+/// Which login a refusal was for: the system, login and password, hashed (in memory only).
+fn login_fingerprint(cfg: &prefs::CrossrefPrefs) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    (cfg.live, crossref::login_id(cfg), &cfg.password).hash(&mut h);
+    h.finish()
+}
+
+fn note_refusal(state: &AppState, cfg: &prefs::CrossrefPrefs) {
+    if let Ok(mut r) = state.cr_refusals.lock() {
+        let fp = login_fingerprint(cfg);
+        *r = if r.0 == fp { (fp, r.1 + 1) } else { (fp, 1) };
+    }
+}
+
+fn note_login_ok(state: &AppState) {
+    if let Ok(mut r) = state.cr_refusals.lock() {
+        *r = (0, 0);
+    }
+}
+
 /// Crossref takes batches; 20 records keep each one small enough to resend if needed.
 const BATCH: usize = 20;
 /// Wait for a batch's result: every 15 s, for up to 30 minutes.
@@ -363,6 +389,15 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
     let miss = crossref::settings_missing(&cfg);
     if !miss.is_empty() {
         return Err(format!("crossref settings missing: {}", miss.join(", ")));
+    }
+    if let Ok(r) = state.cr_refusals.lock()
+        && r.0 == login_fingerprint(&cfg)
+        && r.1 >= MAX_REFUSALS
+    {
+        let system = if cfg.live { "live" } else { "test" };
+        return Err(format!("Crossref ({system} system) has refused this login {} times in a row: check the user and password in the \
+                            Crossref settings and save them, then try again. The app does not try a refused login more often, so that \
+                            the account is not locked.", r.1));
     }
     let ds = guard.as_mut().ok_or("not logged in")?;
     *server = ds.base.clone();
@@ -551,7 +586,10 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
         let mut error: Option<String> = None;
         // Ok(true): sent; Ok(false): perhaps sent (the connection broke); Err: not sent
         let sent: Result<bool, String> = match crossref::deposit(&client, &cfg, &batch_id, xml).await {
-            Ok(()) => Ok(true),
+            Ok(()) => {
+                note_login_ok(state);
+                Ok(true)
+            }
             Err(e) if e.starts_with("network:") => {
                 error = Some(e);
                 Ok(false)
@@ -573,9 +611,19 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
                         break;
                     }
                     Ok(None) => {}
+                    // a refused login is not tried again and again while waiting
+                    Err(e) if crossref::is_login_refused(&e) => {
+                        note_refusal(state, &cfg);
+                        error = Some(e);
+                        break;
+                    }
                     Err(e) => error = Some(e),
                 }
             }
+        }
+        let refused = matches!(&sent, Err(e) if crossref::is_login_refused(e));
+        if refused {
+            note_refusal(state, &cfg);
         }
         let whole_batch = outcome.as_deref().and_then(crossref::batch_message);
 
@@ -641,6 +689,20 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
             report.add(c, &row);
             let _ = app.emit("doi", &row);
         }
+        // Crossref refused the login: send nothing more with it (the theses left are listed)
+        if refused {
+            for (c, doi) in &chosen[((n + 1) * BATCH).min(chosen.len())..] {
+                let mut row = Row { index: first, total, handle: c.handle.clone(), title: c.title.clone(), kind: "thesis".into(),
+                                    doi: Some(doi.clone()), status: "not_sent".into(),
+                                    detail: Some("not sent: Crossref refused the login (see above)".into()), ..Default::default() };
+                *counts.entry(row.status.clone()).or_default() += 1;
+                log(&mut row, c, doi, None);
+                report.add(c, &row);
+                let _ = app.emit("doi", &row);
+            }
+            let _ = app.emit("doi", &Row { status: "finished".into(), ..Default::default() });
+            return Ok(summary(counts, &report));
+        }
         if state.cancel_doi.load(Ordering::SeqCst) {
             // the batches not sent yet are listed at the top of the next round
             continue;
@@ -656,10 +718,22 @@ mod telemetry_tests {
     use super::*;
 
     #[test]
+    fn login_fingerprint_changes_with_login_or_password() {
+        let a = prefs::CrossrefPrefs { user: "me@x.org/r".into(), password: "one".into(), ..Default::default() };
+        let b = prefs::CrossrefPrefs { password: "two".into(), ..a.clone() };
+        let c = prefs::CrossrefPrefs { live: true, ..a.clone() };
+        assert_eq!(login_fingerprint(&a), login_fingerprint(&a.clone()));
+        assert_ne!(login_fingerprint(&a), login_fingerprint(&b));
+        assert_ne!(login_fingerprint(&a), login_fingerprint(&c));
+        assert!(crossref::is_login_refused("Crossref (test system) refused the login me@x.org/r (HTTP 401): check …"));
+        assert!(!crossref::is_login_refused("Crossref deposit: HTTP 500 oops"));
+    }
+
+    #[test]
     fn settings_without_password_and_failures_collected() {
         let cfg = prefs::CrossrefPrefs { live: false, prefix: " 10.71105".into(), stem: "dub".into(), user: "me@ub.edu.bi:ubrole".into(),
                                          password: "secret-123".into(), depositor_name: "Bibliothèque".into(), email: "lib@ub.edu.bi".into(),
-                                         institution: "Université du Burundi".into(), ..Default::default() };
+                                         institution: "Université du Burundi".into() };
         let s = settings_props(&cfg);
         let text = s.to_string();
         assert!(!text.contains("secret-123"), "the password must never be sent: {text}");

@@ -49,6 +49,9 @@ pub(crate) struct AppState {
     pub(crate) cancel_doi: Arc<AtomicBool>,
     /// the last DOI report written (for "Save report")
     last_report: std::sync::Mutex<Option<PathBuf>>,
+    /// Crossref refusals of the same login in a row: (a fingerprint of system, login and
+    /// password, kept in memory only; how many runs it was refused in). See doi.rs.
+    pub(crate) cr_refusals: std::sync::Mutex<(u64, u32)>,
     /// Some((installation id, language)) while "Enable telemetry" is ticked
     tele: std::sync::Mutex<Option<(String, String)>>,
     /// what the command line asked for (see `Startup`)
