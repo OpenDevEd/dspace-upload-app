@@ -53,7 +53,7 @@ pub(crate) struct AppState {
     /// password, kept in memory only; how many runs it was refused in). See doi.rs.
     pub(crate) cr_refusals: std::sync::Mutex<(u64, u32)>,
     /// Some((installation id, language)) while "Enable telemetry" is ticked
-    tele: std::sync::Mutex<Option<(String, String)>>,
+    pub(crate) tele: std::sync::Mutex<Option<(String, String)>>,
     /// what the command line asked for (see `Startup`)
     pub(crate) startup: Startup,
 }

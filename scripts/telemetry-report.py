@@ -90,6 +90,14 @@ def main():
           ["time (UTC)", "install", "version", "files", "uploaded", "failed", "error classes"])
     doi_runs(q, since)
 
+    print("\nCrossref as it happens (doi_started, doi_item), newest first")
+    table([[r[0], r[1], r[2], r[3], r[4], r[5], (r[6] or "")[:100]] for r in q(f"""
+              select formatDateTime(timestamp, '%Y-%m-%d %H:%i:%S'), left(distinct_id, 8), event,
+                     if(properties.live = true, 'live', 'test'), properties.handle, coalesce(properties.status, properties.run),
+                     coalesce(properties.detail, properties.doi)
+              from events where {since} and event in ('doi_started', 'doi_item') order by timestamp desc limit 30""")],
+          ["time (UTC)", "install", "event", "system", "handle", "status/run", "detail"])
+
 
 def doi_runs(q, since):
     print("\nCrossref runs (doi_check, doi_register): counts, settings (no password), failures")

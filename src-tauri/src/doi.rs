@@ -90,6 +90,27 @@ const HEADER: [&str; 24] = [
 struct Report {
     path: PathBuf,
     file: std::fs::File,
+    /// telemetry as the run goes (None: telemetry off): a doi_item event per row worth knowing
+    rt: Option<Realtime>,
+}
+
+/// Where and how a run's rows go to telemetry as they happen (not only in the summary at the end).
+struct Realtime {
+    install: String,
+    lang: String,
+    test: bool,
+    run: &'static str,
+    live: bool,
+    server: String,
+}
+
+/// Rows sent at once: for Register every outcome, for Check only what went wrong (a Check of
+/// the whole repository would otherwise send thousands of events).
+const REGISTER_ITEM_STATUSES: [&str; 8] = ["registered", "test_ok", "failed", "pending", "not_sent", "doi_conflict", "match", "possible"];
+
+fn realtime(state: &AppState, run: &'static str, live: bool, server: &str) -> Option<Realtime> {
+    let (install, lang) = state.tele.lock().ok().and_then(|t| t.clone())?;
+    Some(Realtime { install, lang, test: state.startup.test, run, live, server: server.to_string() })
 }
 
 /// For telemetry: the rows of the current Check or Register that went wrong (handle, DOI,
@@ -135,10 +156,25 @@ impl Report {
         let mut file = std::fs::File::create(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         // a BOM so that spreadsheet programs read the accents correctly
         let _ = writeln!(file, "\u{feff}{}", HEADER.join(","));
-        Ok(Report { path, file })
+        Ok(Report { path, file, rt: None })
     }
 
     fn add(&mut self, c: &Candidate, row: &Row) {
+        if let Some(rt) = &self.rt {
+            let send = if rt.run == "register" { REGISTER_ITEM_STATUSES.contains(&row.status.as_str()) } else { FAILURE_STATUSES.contains(&row.status.as_str()) };
+            if send {
+                let mut props = json!({
+                    "run": rt.run, "live": rt.live, "server": rt.server, "handle": c.handle,
+                    "title": c.title.chars().take(120).collect::<String>(), "kind": kind_name(&c.kind), "doi": row.doi,
+                    "status": row.status, "detail": row.detail.clone().unwrap_or_default().chars().take(300).collect::<String>(),
+                    "lang": rt.lang,
+                });
+                if rt.test {
+                    props["test"] = true.into();
+                }
+                crate::telemetry::send("doi_item", &rt.install, props);
+            }
+        }
         if FAILURE_STATUSES.contains(&row.status.as_str())
             && let Ok(mut f) = FAILURES.lock()
         {
@@ -207,6 +243,9 @@ pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope:
     let cfg = prefs::load(&app).crossref;
     failures_reset();
     let mut report = Report::new(&app, "check")?;
+    // telemetry as it goes: the start now, rows that went wrong as they come, a summary at the end
+    report.rt = realtime(&state, "check", cfg.live, &ds.base);
+    state.tsend("doi_started", json!({"run": "check", "kinds": kinds, "scope": scope, "server": ds.base, "crossref": settings_props(&cfg)}));
     *state.last_report.lock().map_err(|e| e.to_string())? = Some(report.path.clone());
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     let (mut page, mut index) = (0, 0);
@@ -403,6 +442,10 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
     *server = ds.base.clone();
     let client = crossref::client();
     let mut report = Report::new(app, if cfg.live { "register-live" } else { "register-test" })?;
+    // telemetry as it goes: the start now, each thesis's outcome as it comes, a summary at the end
+    report.rt = realtime(state, "register", cfg.live, &ds.base);
+    state.tsend("doi_started", json!({"run": "register", "live": cfg.live, "limit": limit, "scope": scope, "server": ds.base,
+                                      "crossref": settings_props(&cfg)}));
     *state.last_report.lock().map_err(|e| e.to_string())? = Some(report.path.clone());
     let summary = |counts: &BTreeMap<String, usize>, report: &Report| Summary { counts: counts.clone(), report: report.path.display().to_string() };
     let base = ds.base.clone();
