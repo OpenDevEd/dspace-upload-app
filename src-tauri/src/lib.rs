@@ -131,6 +131,8 @@ fn set_telemetry(state: State<'_, AppState>, enabled: bool, install: String, lan
     // switched off: one last event, so that silence means "off" and not "failing"
     let was_on = state.tele.lock().map(|t| t.is_some()).unwrap_or(false);
     if was_on && !enabled {
+        // what was waiting is not sent now that the person has said no; only this last event
+        telemetry::forget_queue();
         state.tsend("telemetry_off", json!({}));
     }
     if let Ok(mut t) = state.tele.lock() {
@@ -684,11 +686,6 @@ pub fn run() {
         .setup(move |app| {
             if let (true, Some(w)) = (test, app.get_webview_window("main")) {
                 let _ = w.set_title("DSpace Upload — TEST");
-            }
-            // events that could not be sent last time wait here (at most telemetry::KEEP)
-            if let Ok(dir) = app.path().app_data_dir() {
-                let _ = std::fs::create_dir_all(&dir);
-                telemetry::init(dir.join("telemetry-queue.json"));
             }
             Ok(())
         })

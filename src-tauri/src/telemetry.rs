@@ -4,31 +4,33 @@
 //! telemetry_off when the box is unticked. They carry personal data (email, file names,
 //! titles, folder paths, error messages); never the password or the files' contents.
 //!
-//! Sending never delays the app: each event joins a queue of at most [`KEEP`] events, kept
-//! in a file in the app's data folder, and is sent in the background with a 5-second
-//! timeout. An event that could not be sent (no network, a timeout, a server error) stays
-//! queued and is tried again with the next event, every minute while any are waiting, and
-//! at the next start; when an 11th arrives, the oldest is dropped. Each event carries the
-//! time it happened, so a late one is filed under the right time. See TELEMETRY.md.
+//! Sending never delays the app: each event is sent at once, in the background, with a
+//! 5-second timeout. Only an event that could not be sent (no network, a timeout, HTTP 408,
+//! 429 or a server error) is kept, in memory only (nothing is written to disk), in a queue of
+//! at most [`KEEP`]; the queue is tried again every minute and whenever an event gets through.
+//! When the queue is full the oldest is dropped, and the next event that is sent says so
+//! (`skipped_some_messages`, `skipped_messages`). Each event carries the time it happened and
+//! the time it was sent, so PostHog can file a late one, or one from a computer whose clock is
+//! wrong, at the right time. See TELEMETRY.md.
 
 use serde_json::{json, Value};
 use std::collections::VecDeque;
-use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Mutex, OnceLock};
 
-/// Events kept while they cannot be sent; older ones are dropped.
+/// Events kept, in memory, after they could not be sent; older ones are dropped.
 pub const KEEP: usize = 10;
 /// Wait before trying the queue again after a failure.
 const RETRY_SECS: u64 = 60;
 
-/// (sequence number, request body), oldest first
-static QUEUE: Mutex<VecDeque<(u64, Value)>> = Mutex::new(VecDeque::new());
-static SEQ: AtomicU64 = AtomicU64::new(0);
-static FILE: OnceLock<PathBuf> = OnceLock::new();
-/// one flush at a time, and at most one retry waiting
+/// events that could not be sent, oldest first (in memory only)
+static QUEUE: Mutex<VecDeque<Value>> = Mutex::new(VecDeque::new());
+/// how many failed events were dropped since an event last got through
+static SKIPPED: AtomicU64 = AtomicU64::new(0);
+/// one flush of the queue at a time, and at most one retry loop waiting
 static FLUSHING: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 static RETRY: AtomicBool = AtomicBool::new(false);
+static CLIENT: OnceLock<reqwest::Client> = OnceLock::new();
 
 const TOKEN: &str = env!("TELEMETRY_TOKEN");
 const HOST: &str = env!("TELEMETRY_HOST");
@@ -37,93 +39,102 @@ pub fn available() -> bool {
     !TOKEN.is_empty() && HOST.starts_with("https://")
 }
 
-/// Where the queue is kept (the app's data folder): events left from the last session are
-/// loaded, and sent. They were collected while telemetry was on, so they go out even if it
-/// is off now; that is how a final telemetry_off still arrives after the app was closed offline.
-pub fn init(file: PathBuf) {
-    if let Ok(text) = std::fs::read_to_string(&file)
-        && let Ok(Value::Array(saved)) = serde_json::from_str::<Value>(&text)
-        && let Ok(mut q) = QUEUE.lock()
-    {
-        for b in saved.into_iter().rev().take(KEEP).collect::<Vec<_>>().into_iter().rev() {
-            q.push_back((SEQ.fetch_add(1, Ordering::SeqCst), b));
-        }
-    }
-    let _ = FILE.set(file);
-    if QUEUE.lock().map(|q| !q.is_empty()).unwrap_or(false) {
-        kick();
-    }
-}
-
-/// Queue one event and send the queue in the background. `install` is the random installation id.
+/// Send one event in the background. `install` is the random installation id.
 pub fn send(event: &str, install: &str, props: Value) {
     if !available() || install.is_empty() {
         return;
     }
     let b = body(event, install, props);
-    if let Ok(mut q) = QUEUE.lock() {
-        push(&mut q, SEQ.fetch_add(1, Ordering::SeqCst), b);
-        save(&q);
-    }
-    kick();
-}
-
-/// Add to the queue, dropping the oldest beyond [`KEEP`].
-fn push(q: &mut VecDeque<(u64, Value)>, seq: u64, b: Value) {
-    q.push_back((seq, b));
-    while q.len() > KEEP {
-        q.pop_front();
-    }
-}
-
-fn save(q: &VecDeque<(u64, Value)>) {
-    if let Some(f) = FILE.get() {
-        let all: Vec<&Value> = q.iter().map(|(_, b)| b).collect();
-        if let Ok(text) = serde_json::to_string(&all) {
-            let tmp = f.with_extension("tmp");
-            if std::fs::write(&tmp, text).is_ok() {
-                let _ = std::fs::rename(&tmp, f);
-            }
-        }
-    }
-}
-
-/// Send the queue in the background; if an event could not be sent, try again every
-/// minute until the queue is empty (one such loop at a time).
-fn kick() {
-    tauri::async_runtime::spawn(async {
-        if !flush().await && !RETRY.swap(true, Ordering::SeqCst) {
-            loop {
-                tokio::time::sleep(std::time::Duration::from_secs(RETRY_SECS)).await;
-                if flush().await {
-                    break;
-                }
-            }
-            RETRY.store(false, Ordering::SeqCst);
+    tauri::async_runtime::spawn(async move {
+        if deliver(&b).await {
+            // the line works: try what is waiting
+            flush_soon();
+        } else {
+            keep(b);
+            flush_soon();
         }
     });
 }
 
-/// Send the queued events, oldest first, until one fails. True when nothing is left to
+/// Telemetry was switched off: forget what is waiting (it was not sent, and the person has
+/// now said no), so that only the telemetry_off event that follows can still go out.
+pub fn forget_queue() {
+    if let Ok(mut q) = QUEUE.lock() {
+        q.clear();
+    }
+    SKIPPED.store(0, Ordering::SeqCst);
+}
+
+/// Keep an event that could not be sent; beyond KEEP the oldest is dropped (and counted).
+fn keep(b: Value) {
+    if let Ok(mut q) = QUEUE.lock() {
+        push(&mut q, b);
+    }
+}
+
+fn push(q: &mut VecDeque<Value>, b: Value) {
+    q.push_back(b);
+    while q.len() > KEEP {
+        q.pop_front();
+        SKIPPED.fetch_add(1, Ordering::SeqCst);
+    }
+}
+
+/// Try the queue now; if something is still waiting afterwards, again every minute until
+/// it is empty (one such loop at a time).
+fn flush_soon() {
+    tauri::async_runtime::spawn(async {
+        if flush().await || RETRY.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        loop {
+            tokio::time::sleep(std::time::Duration::from_secs(RETRY_SECS)).await;
+            if flush().await {
+                break;
+            }
+        }
+        RETRY.store(false, Ordering::SeqCst);
+    });
+}
+
+/// Send the waiting events, oldest first, until one fails. True when nothing is left to
 /// retry (or another flush is already at it), false when an event could not be sent.
 async fn flush() -> bool {
     let Ok(_one) = FLUSHING.try_lock() else { return true };
     loop {
-        let Some((seq, b)) = QUEUE.lock().ok().and_then(|q| q.front().cloned()) else { return true };
-        let done = match post(&b).await {
-            Ok(st) => keep_trying(st).is_none(),
-            Err(_) => false,
-        };
-        if !done {
+        let Some(b) = QUEUE.lock().ok().and_then(|mut q| q.pop_front()) else { return true };
+        if !deliver(&b).await {
+            // back at the front, where it was (unless the queue was emptied meanwhile)
+            if let Ok(mut q) = QUEUE.lock() {
+                q.push_front(b);
+                while q.len() > KEEP {
+                    q.pop_front();
+                    SKIPPED.fetch_add(1, Ordering::SeqCst);
+                }
+            }
             return false;
         }
-        // sent (or refused for good): off the queue, unless a newer event pushed it out meanwhile
-        if let Ok(mut q) = QUEUE.lock() {
-            if q.front().is_some_and(|(s, _)| *s == seq) {
-                q.pop_front();
+    }
+}
+
+/// Send one event. True when it is done with: sent, or refused in a way that sending again
+/// cannot change (such as 400); false when it should be tried again later.
+async fn deliver(b: &Value) -> bool {
+    let skipped = SKIPPED.load(Ordering::SeqCst);
+    let mut b = b.clone();
+    if skipped > 0 {
+        b["properties"]["skipped_some_messages"] = true.into();
+        b["properties"]["skipped_messages"] = skipped.into();
+    }
+    match post(&b).await {
+        Ok(st) if keep_trying(st).is_none() => {
+            if skipped > 0 {
+                // reported: count afresh from here
+                let _ = SKIPPED.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |n| Some(n.saturating_sub(skipped)));
             }
-            save(&q);
+            true
         }
+        _ => false,
     }
 }
 
@@ -135,8 +146,14 @@ fn keep_trying(status: u16) -> Option<u16> {
 }
 
 async fn post(b: &Value) -> Result<u16, String> {
-    let client = reqwest::Client::builder().timeout(std::time::Duration::from_secs(5)).build().map_err(|e| e.to_string())?;
-    let r = client.post(format!("{HOST}/i/v0/e/")).json(b).send().await.map_err(|e| e.to_string())?;
+    let client = CLIENT.get_or_init(|| {
+        reqwest::Client::builder().timeout(std::time::Duration::from_secs(5)).build().unwrap_or_default()
+    });
+    // sent_at: when it was sent, beside timestamp (when it happened), so that PostHog can
+    // correct for a computer whose clock is wrong
+    let mut b = b.clone();
+    b["sent_at"] = chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Millis, true).into();
+    let r = client.post(format!("{HOST}/i/v0/e/")).json(&b).send().await.map_err(|e| e.to_string())?;
     Ok(r.status().as_u16())
 }
 
@@ -183,19 +200,24 @@ pub fn error_class(e: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{error_class, keep_trying, push, KEEP};
+    use super::{error_class, forget_queue, keep_trying, push, KEEP, SKIPPED};
+    use std::sync::atomic::Ordering;
     use serde_json::json;
     use std::collections::VecDeque;
 
     #[test]
-    fn queue_keeps_the_newest() {
+    fn queue_keeps_the_newest_and_counts_the_dropped() {
+        let before = SKIPPED.load(Ordering::SeqCst);
         let mut q = VecDeque::new();
         for i in 0..15u64 {
-            push(&mut q, i, json!({"n": i}));
+            push(&mut q, json!({"n": i}));
         }
         assert_eq!(q.len(), KEEP);
-        assert_eq!(q.front().map(|(s, _)| *s), Some(5));
-        assert_eq!(q.back().map(|(s, _)| *s), Some(14));
+        assert_eq!(q.front().map(|b| b["n"].as_u64()), Some(Some(5)));
+        assert_eq!(q.back().map(|b| b["n"].as_u64()), Some(Some(14)));
+        assert_eq!(SKIPPED.load(Ordering::SeqCst) - before, 5);
+        forget_queue();
+        assert_eq!(SKIPPED.load(Ordering::SeqCst), 0);
     }
 
     #[test]
