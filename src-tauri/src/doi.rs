@@ -92,6 +92,43 @@ struct Report {
     file: std::fs::File,
 }
 
+/// For telemetry: the rows of the current Check or Register that went wrong (handle, DOI,
+/// status, message), up to FAILURES_MAX, and how many of each kind. One DOI run at a time
+/// (the ds_doi lock), so one list will do.
+static FAILURES: std::sync::Mutex<Vec<serde_json::Value>> = std::sync::Mutex::new(Vec::new());
+const FAILURES_MAX: usize = 50;
+const FAILURE_STATUSES: [&str; 5] = ["failed", "lookup_failed", "doi_conflict", "pending", "not_sent"];
+
+fn failures_reset() {
+    if let Ok(mut f) = FAILURES.lock() {
+        f.clear();
+    }
+}
+
+/// The failures for the telemetry event: the first FAILURES_MAX rows, and the classes of all.
+fn failures_props(props: &mut serde_json::Value) {
+    let Ok(f) = FAILURES.lock() else { return };
+    if f.is_empty() {
+        return;
+    }
+    let mut classes: BTreeMap<String, usize> = BTreeMap::new();
+    for r in f.iter() {
+        *classes.entry(r["class"].as_str().unwrap_or("other").to_string()).or_default() += 1;
+    }
+    props["failures"] = serde_json::Value::Array(f.iter().take(FAILURES_MAX).cloned().collect());
+    props["failure_classes"] = json!(classes);
+}
+
+/// The Crossref settings, for telemetry: everything but the password, so that a problem
+/// with the login, prefix or depositor can be seen from here.
+fn settings_props(cfg: &prefs::CrossrefPrefs) -> serde_json::Value {
+    json!({
+        "live": cfg.live, "prefix": cfg.prefix.trim(), "stem": cfg.stem.trim(), "user": cfg.user.trim(),
+        "login_id": crossref::login_id(cfg), "depositor_name": cfg.depositor_name.trim(), "email": cfg.email.trim(),
+        "institution": cfg.institution.trim(), "password_set": !cfg.password.is_empty(),
+    })
+}
+
 impl Report {
     fn new(app: &tauri::AppHandle, what: &str) -> Result<Report, String> {
         let path = prefs::data_dir(app, "doi-reports")?.join(format!("{what}-{}.csv", Local::now().format("%Y%m%d-%H%M%S")));
@@ -102,6 +139,13 @@ impl Report {
     }
 
     fn add(&mut self, c: &Candidate, row: &Row) {
+        if FAILURE_STATUSES.contains(&row.status.as_str())
+            && let Ok(mut f) = FAILURES.lock()
+        {
+            let detail: String = row.detail.clone().unwrap_or_default().chars().take(300).collect();
+            f.push(json!({"handle": c.handle, "doi": row.doi, "status": row.status,
+                          "class": crate::telemetry::error_class(&detail), "detail": detail}));
+        }
         let f = row.found.clone().unwrap_or_default();
         let line = csv(&[
             c.handle.clone(), c.uri.clone(), kind_name(&c.kind).into(), c.dc_type.clone().unwrap_or_default(), c.title.clone(),
@@ -161,6 +205,7 @@ pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope:
     let ds = guard.as_mut().ok_or("not logged in")?;
     let client = crossref::client();
     let cfg = prefs::load(&app).crossref;
+    failures_reset();
     let mut report = Report::new(&app, "check")?;
     *state.last_report.lock().map_err(|e| e.to_string())? = Some(report.path.clone());
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
@@ -254,8 +299,9 @@ pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope:
     }
     .await;
     let _ = app.emit("doi", &Row { status: if cancelled { "cancelled" } else { "finished" }.into(), ..Default::default() });
-    let mut props = json!({"kinds": kinds, "cancelled": cancelled, "counts": counts});
+    let mut props = json!({"kinds": kinds, "cancelled": cancelled, "counts": counts, "crossref": settings_props(&cfg)});
     props["server"] = ds.base.clone().into();
+    failures_props(&mut props);
     if let Err(e) = &res {
         props["error"] = e.chars().take(300).collect::<String>().into();
     }
@@ -285,10 +331,15 @@ pub async fn doi_register(app: tauri::AppHandle, state: State<'_, AppState>, sco
                           live: bool) -> Result<Summary, String> {
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     let mut server = String::new();
+    failures_reset();
     let res = run_register(&app, &state, scope, limit, live, &mut counts, &mut server).await;
-    // a telemetry event for every run, also when it was stopped or failed
-    let mut props = json!({"live": live, "limit": limit, "counts": counts, "cancelled": state.cancel_doi.load(Ordering::SeqCst)});
+    // a telemetry event for every run, also when it was stopped or failed: the counts, the
+    // Crossref settings (not the password) and the theses that failed, with Crossref's message
+    let cfg = prefs::load(&app).crossref;
+    let mut props = json!({"live": live, "limit": limit, "counts": counts, "cancelled": state.cancel_doi.load(Ordering::SeqCst),
+                           "crossref": settings_props(&cfg)});
     props["server"] = server.into();
+    failures_props(&mut props);
     if let Err(e) = &res {
         props["error"] = e.chars().take(300).collect::<String>().into();
     }
@@ -598,4 +649,36 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
     let cancelled = state.cancel_doi.load(Ordering::SeqCst);
     let _ = app.emit("doi", &Row { status: if cancelled { "cancelled" } else { "finished" }.into(), ..Default::default() });
     Ok(summary(counts, &report))
+}
+
+#[cfg(test)]
+mod telemetry_tests {
+    use super::*;
+
+    #[test]
+    fn settings_without_password_and_failures_collected() {
+        let cfg = prefs::CrossrefPrefs { live: false, prefix: " 10.71105".into(), stem: "dub".into(), user: "me@ub.edu.bi:ubrole".into(),
+                                         password: "secret-123".into(), depositor_name: "Bibliothèque".into(), email: "lib@ub.edu.bi".into(),
+                                         institution: "Université du Burundi".into(), ..Default::default() };
+        let s = settings_props(&cfg);
+        let text = s.to_string();
+        assert!(!text.contains("secret-123"), "the password must never be sent: {text}");
+        assert_eq!(s["prefix"], "10.71105");
+        assert_eq!(s["login_id"], "me@ub.edu.bi/ubrole");
+        assert_eq!(s["password_set"], true);
+
+        failures_reset();
+        if let Ok(mut f) = FAILURES.lock() {
+            f.push(json!({"handle": "h/1", "class": "HTTP 401", "detail": "Crossref deposit: HTTP 401 login refused"}));
+            f.push(json!({"handle": "h/2", "class": "HTTP 401", "detail": "Crossref deposit: HTTP 401 login refused"}));
+        }
+        let mut props = json!({});
+        failures_props(&mut props);
+        assert_eq!(props["failures"].as_array().unwrap().len(), 2);
+        assert_eq!(props["failure_classes"]["HTTP 401"], 2);
+        failures_reset();
+        let mut empty = json!({});
+        failures_props(&mut empty);
+        assert!(empty.get("failures").is_none());
+    }
 }

@@ -88,6 +88,26 @@ def main():
                        properties.files, properties.submitted, properties.errors, properties.error_classes
                 from events where {since} and event = 'run_finished' order by timestamp desc limit 20"""),
           ["time (UTC)", "install", "version", "files", "uploaded", "failed", "error classes"])
+    doi_runs(q, since)
+
+
+def doi_runs(q, since):
+    print("\nCrossref runs (doi_check, doi_register): counts, settings (no password), failures")
+    for t, inst, ev, props in q(f"""select formatDateTime(timestamp, '%Y-%m-%d %H:%i'), left(distinct_id, 8), event, properties
+                                     from events where {since} and event in ('doi_check', 'doi_register')
+                                     order by timestamp desc limit 15"""):
+        p = json.loads(props) if isinstance(props, str) else props
+        cr = p.get("crossref") or {}
+        print(f"{t}  {inst}  {ev}  {'live' if p.get('live') or cr.get('live') else 'test'}  limit={p.get('limit', '')}  {json.dumps(p.get('counts', {}))}")
+        if cr:
+            print(f"    settings: prefix={cr.get('prefix')} stem={cr.get('stem')} login={cr.get('login_id')} password_set={cr.get('password_set')}"
+                  f" depositor={cr.get('depositor_name')} <{cr.get('email')}> institution={cr.get('institution')}")
+        if p.get("error"):
+            print(f"    run error: {p['error']}")
+        if p.get("failure_classes"):
+            print(f"    failure classes: {json.dumps(p['failure_classes'])}")
+        for f in (p.get("failures") or [])[:5]:
+            print(f"    {f.get('handle')}  {f.get('doi') or ''}  {f.get('status')}: {f.get('detail')}")
 
 
 if __name__ == "__main__":
