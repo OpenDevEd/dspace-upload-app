@@ -33,3 +33,4 @@ tmp/
 # Quarto render caches
 .quarto/
 emails/
+.terminal-wrapper-logs/
