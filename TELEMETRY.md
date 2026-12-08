@@ -9,6 +9,7 @@ Every event also carries the app's version and the interface language; in a test
 | Event | When | Properties |
 |---|---|---|
 | `app_started` | the app starts, or the person agrees | language |
+| `telemetry_off` | the person unticks *Enable telemetry* (only if it was ticked) | language. The last event from that installation until telemetry is ticked again, so silence can be told apart from sending that fails |
 | `login` | each login attempt | server, email, success, number of collections; on failure the error class and message. **Never the password.** |
 | `file` | each file, after each attempt | the ledger entry: file path within the folder, size, modification time, title, server, collection, status, handle, item and bitstream ids, checksum, seconds, attempts, pass; for PDFs the embedded Subject, Keywords and year; fields the form had no place for; the error message. **Never the file's contents.** |
 | `doi_started` | the start of a Check or Register, at once | Check or Register, test or live, the limit, the collection, the server, and the Crossref settings (never the password) |
@@ -18,7 +19,7 @@ Every event also carries the app's version and the interface language; in a test
 
 Every event also carries the app version, the operating system and a random installation id (`distinct_id`; a UUID made on first start, kept in `localStorage`). Events are anonymous in PostHog's sense: `$process_person_profile: false` (no person profiles) and `$geoip_disable: true` (no location lookup from the IP address). To keep IP addresses out entirely, also turn on *Discard client IP data* in the PostHog project settings.
 
-Sending is fire-and-forget (`src-tauri/src/telemetry.rs`): a 5-second timeout, failures ignored, nothing queued, and it never delays an upload.
+Sending never delays an upload (`src-tauri/src/telemetry.rs`). Each event joins a queue of at most 10 events, kept in `telemetry-queue.json` in the app's data folder, and is sent in the background with a 5-second timeout. An event that cannot be sent (no network, a timeout, HTTP 408, 429 or a server error) stays queued and is tried again with the next event, every minute while any are waiting, and at the next start; when an 11th event arrives, the oldest is dropped. An event PostHog refuses for good (another 4xx) is dropped. Each event carries the time it happened (`timestamp`), so one sent late is filed under the right time. Events queued while telemetry was on are still sent after it is turned off (that is how `telemetry_off` arrives after the app was closed offline); nothing new is queued while it is off.
 
 ## Configuration
 

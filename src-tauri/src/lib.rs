@@ -128,6 +128,11 @@ impl AppState {
 /// whenever they change; `started` sends the app_started event.
 #[tauri::command]
 fn set_telemetry(state: State<'_, AppState>, enabled: bool, install: String, lang: String, started: bool) {
+    // switched off: one last event, so that silence means "off" and not "failing"
+    let was_on = state.tele.lock().map(|t| t.is_some()).unwrap_or(false);
+    if was_on && !enabled {
+        state.tsend("telemetry_off", json!({}));
+    }
     if let Ok(mut t) = state.tele.lock() {
         *t = enabled.then_some((install, lang));
     }
@@ -679,6 +684,11 @@ pub fn run() {
         .setup(move |app| {
             if let (true, Some(w)) = (test, app.get_webview_window("main")) {
                 let _ = w.set_title("DSpace Upload — TEST");
+            }
+            // events that could not be sent last time wait here (at most telemetry::KEEP)
+            if let Ok(dir) = app.path().app_data_dir() {
+                let _ = std::fs::create_dir_all(&dir);
+                telemetry::init(dir.join("telemetry-queue.json"));
             }
             Ok(())
         })
