@@ -694,29 +694,15 @@ fn search_wait(n: u32, retry_after: Option<u64>) -> u64 {
     retry_after.unwrap_or(5u64 << (n.saturating_sub(1)).min(5)).min(120)
 }
 
-/// Search Crossref for the item; the best match, if any is close enough. `mailto` (the
-/// depositor's email from the Crossref settings) puts the searches in Crossref's "polite"
-/// pool, which has higher and steadier limits than anonymous use.
-pub async fn lookup(client: &reqwest::Client, c: &Candidate, mailto: Option<&str>) -> Result<Option<Found>, String> {
+/// A GET from Crossref's REST API, paced to the limit Crossref states and tried again after a
+/// refusal for speed, a server error, a network error or a timeout. None on 404 (no such work).
+async fn api_get(client: &reqwest::Client, url: &str, params: &[(&str, &str)], what: &str) -> Result<Option<Value>, String> {
     use std::sync::atomic::Ordering;
-    if c.title.trim().is_empty() {
-        return Ok(None);
-    }
-    let mut q = c.title.clone();
-    if let Some(a) = c.authors.first() {
-        q.push(' ');
-        q.push_str(&split_name(a).1);
-    }
-    let mut params = vec![("query.bibliographic", q.as_str()), ("rows", "5"),
-                          ("select", "DOI,title,author,issued,container-title,type,publisher,ISSN,volume,issue,page")];
-    if let Some(m) = mailto.map(str::trim).filter(|m| m.contains('@') && !m.contains(char::is_whitespace)) {
-        params.push(("mailto", m));
-    }
     let mut tries = 0;
     let r = loop {
         tries += 1;
         tokio::time::sleep(std::time::Duration::from_millis(PACE_MS.load(Ordering::SeqCst))).await;
-        let sent = client.get("https://api.crossref.org/works").query(&params).send().await;
+        let sent = client.get(url).query(params).send().await;
         if let Ok(r) = &sent {
             // keep under the limit Crossref states for this pool
             let h = |k: &str| r.headers().get(k).and_then(|v| v.to_str().ok()).map(str::to_string);
@@ -731,23 +717,96 @@ pub async fn lookup(client: &reqwest::Client, c: &Candidate, mailto: Option<&str
                 let _ = PACE_MS.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |p| Some((p * 9 / 10).max(floor)));
                 break r;
             }
+            Ok(r) if r.status().as_u16() == 404 => return Ok(None),
             Ok(r) => {
                 let st = r.status();
                 if st.as_u16() == 429 {
                     let _ = PACE_MS.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |p| Some((p.max(floor) * 2).min(PACE_MAX_MS)));
                 }
                 let ra = r.headers().get("retry-after").and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok());
-                (st.as_u16() == 429 || st.is_server_error(), ra, format!("Crossref search: HTTP {}", st.as_u16()))
+                (st.as_u16() == 429 || st.is_server_error(), ra, format!("{what}: HTTP {}", st.as_u16()))
             }
             // the connection failed or timed out: worth trying again
-            Err(e) => (true, None, format!("network: Crossref search: {e}")),
+            Err(e) => (true, None, format!("network: {what}: {e}")),
         };
         if !retry || tries >= SEARCH_TRIES {
             return Err(if tries > 1 { format!("{err} (after {tries} tries)") } else { err });
         }
         tokio::time::sleep(std::time::Duration::from_secs(search_wait(tries, retry_after))).await;
     };
-    let v: Value = r.json().await.map_err(|e| format!("Crossref search: {e}"))?;
+    r.json().await.map(Some).map_err(|e| format!("{what}: {e}"))
+}
+
+/// The polite-pool contact: the depositor email from the settings, if it looks like one.
+fn mailto_param(mailto: Option<&str>) -> Option<&str> {
+    mailto.map(str::trim).filter(|m| m.contains('@') && !m.contains(char::is_whitespace))
+}
+
+/// The record Crossref holds for a DOI (None if it has none), asked with the depositor email.
+pub async fn record(client: &reqwest::Client, doi: &str, mailto: Option<&str>) -> Result<Option<Value>, String> {
+    let mut params = vec![];
+    if let Some(m) = mailto_param(mailto) {
+        params.push(("mailto", m));
+    }
+    let url = format!("https://api.crossref.org/works/{}", doi.trim());
+    Ok(api_get(client, &url, &params, "Crossref record").await?.map(|v| v["message"].clone()))
+}
+
+/// Where Crossref's record for a thesis differs from DSpace, which counts as right: every
+/// author (given name and surname, in order), the title, the approval year, the landing
+/// page, and the abstract if DSpace has one. Only what this app deposits is compared. Empty
+/// when the record is up to date.
+pub fn outdated(c: &Candidate, w: &Value) -> Vec<String> {
+    let mut out = vec![];
+    let norm = |s: &str| norm_words(s).join(" ");
+    let theirs: Vec<(String, String)> = w["author"].as_array().map(|a| a.iter().map(|x| (s(&x["given"]), s(&x["family"]))).collect()).unwrap_or_default();
+    let ours: Vec<(String, String)> = c.authors.iter().map(|a| { let (g, f) = split_name(a); (g.unwrap_or_default(), f) }).collect();
+    if theirs.len() != ours.len() {
+        out.push(format!("authors: {} at Crossref, {} in DSpace", theirs.len(), ours.len()));
+    } else {
+        for (k, ((tg, tf), (og, of))) in theirs.iter().zip(&ours).enumerate() {
+            if norm(tf) != norm(of) || norm(tg) != norm(og) {
+                out.push(format!("author {}: \"{}, {}\" at Crossref, \"{}, {}\" in DSpace", k + 1, tf, tg, of, og));
+            }
+        }
+    }
+    let title = s(&w["title"]);
+    if norm(&title) != norm(&c.title) {
+        out.push(format!("title: \"{}\" at Crossref", cut(&title, 80)));
+    }
+    let year = w["approved"]["date-parts"][0][0].as_i64().or_else(|| w["issued"]["date-parts"][0][0].as_i64()).map(|y| y.to_string());
+    if year.is_some() && year != c.year {
+        out.push(format!("year: {} at Crossref, {} in DSpace", year.unwrap_or_default(), c.year.clone().unwrap_or_default()));
+    }
+    let url = s(&w["resource"]["primary"]["URL"]);
+    if !url.is_empty() && !c.uri.is_empty() && !same_page(&url, &c.uri) {
+        out.push(format!("landing page: {url} at Crossref"));
+    }
+    if c.abstract_.is_some() && w["abstract"].is_null() {
+        out.push("abstract: none at Crossref".into());
+    }
+    out
+}
+
+/// Search Crossref for the item; the best match, if any is close enough. `mailto` (the
+/// depositor's email from the Crossref settings) puts the searches in Crossref's "polite"
+/// pool, which has higher and steadier limits than anonymous use.
+pub async fn lookup(client: &reqwest::Client, c: &Candidate, mailto: Option<&str>) -> Result<Option<Found>, String> {
+    if c.title.trim().is_empty() {
+        return Ok(None);
+    }
+    let mut q = c.title.clone();
+    if let Some(a) = c.authors.first() {
+        q.push(' ');
+        q.push_str(&split_name(a).1);
+    }
+    let mut params = vec![("query.bibliographic", q.as_str()), ("rows", "5"),
+                          ("select", "DOI,title,author,issued,container-title,type,publisher,ISSN,volume,issue,page")];
+    if let Some(m) = mailto_param(mailto) {
+        params.push(("mailto", m));
+    }
+    let v = api_get(client, "https://api.crossref.org/works", &params, "Crossref search").await?
+        .ok_or_else(|| "Crossref search: HTTP 404".to_string())?;
     let mut best: Option<Found> = None;
     for w in v["message"]["items"].as_array().cloned().unwrap_or_default() {
         if let Some(f) = judge(c, &w) {
@@ -930,6 +989,30 @@ mod tests {
         assert!(!p.crossref.live);
         let p: crate::prefs::Prefs = serde_json::from_str("{}").unwrap();
         assert!(!p.crossref.live);
+    }
+
+    #[test]
+    fn outdated_records() {
+        let mut i = item();
+        i["metadata"]["dc.description.abstract"] = json!([{"value": "Résumé"}]);
+        let c = candidate(&i);
+        let full = json!({"title": ["Proposition de la gestion du serveur D.H.C.P"],
+            "author": [{"given": "Pierre Claver", "family": "Niyonizigiye"}, {"given": "Moïse", "family": "Ndayihimbaze"}],
+            "approved": {"date-parts": [[2009]]}, "abstract": "<jats:p>Résumé</jats:p>",
+            "resource": {"primary": {"URL": "https://repository.ub.edu.bi/handle/123456789/1095"}}});
+        assert!(outdated(&c, &full).is_empty(), "{:?}", outdated(&c, &full));
+        // only the first author went to Crossref, and no abstract
+        let mut first_only = full.clone();
+        first_only["author"] = json!([{"given": "Pierre Claver", "family": "Niyonizigiye"}]);
+        first_only["abstract"] = serde_json::Value::Null;
+        let why = outdated(&c, &first_only);
+        assert_eq!(why, vec!["authors: 1 at Crossref, 2 in DSpace", "abstract: none at Crossref"]);
+        let mut other = full.clone();
+        other["author"][1]["family"] = json!("Ndayihimbaze-X");
+        other["approved"] = json!({"date-parts": [[2010]]});
+        let why = outdated(&c, &other);
+        assert_eq!(why.len(), 2, "{why:?}");
+        assert!(why[0].starts_with("author 2:") && why[1].starts_with("year: 2010"));
     }
 
     #[test]

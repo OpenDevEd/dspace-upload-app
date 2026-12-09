@@ -106,6 +106,8 @@
       st_test_ok: "accepted by the test system",
       st_failed: "failed",
       st_pending: "Crossref has not finished",
+      updateExisting: "Check existing records and update them if needed", st_updated: "Crossref record updated", st_outdated: "Crossref record out of date",
+      iUpdateExisting: "For theses that already have a DOI under your prefix, the app compares the record at Crossref with DSpace (authors, title, year, landing page, abstract). DSpace counts as right: Check reports a record that differs, and Register on the live system sends it again, updating it. Ticked at every start.",
       regLimit: "Theses to register, at most",
       checkNote: "Check: nothing is changed, in Crossref or in DSpace.",
       registerOn: "Register on",
@@ -227,6 +229,8 @@
       st_test_ok: "accepté par le système de test",
       st_failed: "échec",
       st_pending: "Crossref n’a pas terminé",
+      updateExisting: "Vérifier les notices existantes et les mettre à jour si nécessaire", st_updated: "notice Crossref mise à jour", st_outdated: "notice Crossref à mettre à jour",
+      iUpdateExisting: "Pour les thèses qui ont déjà un DOI sous votre préfixe, l’application compare la notice de Crossref avec DSpace (auteurs, titre, année, page d’accueil, résumé). DSpace fait foi : Vérifier signale une notice qui diffère, et Enregistrer sur le système réel la renvoie pour la mettre à jour. Cochée à chaque démarrage.",
       regLimit: "Thèses à enregistrer, au plus",
       checkNote: "Vérifier : rien n’est modifié, ni dans Crossref ni dans DSpace.",
       registerOn: "Enregistrer sur",
@@ -348,6 +352,8 @@
       st_test_ok: "aceptado por el sistema de prueba",
       st_failed: "falló",
       st_pending: "Crossref no ha terminado",
+      updateExisting: "Comprobar los registros existentes y actualizarlos si es necesario", st_updated: "registro de Crossref actualizado", st_outdated: "registro de Crossref desactualizado",
+      iUpdateExisting: "Para las tesis que ya tienen un DOI con su prefijo, la aplicación compara el registro de Crossref con DSpace (autores, título, año, página de destino, resumen). DSpace es la referencia: Comprobar señala un registro que difiere y Registrar en el sistema real lo vuelve a enviar para actualizarlo. Marcada en cada inicio.",
       regLimit: "Tesis que registrar, como máximo",
       checkNote: "Comprobar: no se cambia nada, ni en Crossref ni en DSpace.",
       registerOn: "Registrar en",
@@ -469,6 +475,8 @@
       st_test_ok: "aceite pelo sistema de teste",
       st_failed: "falhou",
       st_pending: "o Crossref não terminou",
+      updateExisting: "Verificar os registos existentes e atualizá-los se necessário", st_updated: "registo Crossref atualizado", st_outdated: "registo Crossref desatualizado",
+      iUpdateExisting: "Para as teses que já têm um DOI com o seu prefixo, a aplicação compara o registo do Crossref com o DSpace (autores, título, ano, página de destino, resumo). O DSpace é a referência: Verificar assinala um registo diferente e Registar no sistema real volta a enviá-lo para o atualizar. Marcada em cada arranque.",
       regLimit: "Teses a registar, no máximo",
       checkNote: "Verificar: nada é alterado, nem no Crossref nem no DSpace.",
       registerOn: "Registar em",
@@ -590,6 +598,8 @@
       st_test_ok: "imekubaliwa na mfumo wa majaribio",
       st_failed: "imeshindwa",
       st_pending: "Crossref haijamaliza",
+      updateExisting: "Hakiki rekodi zilizopo na uzisasishe ikihitajika", st_updated: "rekodi ya Crossref imesasishwa", st_outdated: "rekodi ya Crossref imepitwa na wakati",
+      iUpdateExisting: "Kwa tasnifu ambazo tayari zina DOI chini ya kiambishi chako, programu hulinganisha rekodi ya Crossref na DSpace (waandishi, kichwa, mwaka, ukurasa wa kutua, muhtasari). DSpace ndiyo sahihi: Hakiki huonyesha rekodi inayotofautiana, na Sajili kwenye mfumo halisi huituma tena ili kuisasisha. Imewekwa alama kila programu inapoanza.",
       regLimit: "Tasnifu za kusajili, kwa kiwango cha juu",
       checkNote: "Hakiki: hakuna kinachobadilishwa, wala kwenye Crossref wala kwenye DSpace.",
       registerOn: "Sajili kwenye",
@@ -711,6 +721,8 @@
       st_test_ok: "قبِله نظام الاختبار",
       st_failed: "فشل",
       st_pending: "لم ينتهِ Crossref بعد",
+      updateExisting: "التحقق من السجلات الموجودة وتحديثها عند الحاجة", st_updated: "تم تحديث سجل Crossref", st_outdated: "سجل Crossref قديم",
+      iUpdateExisting: "بالنسبة للأطروحات التي لها معرّف DOI ضمن بادئتك، يقارن التطبيق سجل Crossref بسجل DSpace (المؤلفون والعنوان والسنة وصفحة الوصول والملخص). يُعتمد DSpace مرجعًا: يُظهر التحقق السجلّ المختلف، ويعيد التسجيل على النظام الفعلي إرساله لتحديثه. محدّد عند كل تشغيل.",
       regLimit: "عدد الأطروحات المراد تسجيلها، بحدّ أقصى",
       checkNote: "تحقّق: لا يتغيّر شيء، لا في Crossref ولا في DSpace.",
       registerOn: "التسجيل على",
@@ -1039,6 +1051,9 @@
   let doiScope = $state("");
   let doiKinds = $state("all");
   let doiLimit = $state(20);
+  // "Check existing records and update them if needed": ticked at every start; unticking it is
+  // not remembered
+  let doiUpdate = $state(true);
   let doiRunning = $state(false);
   let doiRows = $state<DoiRow[]>([]);
   let doiCurrent = $state<DoiRow | null>(null);
@@ -1047,7 +1062,7 @@
   // what the shown results are from: a Check, or a Register on the test or live system
   let doiAction = $state<{ kind: "check" | "register"; live: boolean } | null>(null);
   const ITEM_STATUS = ["has_doi", "match", "possible", "none", "ready", "not_ready", "unsupported", "uncatalogued", "unknown_type", "lookup_failed",
-                       "registered", "test_ok", "failed", "pending", "doi_not_registered", "doi_conflict", "not_sent"];
+                       "registered", "updated", "outdated", "test_ok", "failed", "pending", "doi_not_registered", "doi_conflict", "not_sent"];
   const stLabel = (st: string) => (t as Record<string, unknown>)["st_" + st] as string ?? st;
   // a personal Crossref login needs its role: email/role (email:role is accepted too)
   let crUserBad = $derived.by(() => {
@@ -1096,8 +1111,8 @@
       doiAction = { kind, live: cr.live };
       const scope = doiScope || null;
       const res = kind === "check"
-        ? await invoke<{ counts: Record<string, number>; report: string }>("doi_check", { scope, kinds: doiKinds })
-        : await invoke<{ counts: Record<string, number>; report: string }>("doi_register", { scope, limit: Math.max(1, Math.floor(Number(doiLimit) || 1)), live: cr.live });
+        ? await invoke<{ counts: Record<string, number>; report: string }>("doi_check", { scope, kinds: doiKinds, updateExisting: doiUpdate })
+        : await invoke<{ counts: Record<string, number>; report: string }>("doi_register", { scope, limit: Math.max(1, Math.floor(Number(doiLimit) || 1)), live: cr.live, updateExisting: doiUpdate });
       doiCounts = res.counts;
       doiReport = res.report;
     } catch (err) {
@@ -1391,6 +1406,7 @@
           <option value="theses">{t.kTheses}</option>
         </select>
       </label>
+      <label class="check"><input type="checkbox" bind:checked={doiUpdate} disabled={doiRunning} /> {t.updateExisting} {@render info(t.iUpdateExisting)}</label>
       {#if !doiRunning}
         <div class="row wrap">
           <button onclick={() => doiRun("check")}>{t.check}</button>
@@ -1521,7 +1537,8 @@
   .wrap { flex-wrap: wrap; }
   input.num { width: 5em; }
   .chip { display: inline-block; background: #eef0f3; border-radius: 10px; padding: 1px 8px; margin: 2px 2px 2px 0; font-size: 13px; }
-  .chip.registered, .chip.test_ok, .chip.ready { background: #e3f4e8; }
+  .chip.registered, .chip.updated, .chip.test_ok, .chip.ready { background: #e3f4e8; }
+  .chip.outdated { background: #fff3d6; }
   .chip.failed, .chip.lookup_failed, .chip.doi_not_registered, .chip.doi_conflict { background: #fde7e5; }
   .chip.match, .chip.possible { background: #fff3d6; }
   .check { display: inline-flex; gap: 6px; align-items: center; font-weight: normal; }

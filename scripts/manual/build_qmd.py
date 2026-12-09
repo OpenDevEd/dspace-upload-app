@@ -304,6 +304,8 @@ A(par("""
 - **already has a DOI.**
 
 **Save report (CSV)** saves the full list as a spreadsheet file.
+
+**Check existing records and update them if needed** is ticked every time the app starts. For theses that already have a DOI under your prefix, the app then compares the record at Crossref with DSpace (every author, the title, the year, the landing page and the abstract). DSpace counts as right: Check lists a record that differs as *Crossref record out of date*, with what differs, and Register on the live system sends it again with the same DOI, updating it (*Crossref record updated*). This puts right records deposited before the metadata in DSpace was corrected, for example with only the first author.
 """, """
 **Vérifier** ne modifie rien, ni dans Crossref ni dans DSpace. Choisissez la collection (ou tout le dépôt) et les éléments (tous, articles seulement, ou thèses et mémoires seulement), puis cliquez sur **Vérifier**. Pour chaque élément sans DOI dans DSpace, l’application cherche dans Crossref par titre et premier auteur, et indique ce qu’elle trouve :
 
@@ -315,6 +317,8 @@ A(par("""
 - **a déjà un DOI.**
 
 **Enregistrer le rapport (CSV)** enregistre la liste complète dans un fichier de tableur.
+
+**Vérifier les notices existantes et les mettre à jour si nécessaire** est cochée à chaque démarrage de l’application. Pour les thèses qui ont déjà un DOI sous votre préfixe, l’application compare alors la notice de Crossref avec DSpace (chaque auteur, le titre, l’année, la page d’accueil et le résumé). DSpace fait foi : Vérifier signale une notice qui diffère comme *notice Crossref à mettre à jour*, avec ce qui diffère, et Enregistrer sur le système réel la renvoie avec le même DOI pour la mettre à jour (*notice Crossref mise à jour*). Cela corrige les notices déposées avant la correction des métadonnées dans DSpace, par exemple avec le seul premier auteur.
 """))
 A(fig("08-crossref-check", "The results of a Check of a collection.", "Les résultats d’une vérification d’une collection."))
 A(h(2, "Register", "Enregistrer des DOI"))
