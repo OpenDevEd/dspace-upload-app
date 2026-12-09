@@ -1,7 +1,7 @@
-# DSpace Upload: changes from 2 to 8 December 2026
+# DSpace Upload: changes from 2 to 9 December 2026
 
 - **App:** DSpace Upload, <https://github.com/OpenDevEd/dspace-upload-app>
-- **Current version:** 0.4.8 (released 8 December 2026)
+- **Current version:** 0.4.9 (released 9 December 2026)
 - **Written:** 9 December 2026
 
 DSpace Upload started on 2 December as a small desktop app that uploads every file in a folder to a DSpace collection with minimal metadata, so that the Université du Burundi’s scans are safe in its repository before anyone catalogues them. Over the week it gained a second purpose: registering Crossref DOIs for theses through the DSpace REST API, with no change to the DSpace server. This summary lists the changes to the app by area, then how it has been used at the Université du Burundi so far, and the points still open.
@@ -20,13 +20,14 @@ DSpace Upload started on 2 December as a small desktop app that uploads every fi
 | 0.4.6 | 7 Dec | Version tag in the description (`DSU0.4.6`); 24-hour times |
 | 0.4.7 | 8 Dec | Crossref telemetry with settings and errors, as it happens; refused logins not retried |
 | 0.4.8 | 8 Dec | Telemetry sent at once, failures retried in memory |
+| 0.4.9 | 9 Dec | Crossref searches in the “polite” pool, paced to Crossref’s stated limit, retried after network errors |
 
 Every release is built for Windows and Linux by GitHub Actions, signed for the updater, and carries the user manual as a PDF.
 
 ## Uploading
 
 - **Folder to collection:** every PDF in a folder and its subfolders becomes one item. With *PDF extension only* (on by default) only `.pdf` files are taken; hidden and system files are always skipped.
-- **Metadata at upload:** the title is the file name; the description gives the file’s modification time, its path within the folder (`Source file:`), and the app’s version (`DSU0.4.8`). For PDFs, the year the scanning team typed into *Subject* becomes `dc.date.issued` (the later year of an academic year such as 2014–2015) and the faculty in *Keywords* becomes `dc.subject`; both are also kept, as typed, in the description. This matters because DSpace rewrites PDFs on download (it adds a cover page) and drops these properties.
+- **Metadata at upload:** the title is the file name; the description gives the file’s modification time, its path within the folder (`Source file:`), and the app’s version (`DSU0.4.9`). For PDFs, the year the scanning team typed into *Subject* becomes `dc.date.issued` (the later year of an academic year such as 2014–2015) and the faculty in *Keywords* becomes `dc.subject`; both are also kept, as typed, in the description. This matters because DSpace rewrites PDFs on download (it adds a cover page) and drops these properties.
 - **Two routes:** site administrators create items directly; other accounts go through DSpace’s submission form, with placeholders (`2211`, `Other`) where the form requires a date or type the file does not give.
 - **Duplicates and repairs:** before uploading, the app reads the collection. A file already there is skipped; an item left without its file by an interrupted upload gets its file; a file changed since its upload is reported, not replaced.
 - **Failures:** temporary errors are retried after 15 s, 1 min and 3 min, then once more at the end of the run. A file over the server’s size limit is reported as “too large for the repository’s web server”, with its size and what the administrator can change.
@@ -41,6 +42,7 @@ Every release is built for Windows and Linux by GitHub Actions, signed for the u
 - **DOIs:** of the form `10.71105/dub.<handle number>`, so registering an item again updates its record and never creates a second DOI.
 - **Check** (changes nothing): for each item without a DOI, a search of Crossref by title and first author, reporting found, possibly found or not found, whether a thesis is ready for a DOI, and why not. Items uploaded but not catalogued yet are listed as such. A report can be saved as CSV.
 - **Register:** DOIs for public theses with a title, a person as author, a real year and a handle, that Crossref does not already seem to know; at most the number given per run, sent in batches of 20 as `dissertation` records. On the live system, each DOI Crossref accepts is written to the item in DSpace (`dc.identifier.doi`, `https://doi.org/…`); on the test system DSpace is never changed. Before sending, the app checks at doi.org whether a DOI is already registered, so an interrupted run is completed rather than repeated, and a DOI pointing to another page is reported as a conflict.
+- **Searching Crossref:** searches send the depositor email (`mailto`), which puts them in Crossref’s “polite” pool (3 requests a second rather than 1); the app keeps under the limit Crossref states in each answer, slows down if Crossref still says “too many requests”, and tries a failed search up to 6 times. A thesis whose search still fails is skipped, not registered, and tried again by the next Register.
 - **Refused logins:** if Crossref refuses the login, the run sends nothing more; after three refused runs with the same login, Register does not start again until the login is changed.
 - **Records:** a ledger of registrations, and each batch sent to Crossref with Crossref’s answer, are kept in the app’s data folder.
 
@@ -70,12 +72,14 @@ Telemetry is opt-in: on first start the app asks, and sends nothing unless the p
 - **7 December:** Paul Gatavu uploaded a folder of 2,342 scans (9.3 GB) in about 6 hours: 2,317 uploaded, 8 already there, 13 refused. The 13 are all larger than 30 MiB (32 to 51 MB): the repository’s web server (nginx) accepts at most 30 MiB per request, well below DSpace’s own 512 MB.
 - **8 December, test system:** every Register run on Crossref’s test system failed. The live system accepted the same login at once, so the account probably has no access to the test system.
 - **8 December, live system:** 205 theses received DOIs (`10.71105/dub.…`), deposited at Crossref between 11:19 and 12:18 UTC and written to the items in DSpace; the ones checked resolve to the right pages. Telemetry shows the first 5; the run of 200 sent no summary, which the telemetry in 0.4.7 and 0.4.8 now covers as it happens.
+- **9 December, live system:** a Register with a limit of 2,000 (still on 0.4.6) registered 1,116 more theses between 09:00 and 10:49 UTC, so 1,322 public items now carry a `10.71105` DOI; those checked resolve to the right pages. The same run skipped 1,215 theses whose Crossref search failed, most likely because the app searched faster than the 1 request a second Crossref now allows anonymously; 0.4.9 fixes this. 1,930 theses were not ready for a DOI.
 - **Repository on 6 December:** 2,745 public items, 432 of them in a collection that is hidden from visitors (public items and files, but not reachable by browsing).
 
 ## Open points
 
 - **Upload limit:** the repository’s nginx needs `client_max_body_size 512m;` (or similar) for the 13 large scans, and any others over 30 MiB, to be uploaded.
-- **Cataloguing:** 163 theses were not ready for a DOI on 8 December (missing author, real year or type).
+- **Searches that failed:** the 1,215 theses skipped on 9 December are registered by the next Register, once the app is updated to 0.4.9.
+- **Cataloguing:** 1,930 theses were not ready for a DOI on 9 December (missing author, real year or type).
 - **Crossref test system:** access for the Université du Burundi’s account would have to be requested from Crossref, if testing there is wanted.
 - **Hidden collection:** the 432 public items in the hidden collection probably need moving into *Mémoires et Thèses*.
 - **Telemetry:** Paul’s installation reports only while *Activer la télémétrie* is ticked; with 0.4.8 his Crossref runs appear thesis by thesis.

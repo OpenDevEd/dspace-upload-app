@@ -669,8 +669,36 @@ pub fn same_page(url: &str, uri: &str) -> bool {
     !uri.trim().is_empty() && n(url) == n(uri)
 }
 
-/// Search Crossref for the item; the best match, if any is close enough.
-pub async fn lookup(client: &reqwest::Client, c: &Candidate) -> Result<Option<Found>, String> {
+/// Pause between Crossref searches, in milliseconds. Crossref says its limit in each answer
+/// (x-rate-limit-limit requests per x-rate-limit-interval; on 9 December 2026 1 per second
+/// anonymously, 3 per second with mailto), and the pause is kept a quarter above that
+/// (FLOOR_MS); it is doubled (up to 4 s) each time Crossref still answers "too many
+/// requests", and eased back to the floor while searches succeed.
+static PACE_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1250);
+static FLOOR_MS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1250);
+const PACE_MAX_MS: u64 = 4000;
+
+/// The pause that keeps a quarter under Crossref's stated limit, from its two headers.
+fn floor_from(limit: Option<u64>, interval: Option<&str>) -> Option<u64> {
+    let limit = limit.filter(|n| *n > 0)?;
+    let secs: u64 = interval?.trim().trim_end_matches('s').parse().ok()?;
+    Some((secs * 1000 * 5 / 4).div_ceil(limit).clamp(100, PACE_MAX_MS))
+}
+/// Tries per search: a refusal for speed (429), a server error, a network error or a timeout
+/// is tried again, after a growing wait (or Crossref's Retry-After).
+const SEARCH_TRIES: u32 = 6;
+
+/// Wait before try n (1, 2, …) of a search: Crossref's Retry-After if it gave one, else
+/// 5, 10, 20, 40, 80 seconds, never more than 2 minutes.
+fn search_wait(n: u32, retry_after: Option<u64>) -> u64 {
+    retry_after.unwrap_or(5u64 << (n.saturating_sub(1)).min(5)).min(120)
+}
+
+/// Search Crossref for the item; the best match, if any is close enough. `mailto` (the
+/// depositor's email from the Crossref settings) puts the searches in Crossref's "polite"
+/// pool, which has higher and steadier limits than anonymous use.
+pub async fn lookup(client: &reqwest::Client, c: &Candidate, mailto: Option<&str>) -> Result<Option<Found>, String> {
+    use std::sync::atomic::Ordering;
     if c.title.trim().is_empty() {
         return Ok(None);
     }
@@ -679,29 +707,45 @@ pub async fn lookup(client: &reqwest::Client, c: &Candidate) -> Result<Option<Fo
         q.push(' ');
         q.push_str(&split_name(a).1);
     }
-    // Crossref's public API limits how fast it may be asked: pace the requests, and when it
-    // answers 429 (too many requests) or 5xx, wait and try again
+    let mut params = vec![("query.bibliographic", q.as_str()), ("rows", "5"),
+                          ("select", "DOI,title,author,issued,container-title,type,publisher,ISSN,volume,issue,page")];
+    if let Some(m) = mailto.map(str::trim).filter(|m| m.contains('@') && !m.contains(char::is_whitespace)) {
+        params.push(("mailto", m));
+    }
     let mut tries = 0;
     let r = loop {
-        tokio::time::sleep(std::time::Duration::from_millis(250)).await;
-        let r = client
-            .get("https://api.crossref.org/works")
-            .query(&[("query.bibliographic", q.as_str()), ("rows", "5"),
-                     ("select", "DOI,title,author,issued,container-title,type,publisher,ISSN,volume,issue,page")])
-            .send()
-            .await
-            .map_err(|e| format!("network: Crossref search: {e}"))?;
-        let st = r.status();
-        if (st.as_u16() == 429 || st.is_server_error()) && tries < 4 {
-            tries += 1;
-            let wait = r.headers().get("retry-after").and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok()).unwrap_or(5 * tries);
-            tokio::time::sleep(std::time::Duration::from_secs(wait.min(60))).await;
-            continue;
+        tries += 1;
+        tokio::time::sleep(std::time::Duration::from_millis(PACE_MS.load(Ordering::SeqCst))).await;
+        let sent = client.get("https://api.crossref.org/works").query(&params).send().await;
+        if let Ok(r) = &sent {
+            // keep under the limit Crossref states for this pool
+            let h = |k: &str| r.headers().get(k).and_then(|v| v.to_str().ok()).map(str::to_string);
+            if let Some(f) = floor_from(h("x-rate-limit-limit").and_then(|v| v.parse().ok()), h("x-rate-limit-interval").as_deref()) {
+                FLOOR_MS.store(f, Ordering::SeqCst);
+            }
         }
-        if !st.is_success() {
-            return Err(format!("Crossref search: HTTP {}", st.as_u16()));
+        let floor = FLOOR_MS.load(Ordering::SeqCst);
+        let (retry, retry_after, err) = match sent {
+            Ok(r) if r.status().is_success() => {
+                // going well: ease the pause back towards the stated limit
+                let _ = PACE_MS.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |p| Some((p * 9 / 10).max(floor)));
+                break r;
+            }
+            Ok(r) => {
+                let st = r.status();
+                if st.as_u16() == 429 {
+                    let _ = PACE_MS.fetch_update(Ordering::SeqCst, Ordering::SeqCst, |p| Some((p.max(floor) * 2).min(PACE_MAX_MS)));
+                }
+                let ra = r.headers().get("retry-after").and_then(|v| v.to_str().ok()).and_then(|v| v.parse::<u64>().ok());
+                (st.as_u16() == 429 || st.is_server_error(), ra, format!("Crossref search: HTTP {}", st.as_u16()))
+            }
+            // the connection failed or timed out: worth trying again
+            Err(e) => (true, None, format!("network: Crossref search: {e}")),
+        };
+        if !retry || tries >= SEARCH_TRIES {
+            return Err(if tries > 1 { format!("{err} (after {tries} tries)") } else { err });
         }
-        break r;
+        tokio::time::sleep(std::time::Duration::from_secs(search_wait(tries, retry_after))).await;
     };
     let v: Value = r.json().await.map_err(|e| format!("Crossref search: {e}"))?;
     let mut best: Option<Found> = None;
@@ -886,6 +930,26 @@ mod tests {
         assert!(!p.crossref.live);
         let p: crate::prefs::Prefs = serde_json::from_str("{}").unwrap();
         assert!(!p.crossref.live);
+    }
+
+    #[test]
+    fn pace_from_crossref_limits() {
+        assert_eq!(floor_from(Some(1), Some("1s")), Some(1250));
+        assert_eq!(floor_from(Some(3), Some("1s")), Some(417));
+        assert_eq!(floor_from(Some(50), Some("1s")), Some(100));
+        assert_eq!(floor_from(None, Some("1s")), None);
+        assert_eq!(floor_from(Some(0), Some("1s")), None);
+        assert_eq!(floor_from(Some(3), None), None);
+    }
+
+    #[test]
+    fn search_waits() {
+        assert_eq!(search_wait(1, None), 5);
+        assert_eq!(search_wait(2, None), 10);
+        assert_eq!(search_wait(5, None), 80);
+        assert_eq!(search_wait(6, None), 120);
+        assert_eq!(search_wait(3, Some(30)), 30);
+        assert_eq!(search_wait(1, Some(600)), 120);
     }
 
     #[test]

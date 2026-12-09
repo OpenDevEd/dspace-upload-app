@@ -20,7 +20,7 @@ async fn main() {
             let c = crossref::candidate(&o["_embedded"]["indexableObject"]);
             let want = match kinds.as_str() { "articles" => c.kind == crossref::Kind::Article, "theses" => c.kind == crossref::Kind::Dissertation, _ => true };
             if !want || c.doi.is_some() { continue; }
-            let r = crossref::lookup(&client, &c).await;
+            let r = crossref::lookup(&client, &c, None).await;
             let (v, line) = match &r {
                 Ok(Some(f)) => (f.verdict.clone(), format!("{} {:.2} {} | {} | {} {}", f.doi, f.similarity, f.ctype, f.title.chars().take(60).collect::<String>(), f.container.chars().take(40).collect::<String>(), f.year)),
                 Ok(None) => ("none".into(), format!("missing: {:?}", crossref::missing(&c))),

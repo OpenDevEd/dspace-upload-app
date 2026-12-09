@@ -48,7 +48,7 @@ async fn main() {
             if c.kind != crossref::Kind::Dissertation || c.doi.is_some() || c.uncatalogued || !crossref::missing(&c).is_empty() {
                 continue;
             }
-            if let Ok(None) = crossref::lookup(&client, &c).await {
+            if let Ok(None) = crossref::lookup(&client, &c, None).await {
                 let doi = crossref::doi_for(&cfg, &c.handle).unwrap();
                 println!("chosen {} -> {doi}  {}", c.handle, c.title.chars().take(60).collect::<String>());
                 chosen.push((c, doi));

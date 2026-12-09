@@ -296,7 +296,7 @@ pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope:
                     row.status = "uncatalogued".into();
                 } else {
                     let _ = app.emit("doi", &Row { status: "scanning".into(), ..row.clone() });
-                    match crossref::lookup(&client, &c).await {
+                    match crossref::lookup(&client, &c, Some(cfg.email.as_str())).await {
                         Ok(Some(f)) => {
                             row.status = f.verdict.clone();
                             row.doi = Some(f.doi.clone());
@@ -557,7 +557,7 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
                         row.status = "lookup_failed".into();
                         row.detail = Some(format!("could not check at doi.org: {e}"));
                     }
-                    Ok(None) => match crossref::lookup(&client, &c).await {
+                    Ok(None) => match crossref::lookup(&client, &c, Some(cfg.email.as_str())).await {
                         Ok(Some(f)) => {
                             row.status = f.verdict.clone();
                             row.doi = Some(f.doi.clone());
