@@ -5,6 +5,7 @@
   import { check, type Update } from "@tauri-apps/plugin-updater";
   import { relaunch } from "@tauri-apps/plugin-process";
   import { getVersion } from "@tauri-apps/api/app";
+  import { getCurrentWindow } from "@tauri-apps/api/window";
   import { onMount } from "svelte";
   import { openUrl } from "@tauri-apps/plugin-opener";
 
@@ -140,6 +141,7 @@
       pdfOnly: "PDF extension only",
       iPdfOnly: "Ticked: only files whose name ends in .pdf (in any case, such as .PDF) are counted and uploaded; other files in the folder are left alone. Untick it to upload every file.",
       testSession: "Test session: Crossref's live system is switched off, and usage data is marked as a test.",
+      titleUpdate: (v: string) => `update ${v} available`,
       folderFixed: "(set when the app was started; it cannot be changed here)",
       startupError: "Command line:",
       stoppingDoi: "Stopping: nothing more is sent to Crossref. A batch already sent cannot be called back.",
@@ -263,6 +265,7 @@
       pdfOnly: "Extension PDF uniquement",
       iPdfOnly: "Coché : seuls les fichiers dont le nom se termine par .pdf (majuscules ou minuscules, par exemple .PDF) sont comptés et envoyés ; les autres fichiers du dossier sont laissés de côté. Décochez pour envoyer tous les fichiers.",
       testSession: "Session de test : le système réel de Crossref est désactivé, et les données d’utilisation sont marquées comme test.",
+      titleUpdate: (v: string) => `mise à jour ${v} disponible`,
       folderFixed: "(fixé au lancement de l’application ; il ne peut pas être changé ici)",
       startupError: "Ligne de commande :",
       stoppingDoi: "Arrêt : plus rien n’est envoyé à Crossref. Un lot déjà envoyé ne peut pas être rappelé.",
@@ -386,6 +389,7 @@
       pdfOnly: "Solo la extensión PDF",
       iPdfOnly: "Marcado: solo se cuentan y suben los archivos cuyo nombre termina en .pdf (en mayúsculas o minúsculas, como .PDF); los demás archivos de la carpeta se dejan. Desmárquelo para subir todos los archivos.",
       testSession: "Sesión de prueba: el sistema real de Crossref está desactivado y los datos de uso se marcan como prueba.",
+      titleUpdate: (v: string) => `actualización ${v} disponible`,
       folderFixed: "(fijada al iniciar la aplicación; no se puede cambiar aquí)",
       startupError: "Línea de comandos:",
       stoppingDoi: "Deteniendo: no se envía nada más a Crossref. Un lote ya enviado no se puede retirar.",
@@ -509,6 +513,7 @@
       pdfOnly: "Apenas a extensão PDF",
       iPdfOnly: "Marcado: só são contados e enviados os ficheiros cujo nome termina em .pdf (em maiúsculas ou minúsculas, como .PDF); os outros ficheiros da pasta ficam de fora. Desmarque para enviar todos os ficheiros.",
       testSession: "Sessão de teste: o sistema real do Crossref está desligado e os dados de utilização são marcados como teste.",
+      titleUpdate: (v: string) => `atualização ${v} disponível`,
       folderFixed: "(definida ao iniciar a aplicação; não pode ser alterada aqui)",
       startupError: "Linha de comandos:",
       stoppingDoi: "A parar: nada mais é enviado ao Crossref. Um lote já enviado não pode ser retirado.",
@@ -632,6 +637,7 @@
       pdfOnly: "Kiendelezi cha PDF pekee",
       iPdfOnly: "Likichaguliwa: faili ambazo majina yake yanaishia na .pdf tu (herufi kubwa au ndogo, kama .PDF) ndizo zinazohesabiwa na kupakiwa; faili nyingine kwenye folda zinaachwa. Liondoe ili kupakia kila faili.",
       testSession: "Kipindi cha majaribio: mfumo halisi wa Crossref umezimwa, na data ya matumizi imewekwa alama ya majaribio.",
+      titleUpdate: (v: string) => `sasisho ${v} linapatikana`,
       folderFixed: "(imewekwa programu ilipoanzishwa; haiwezi kubadilishwa hapa)",
       startupError: "Mstari wa amri:",
       stoppingDoi: "Inasimama: hakuna kitu kingine kinachotumwa kwa Crossref. Kundi lililokwisha tumwa haliwezi kurudishwa.",
@@ -755,6 +761,7 @@
       pdfOnly: "امتداد PDF فقط",
       iPdfOnly: "عند تحديده: لا تُحتسب ولا تُرفع إلا الملفات التي ينتهي اسمها بـ ‎.pdf‎ (بأحرف كبيرة أو صغيرة، مثل ‎.PDF‎)، وتُترك بقية ملفات المجلد. ألغِ التحديد لرفع كل الملفات.",
       testSession: "جلسة اختبار: النظام الفعلي لـ Crossref معطَّل، وتُعلَّم بيانات الاستخدام على أنها اختبار.",
+      titleUpdate: (v: string) => `التحديث ${v} متاح`,
       folderFixed: "(حُدِّد عند تشغيل التطبيق؛ ولا يمكن تغييره هنا)",
       startupError: "سطر الأوامر:",
       stoppingDoi: "جارٍ الإيقاف: لن يُرسل شيء آخر إلى Crossref. ولا يمكن استرجاع دفعة أُرسلت بالفعل.",
@@ -907,7 +914,9 @@
     return left < 60 ? t.etaSoon(at) : t.eta(durText(left), at);
   }
 
-  // updates: checked at start; installing restarts the app, so not during an upload
+  // updates: checked at start, every UPDATE_HOURS while the app runs, and when an upload or a
+  // Crossref run ends (people leave the app open for days); installing restarts the app, so it
+  // is only offered when nothing is running, and only on a click
   let update = $state<Update | null>(null);
   let updatePct = $state<number | null>(null);
   let updateError = $state("");
@@ -915,6 +924,18 @@
   const REPO = "https://github.com/OpenDevEd/dspace-upload-app";
   // by hand: null = not asked, "checking", "latest", or an error text
   let checkState = $state<string | null>(null);
+  const UPDATE_HOURS = 4;
+  // a quiet check: says nothing when offline or when there is nothing new
+  function quietCheck() {
+    if (updatePct !== null) return; // an update is being installed
+    check().then((u) => { if (u) update = u; }).catch(() => {});
+  }
+  // the window title says so too, so it is seen in the taskbar
+  $effect(() => {
+    const base = startupOpts.test ? "DSpace Upload — TEST" : "DSpace Upload";
+    getCurrentWindow().setTitle(update ? `${base} · ${t.titleUpdate(update.version)}` : base).catch(() => {});
+  });
+
   async function checkForUpdates() {
     checkState = "checking";
     try {
@@ -961,6 +982,7 @@
     const unDoi = listen<DoiRow>("doi", (e) => onDoi(e.payload));
     getVersion().then((v) => (appVersion = v)).catch(() => {});
     check().then((u) => (update = u)).catch(() => {}); // offline or no release yet: say nothing
+    const updateTimer = setInterval(quietCheck, UPDATE_HOURS * 3600_000);
     const un = listen<Progress>("progress", (e) => {
       const p = e.payload;
       current = p;
@@ -972,9 +994,10 @@
         else if (pausedRec) setPaused({ ...pausedRec, status: "paused", at: new Date().toISOString() });
         message = { key: p.status === "finished" ? "finished" : "stopped" };
         rescan();
+        quietCheck();
       }
     });
-    return () => { un.then((f) => f()); unDoi.then((f) => f()); };
+    return () => { un.then((f) => f()); unDoi.then((f) => f()); clearInterval(updateTimer); };
   });
 
   // DSpace's public demo and its published administrator account
@@ -1087,7 +1110,10 @@
       doiCounts[r.status] = (doiCounts[r.status] ?? 0) + 1;
     }
     doiCurrent = r;
-    if (r.status === "finished" || r.status === "cancelled") doiRunning = false;
+    if (r.status === "finished" || r.status === "cancelled") {
+      doiRunning = false;
+      quietCheck();
+    }
   }
 
   async function saveCrossref() {
