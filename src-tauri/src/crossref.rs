@@ -643,11 +643,23 @@ pub fn has_prefix(cfg: &CrossrefPrefs, doi: &str) -> bool {
 /// Asks the DOI resolver, which knows a DOI as soon as Crossref has accepted it (Crossref's
 /// search can take longer to list it). Test-system DOIs are never registered there.
 pub async fn doi_target(client: &reqwest::Client, doi: &str) -> Result<Option<String>, String> {
-    let r = client
-        .get(format!("https://doi.org/api/handles/{doi}"))
-        .send()
-        .await
-        .map_err(|e| format!("network: doi.org: {e}"))?;
+    // a dropped connection, a timeout or a busy server is tried again (5, 10, 20, 40, 80 s):
+    // a failed check means the thesis is skipped for this run
+    let mut tries = 0;
+    let r = loop {
+        tries += 1;
+        let (retry, err) = match client.get(format!("https://doi.org/api/handles/{doi}")).send().await {
+            Ok(r) if r.status().as_u16() == 429 || r.status().as_u16() == 408 || r.status().is_server_error() => {
+                (true, format!("doi.org: HTTP {}", r.status().as_u16()))
+            }
+            Ok(r) => break r,
+            Err(e) => (true, format!("network: doi.org: {e}")),
+        };
+        if !retry || tries >= crate::dspace::PAGE_TRIES {
+            return Err(if tries > 1 { format!("{err} (after {tries} tries)") } else { err });
+        }
+        tokio::time::sleep(std::time::Duration::from_secs(crate::dspace::retry_wait(tries))).await;
+    };
     match r.status().as_u16() {
         200 => {
             let v: Value = r.json().await.map_err(|e| format!("doi.org: {e}"))?;

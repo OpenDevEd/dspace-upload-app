@@ -106,6 +106,14 @@ pub fn is_transient(e: &str) -> bool {
     e.starts_with("network:") || e.contains("timed out")
 }
 
+/// Tries for reading a page of items (and other reads worth repeating).
+pub const PAGE_TRIES: u32 = 6;
+
+/// Wait before try n+1 of a read that failed for a passing reason: 5, 10, 20, 40, 80 s.
+pub fn retry_wait(n: u32) -> u64 {
+    5u64 << n.saturating_sub(1).min(4)
+}
+
 /// The answer to a request that may have been carried out although its reply was lost
 /// (creating an item): worth looking for what it made before trying again.
 pub fn may_have_created(e: &str) -> bool {
@@ -409,7 +417,21 @@ impl DSpace {
     /// None, as this account sees them. Returns the items and the number of pages.
     pub async fn items_page(&mut self, scope: Option<&str>, page: usize) -> Result<(Vec<Value>, usize, usize), String> {
         let sc = scope.map(|s| format!("&scope={s}")).unwrap_or_default();
-        let d = self.search_page(&format!("/discover/search/objects?dsoType=ITEM&size=100&page={page}{sc}")).await?;
+        let path = format!("/discover/search/objects?dsoType=ITEM&size=100&page={page}{sc}");
+        // a long Check or Register reads many pages: a dropped connection or a busy server is
+        // tried again (5, 10, 20, 40, 80 s) before the run is given up
+        let mut tries = 0;
+        let d = loop {
+            tries += 1;
+            match self.search_page(&path).await {
+                Ok(d) => break d,
+                Err(e) if is_transient(&e) && tries < PAGE_TRIES => {
+                    tokio::time::sleep(std::time::Duration::from_secs(retry_wait(tries))).await;
+                }
+                Err(e) if tries > 1 => return Err(format!("{e} (after {tries} tries)")),
+                Err(e) => return Err(e),
+            }
+        };
         let sr = &d["_embedded"]["searchResult"];
         let items = sr["_embedded"]["objects"]
             .as_array()
@@ -724,6 +746,7 @@ mod tests {
             assert!(!is_transient(e), "{e}");
         }
         assert!(is_transient("network: login: error sending request"));
+        assert_eq!((retry_wait(1), retry_wait(2), retry_wait(5), retry_wait(9)), (5, 10, 80, 80));
         assert!(may_have_created("network: /core/items?owningCollection=abc: error decoding response body"));
         assert!(!may_have_created("network: /core/bundles/x/bitstreams: broken pipe"));
         assert!(check_secure("https://repository.ub.edu.bi").is_ok() && check_secure("http://localhost:8080").is_ok());
