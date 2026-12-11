@@ -35,6 +35,29 @@ The production deployment’s resource types are Indigenous Knowledge, Patent, C
 - DOCiD can harvest DSpace collections itself (`backend/app/service_dspace_collections.py`): it reads the items, mints a DOCiD for each, and writes the DOCiD back into DSpace by **appending its landing page URL to the item’s `dc.identifier.uri`**. It takes a DOI from `dc.identifier.doi`, `dc.identifier.other` or `dc.identifier`.
 - So there are two routes for the Université du Burundi: DOCiD (TCC Africa) harvests its repository, or DSpace Upload registers DOCiDs itself, as it does Crossref DOIs.
 
+## Who can harvest, mint and link (11 December 2026)
+
+Three steps, with different gatekeepers:
+
+1. **Reading the repository: anyone.** The Université du Burundi’s items are public, and the DSpace REST API answers anonymous visitors. DOCiD’s own harvester reads collections “as an anonymous visitor” (`service_dspace_collections.py`), so it never sees what the public cannot.
+2. **Minting DOCiDs: anyone with a DOCiD account.** DOCiD does not check that the account minting owns the work, so Openscholar’s account could, technically, mint DOCiDs for the university’s theses from harvested metadata. In practice: the default limit is 100 mints a day, and the account’s category must allow a thesis type (on 23 November Openscholar’s allowed none until TCC changed it).
+3. **Writing the DOCiD back into DSpace: only with the university.** Appending the DOCiD to `dc.identifier.uri` needs a DSpace account that may edit the items. In DOCiD’s design, “an institution gives DOCiD one DSpace account that is Administrator of the collections DOCiD watches”. DOCiD’s DSpace harvest is configured by TCC on its own server (the DSpace address and account are server settings; its API routes need a DOCiD login), so a DOCiD user cannot point it at another repository.
+
+**Why not mint on our own initiative:** DOCiDs are permanent (they can only be withdrawn to a tombstone, never deleted); identifiers minted without the institution would not be linked from its repository, could be duplicated if the university or TCC registers the same theses later, and would put the university’s works under an identity it did not choose. The Crossref DOIs, by contrast, are registered under the university’s own prefix, by Paul.
+
+**So there are two proper routes, both with the university’s agreement:**
+
+- **The app** (“us harvesting”, with permission): Paul’s DSpace Upload reads the theses, mints with a DOCiD account and writes the DOCiD into DSpace with his login, as Register does for Crossref.
+- **TCC’s harvester:** DOCiD watches the university’s collections once a day (with a lighter check every minute), mints a DOCiD for each new public record, tombstones records DSpace later restricts or deletes, and writes the DOCiD back. It needs TCC to configure the university’s DSpace and the university to give DOCiD an administrator account for those collections.
+
+## Decisions to take before building
+
+1. **Account:** the university’s own DOCiD account (needs a category allowing thesis types, and a raised daily limit), Openscholar’s account, or configurable in the app.
+2. **Route:** the app, TCC’s harvester, or both (whichever is ready first).
+3. **Resource type for mémoires:** DOCiD has Masters Thesis and PhD Thesis but no first-degree type: choose in the app’s settings, file as Masters Thesis or Manuscripts, and/or ask TCC to add a type.
+4. **Files:** link only (the PDF stays in DSpace; recommended) or upload the PDF (each file gets its own Handle; at most 25 MB a file).
+5. **With TCC:** the daily limit (100 by default; the university has about 3,000 theses, so about a month at that rate), Handle resolution at hdl.handle.net (not working in November), and the account’s category.
+
 ## Open questions (November 2026, from the email to TCC Africa)
 
 - Handles under `20.500.14351` did not resolve at hdl.handle.net, while the record opened on DOCiD.
