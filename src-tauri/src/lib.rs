@@ -52,6 +52,9 @@ pub(crate) struct AppState {
     /// Crossref refusals of the same login in a row: (a fingerprint of system, login and
     /// password, kept in memory only; how many runs it was refused in). See doi.rs.
     pub(crate) cr_refusals: std::sync::Mutex<(u64, u32)>,
+    /// every item of the repository as last listed (server, when, items), so that the check
+    /// before an upload and the upload itself read the repository only once
+    repo_cache: std::sync::Mutex<Option<(String, std::time::Instant, Vec<dspace::Existing>)>>,
     /// Some((installation id, language)) while "Enable telemetry" is ticked
     pub(crate) tele: std::sync::Mutex<Option<(String, String)>>,
     /// what the command line asked for (see `Startup`)
@@ -332,16 +335,21 @@ const RETRY_DELAYS: [u64; 3] = [15, 60, 180];
 
 enum Outcome {
     Uploaded(dspace::Uploaded, bool), // bool: an existing item without its file was repaired
-    Exists(Option<String>),           // the item and this file are already there (handle)
+    Exists(Option<String>, bool),     // the item and this file are already there (handle; true: in another collection)
     Changed(Option<String>),          // the item is there with a different file: this one changed since
 }
 
-/// The items in the collection, looked up by the file they were made from and by title.
+/// The items already there, looked up by the file they were made from, by title and by the
+/// file's modification time: the target collection's, and (to skip files whose item has been
+/// moved to another collection once described) the rest of the repository's.
 #[derive(Default)]
 struct Index {
     items: Vec<dspace::Existing>,
     by_source: HashMap<String, usize>,
     by_title: HashMap<String, Vec<usize>>,
+    by_mtime: HashMap<i64, Vec<usize>>,
+    /// items outside the target collection
+    outside: HashSet<String>,
 }
 
 impl Index {
@@ -353,13 +361,37 @@ impl Index {
         ix
     }
 
+    /// The target collection's items, then every other item of the repository.
+    fn with_repo(target: Vec<dspace::Existing>, all: &[dspace::Existing]) -> Index {
+        let inside: HashSet<String> = target.iter().map(|e| e.uuid.clone()).collect();
+        let mut ix = Index::new(target);
+        for e in all.iter().filter(|e| !inside.contains(&e.uuid)) {
+            ix.outside.insert(e.uuid.clone());
+            ix.add(e.clone());
+        }
+        ix
+    }
+
     fn add(&mut self, e: dspace::Existing) {
         let i = self.items.len();
         for s in &e.sources {
             self.by_source.entry(s.clone()).or_insert(i);
         }
         self.by_title.entry(e.title.clone()).or_default().push(i);
+        for t in &e.mtimes {
+            self.by_mtime.entry(*t).or_default().push(i);
+        }
         self.items.push(e);
+    }
+
+    fn elsewhere(&self, uuid: &str) -> bool {
+        self.outside.contains(uuid)
+    }
+
+    /// Items of ours made from a file with this modification time (to be confirmed by size):
+    /// they find an item whose title and source line were changed when it was described.
+    fn same_time(&self, mtime: i64) -> Vec<&dspace::Existing> {
+        self.by_mtime.get(&mtime).map(|v| v.iter().map(|&i| &self.items[i]).collect()).unwrap_or_default()
     }
 
     /// The item made from this file: by its path in the folder; else (items made before the
@@ -392,7 +424,7 @@ async fn attempt(ds: &mut DSpace, ix: &Index, collection: &str, f: &FileEntry, t
     if let Some(e) = mine {
         let (sizes, bundle, handle) = ds.item_files(&e.uuid).await?;
         return Ok(if sizes.contains(&f.size) {
-            Outcome::Exists(handle)
+            Outcome::Exists(handle, ix.elsewhere(&e.uuid))
         } else if sizes.is_empty() {
             Outcome::Uploaded(ds.attach_file(&e.uuid, bundle, &f.path).await?, true)
         } else {
@@ -400,13 +432,24 @@ async fn attempt(ds: &mut DSpace, ix: &Index, collection: &str, f: &FileEntry, t
         });
     }
     let mut empty: Option<(String, Option<String>)> = None;
+    let mut looked: HashSet<&str> = HashSet::new();
     for e in older {
+        looked.insert(e.uuid.as_str());
         let (sizes, bundle, handle) = ds.item_files(&e.uuid).await?;
         if sizes.contains(&f.size) {
-            return Ok(Outcome::Exists(handle));
+            return Ok(Outcome::Exists(handle, ix.elsewhere(&e.uuid)));
         }
         if sizes.is_empty() && empty.is_none() {
             empty = Some((e.uuid.clone(), bundle));
+        }
+    }
+    // an item described since (its title and source line changed): the same file time, and a
+    // file of the same name and size (time and size alone are not enough: two scans made in
+    // the same second can have the same size)
+    for e in ix.same_time(f.mtime).into_iter().filter(|e| e.ours && !looked.contains(e.uuid.as_str())) {
+        let (held, handle) = ds.holds_file(&e.uuid, &file_name, f.size).await?;
+        if held {
+            return Ok(Outcome::Exists(handle, ix.elsewhere(&e.uuid)));
         }
     }
     if let Some((uuid, bundle)) = empty {
@@ -434,6 +477,8 @@ struct RunStats {
     submitted: usize,
     repaired: usize,
     exists: usize,
+    /// already in the repository, in another collection (skipped)
+    exists_elsewhere: usize,
     changed: usize,
     errors: usize,
     bytes: u64,
@@ -445,11 +490,82 @@ struct RunStats {
     pdfs_unreadable: usize,
 }
 
+/// Every item of the repository: as listed in the last 15 minutes on this server (by the check
+/// before the upload), or listed afresh.
+async fn repo_items(state: &AppState, ds: &mut DSpace, fresh: bool) -> Result<Vec<dspace::Existing>, String> {
+    if !fresh
+        && let Ok(c) = state.repo_cache.lock()
+        && let Some((b, at, items)) = c.as_ref()
+        && *b == ds.base
+        && at.elapsed() < std::time::Duration::from_secs(15 * 60)
+    {
+        return Ok(items.clone());
+    }
+    let items = ds.items_all().await?;
+    if let Ok(mut c) = state.repo_cache.lock() {
+        *c = Some((ds.base.clone(), std::time::Instant::now(), items.clone()));
+    }
+    Ok(items)
+}
+
+/// The index files are matched against: the target collection's items and, unless the person
+/// chose to upload them anyway, every other item of the repository.
+async fn build_index(state: &AppState, ds: &mut DSpace, collection: &str, skip_elsewhere: bool, fresh: bool) -> Result<Index, String> {
+    let target = ds.items_in(collection).await?;
+    if !skip_elsewhere {
+        return Ok(Index::new(target));
+    }
+    let all = repo_items(state, ds, fresh).await?;
+    Ok(Index::with_repo(target, &all))
+}
+
+/// What the check before an upload found: of the files to upload, how many seem to be in the
+/// target collection already, and how many in another collection (a few examples).
+#[derive(Serialize)]
+struct UploadCheck {
+    todo: usize,
+    in_collection: usize,
+    elsewhere: usize,
+    examples: Vec<String>,
+}
+
+/// Before an upload: list the whole repository once and say how many of the folder's files
+/// seem to be there already, so that the window can offer to skip those in other collections.
+/// A match here is by name or file time; the upload confirms each one by the file's size.
 #[tauri::command]
-async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: String, collection: String, pdf_only: bool) -> Result<(), String> {
+async fn upload_check(state: State<'_, AppState>, folder: String, collection: String, pdf_only: bool) -> Result<UploadCheck, String> {
+    let mut guard = state.ds.try_lock().map_err(|_| "another upload is still going: wait for it to finish or press Stop".to_string())?;
+    let ds = guard.as_mut().ok_or("not logged in")?;
+    let base = ds.base.clone();
+    let (_, todo) = pending(Path::new(&folder), &base, &collection, pdf_only);
+    let ix = build_index(&state, ds, &collection, true, true).await?;
+    let mut out = UploadCheck { todo: todo.len(), in_collection: 0, elsewhere: 0, examples: vec![] };
+    for f in &todo {
+        let file_name = f.path.file_name().map(|n| n.to_string_lossy().to_string()).unwrap_or_default();
+        let title = f.path.file_stem().map(|s| s.to_string_lossy().to_string()).unwrap_or_else(|| f.rel.clone());
+        let (mine, older) = ix.candidates(&f.rel, &file_name, &title);
+        let hit = mine.or_else(|| older.first().copied()).or_else(|| ix.same_time(f.mtime).into_iter().find(|e| e.ours));
+        if let Some(e) = hit {
+            if ix.elsewhere(&e.uuid) {
+                out.elsewhere += 1;
+                if out.examples.len() < 5 {
+                    out.examples.push(f.rel.clone());
+                }
+            } else {
+                out.in_collection += 1;
+            }
+        }
+    }
+    Ok(out)
+}
+
+#[tauri::command]
+async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: String, collection: String, pdf_only: bool,
+                skip_elsewhere: Option<bool>) -> Result<(), String> {
+    let skip_elsewhere = skip_elsewhere.unwrap_or(true);
     let t0 = std::time::Instant::now();
     let mut stats = RunStats::default();
-    let res = run_upload(&app, &state, &folder, &collection, pdf_only, &mut stats).await;
+    let res = run_upload(&app, &state, &folder, &collection, pdf_only, skip_elsewhere, &mut stats).await;
     let base = state.ds.lock().await.as_ref().map(|d| d.base.clone()).unwrap_or_default();
     let mut props = json!(stats);
     props["server"] = base.into();
@@ -466,8 +582,9 @@ async fn upload(app: tauri::AppHandle, state: State<'_, AppState>, folder: Strin
     res
 }
 
+#[allow(clippy::too_many_arguments)]
 async fn run_upload(app: &tauri::AppHandle, state: &State<'_, AppState>, folder: &str, collection: &str,
-                    pdf_only: bool, stats: &mut RunStats) -> Result<(), String> {
+                    pdf_only: bool, skip_elsewhere: bool, stats: &mut RunStats) -> Result<(), String> {
     let collection = collection.to_string();
     let mut guard = state.ds.try_lock().map_err(|_| "another upload is still going: wait for it to finish or press Stop".to_string())?;
     state.cancel.store(false, Ordering::SeqCst);
@@ -495,7 +612,7 @@ async fn run_upload(app: &tauri::AppHandle, state: &State<'_, AppState>, folder:
 
     // items already in the collection (e.g. uploaded from another folder or computer)
     let _ = app.emit("progress", &blank(0, "checking", 0));
-    let mut ix = Index::new(ds.items_in(&collection).await?);
+    let mut ix = build_index(state, ds, &collection, skip_elsewhere, false).await?;
 
     // first pass over all files; a second pass over the ones that still failed
     let mut queue: Vec<usize> = (0..todo.len()).collect();
@@ -512,8 +629,8 @@ async fn run_upload(app: &tauri::AppHandle, state: &State<'_, AppState>, folder:
                 return Ok(());
             }
             // what the failed attempts may have left in the collection
-            if let Ok(items) = ds.items_in(&collection).await {
-                ix = Index::new(items);
+            if let Ok(fresh) = build_index(state, ds, &collection, skip_elsewhere, false).await {
+                ix = fresh;
             }
         }
         for &i in &queue {
@@ -570,9 +687,9 @@ async fn run_upload(app: &tauri::AppHandle, state: &State<'_, AppState>, folder:
                         // the item may have been made although the reply was lost: look again
                         // before trying, so the retry repairs it instead of making a second one
                         if dspace::may_have_created(e)
-                            && let Ok(items) = ds.items_in(&collection).await
+                            && let Ok(fresh) = build_index(state, ds, &collection, skip_elsewhere, false).await
                         {
-                            ix = Index::new(items);
+                            ix = fresh;
                         }
                         let delay = RETRY_DELAYS[tries - 1];
                         p.status = "retrying".into();
@@ -607,7 +724,7 @@ async fn run_upload(app: &tauri::AppHandle, state: &State<'_, AppState>, folder:
                     bytes_done += f.size;
                     if !repaired {
                         // a file with the same name later in this run is a different file
-                        ix.add(dspace::Existing { uuid: u.item.clone(), title: title.clone(), sources: vec![f.rel.clone()], ours: true });
+                        ix.add(dspace::Existing { uuid: u.item.clone(), title: title.clone(), sources: vec![f.rel.clone()], ours: true, mtimes: vec![f.mtime] });
                     }
                     if repaired { stats.repaired += 1 } else { stats.submitted += 1 }
                     stats.route = ds.route().map(String::from);
@@ -626,10 +743,15 @@ async fn run_upload(app: &tauri::AppHandle, state: &State<'_, AppState>, folder:
                         entry["not_set"] = u.dropped.into();
                     }
                 }
-                Ok(Outcome::Exists(handle)) => {
+                Ok(Outcome::Exists(handle, elsewhere)) => {
                     bytes_done += f.size;
                     stats.exists += 1;
-                    p.status = "exists".into();
+                    // already in the repository, in another collection (e.g. described and moved)
+                    if elsewhere {
+                        stats.exists_elsewhere += 1;
+                        entry["elsewhere"] = true.into();
+                    }
+                    p.status = if elsewhere { "exists_elsewhere".into() } else { "exists".into() };
                     p.handle = handle.clone();
                     entry["status"] = "exists".into();
                     entry["handle"] = handle.into();
@@ -689,7 +811,7 @@ pub fn run() {
             }
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![login, logout, scan, upload, cancel, set_telemetry, startup_options,
+        .invoke_handler(tauri::generate_handler![login, logout, scan, upload, upload_check, cancel, set_telemetry, startup_options,
             doi::get_prefs, doi::set_prefs, doi::doi_check, doi::doi_register, doi::doi_save_report])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
@@ -700,7 +822,28 @@ mod tests {
     use super::*;
 
     fn ex(uuid: &str, title: &str, sources: &[&str], ours: bool) -> dspace::Existing {
-        dspace::Existing { uuid: uuid.into(), title: title.into(), sources: sources.iter().map(|s| s.to_string()).collect(), ours }
+        dspace::Existing { uuid: uuid.into(), title: title.into(), sources: sources.iter().map(|s| s.to_string()).collect(), ours, mtimes: vec![] }
+    }
+
+    #[test]
+    fn index_finds_items_moved_to_another_collection() {
+        // in the target collection: one item; elsewhere: a described item that kept its source
+        // line, and one whose title and source line were changed (only its file time is left)
+        let target = vec![ex("t1", "A", &["FacA/A.pdf"], true)];
+        let mut described = ex("m2", "B", &[], true);
+        described.mtimes = vec![1_700_000_000];
+        let all = vec![ex("t1", "A", &["FacA/A.pdf"], true), ex("m1", "Une vraie thèse", &["FacA/B.pdf"], true), described];
+        let ix = Index::with_repo(target, &all);
+        let (mine, _) = ix.candidates("FacA/A.pdf", "A.pdf", "A");
+        assert!(mine.is_some_and(|e| !ix.elsewhere(&e.uuid)));
+        let (mine, _) = ix.candidates("FacA/B.pdf", "B.pdf", "B");
+        assert!(mine.is_some_and(|e| e.uuid == "m1" && ix.elsewhere(&e.uuid)));
+        let timed = ix.same_time(1_700_000_000);
+        assert_eq!(timed.len(), 1);
+        assert!(ix.elsewhere(&timed[0].uuid));
+        // without the rest of the repository, a moved item is not found
+        let only = Index::new(vec![ex("t1", "A", &["FacA/A.pdf"], true)]);
+        assert!(only.candidates("FacA/B.pdf", "B.pdf", "B").0.is_none());
     }
 
     #[test]

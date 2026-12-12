@@ -46,6 +46,9 @@
       bytesOf: (a: string, b: string) => `${a} of ${b}`, noHandle: "(no handle)",
       noCollections: "Logged in, but this account cannot submit to any collection. Ask the repository administrator for submit (or collection-admin) rights.",
       checking: "Checking what is already in the collection…", exists: "already in the collection", awaiting: "awaiting review",
+      checkingRepo: "Checking the whole repository for files already there… (a few minutes)", existsElsewhere: "already in the repository (another collection)",
+      elsewhereAsk: (n: number, m: number, ex: string) => `${n} of the ${m} files to upload seem to be in the repository already, in other collections (for example after they were described): ${ex}. Skip them? Uploading them again would make duplicates.`,
+      skipThem: "Skip them", uploadAnyway: "Upload them anyway",
       retrying: "Temporary problem, retrying:", repaired: "file added to the existing item",
       secondPass: "Trying the failed files once more in a minute…",
       finished: "Finished.", stopped: "Paused. Resume continues where it left off, also after the app has been closed.",
@@ -170,6 +173,9 @@
       bytesOf: (a: string, b: string) => `${a} sur ${b}`, noHandle: "(pas de handle)",
       noCollections: "Connecté, mais ce compte ne peut déposer dans aucune collection. Demandez à l’administrateur du dépôt les droits de dépôt (ou d’administrateur de collection).",
       checking: "Vérification de ce qui se trouve déjà dans la collection…", exists: "déjà dans la collection", awaiting: "en attente de validation",
+      checkingRepo: "Vérification de tout le dépôt pour les fichiers déjà présents… (quelques minutes)", existsElsewhere: "déjà dans le dépôt (autre collection)",
+      elsewhereAsk: (n: number, m: number, ex: string) => `${n} des ${m} fichiers à téléverser semblent déjà être dans le dépôt, dans d’autres collections (par exemple après leur description)${NB}: ${ex}. Les ignorer${NB}? Les téléverser de nouveau créerait des doublons.`,
+      skipThem: "Les ignorer", uploadAnyway: "Les téléverser quand même",
       retrying: `Problème temporaire, nouvel essai${NB}:`, repaired: "fichier ajouté à l’élément existant",
       secondPass: "Nouvel essai des fichiers en échec dans une minute…",
       finished: "Terminé.", stopped: `En pause. «${NB}Reprendre${NB}» continue là où le téléversement s’est arrêté, même après la fermeture de l’application.`,
@@ -294,6 +300,9 @@
       bytesOf: (a: string, b: string) => `${a} de ${b}`, noHandle: "(sin handle)",
       noCollections: "Sesión iniciada, pero esta cuenta no puede depositar en ninguna colección. Pida al administrador del repositorio permisos de depósito (o de administrador de colección).",
       checking: "Comprobando lo que ya está en la colección…", exists: "ya está en la colección", awaiting: "pendiente de revisión",
+      checkingRepo: "Comprobando todo el repositorio en busca de archivos ya presentes… (unos minutos)", existsElsewhere: "ya en el repositorio (otra colección)",
+      elsewhereAsk: (n: number, m: number, ex: string) => `${n} de los ${m} archivos que subir parecen estar ya en el repositorio, en otras colecciones (por ejemplo, tras su descripción): ${ex}. ¿Omitirlos? Subirlos de nuevo crearía duplicados.`,
+      skipThem: "Omitirlos", uploadAnyway: "Subirlos igualmente",
       retrying: "Problema temporal, reintentando:", repaired: "archivo añadido al ítem existente",
       secondPass: "Se volverán a intentar los archivos con error dentro de un minuto…",
       finished: "Terminado.", stopped: "En pausa. «Reanudar la subida» continúa donde se quedó, también después de cerrar la aplicación.",
@@ -418,6 +427,9 @@
       bytesOf: (a: string, b: string) => `${a} de ${b}`, noHandle: "(sem handle)",
       noCollections: "Sessão iniciada, mas esta conta não pode depositar em nenhuma coleção. Peça ao administrador do repositório permissões de depósito (ou de administrador de coleção).",
       checking: "A verificar o que já está na coleção…", exists: "já está na coleção", awaiting: "a aguardar revisão",
+      checkingRepo: "A verificar todo o repositório à procura de ficheiros já presentes… (alguns minutos)", existsElsewhere: "já no repositório (outra coleção)",
+      elsewhereAsk: (n: number, m: number, ex: string) => `${n} dos ${m} ficheiros a enviar parecem já estar no repositório, noutras coleções (por exemplo, depois de descritos): ${ex}. Ignorá-los? Enviá-los de novo criaria duplicados.`,
+      skipThem: "Ignorá-los", uploadAnyway: "Enviá-los mesmo assim",
       retrying: "Problema temporário, nova tentativa:", repaired: "ficheiro adicionado ao item existente",
       secondPass: "Nova tentativa dos ficheiros com erro dentro de um minuto…",
       finished: "Concluído.", stopped: "Em pausa. «Retomar o envio» continua onde parou, mesmo depois de fechar a aplicação.",
@@ -542,6 +554,9 @@
       bytesOf: (a: string, b: string) => `${a} kati ya ${b}`, noHandle: "(hakuna handle)",
       noCollections: "Umeingia, lakini akaunti hii haiwezi kuweka kwenye mkusanyiko wowote. Muombe msimamizi wa hazina ruhusa ya kuweka (au ya msimamizi wa mkusanyiko).",
       checking: "Inakagua kilichopo tayari kwenye mkusanyiko…", exists: "tayari kipo kwenye mkusanyiko", awaiting: "kinasubiri kukaguliwa",
+      checkingRepo: "Inahakiki hazina yote kutafuta faili ambazo tayari zipo… (dakika chache)", existsElsewhere: "tayari iko kwenye hazina (mkusanyiko mwingine)",
+      elsewhereAsk: (n: number, m: number, ex: string) => `Faili ${n} kati ya ${m} za kupakia zinaonekana kuwa tayari ziko kwenye hazina, katika mikusanyiko mingine (kwa mfano baada ya kuelezwa): ${ex}. Uziruke? Kuzipakia tena kungeunda nakala mbili.`,
+      skipThem: "Ziruke", uploadAnyway: "Zipakie hata hivyo",
       retrying: "Tatizo la muda, inajaribu tena:", repaired: "faili limeongezwa kwenye kipengele kilichopo",
       secondPass: "Itajaribu tena faili zilizoshindwa baada ya dakika moja…",
       finished: "Imekamilika.", stopped: "Imesitishwa. \"Endelea kupakia\" huendelea ulipoishia, hata baada ya kufunga programu.",
@@ -666,6 +681,9 @@
       bytesOf: (a: string, b: string) => `${a} من ${b}`, noHandle: "(بلا معرّف handle)",
       noCollections: "تم تسجيل الدخول، لكن هذا الحساب لا يستطيع الإيداع في أي مجموعة. اطلب من مسؤول المستودع صلاحيات الإيداع (أو صلاحيات مسؤول المجموعة).",
       checking: "جارٍ التحقق مما هو موجود في المجموعة…", exists: "موجود مسبقًا في المجموعة", awaiting: "بانتظار المراجعة",
+      checkingRepo: "جارٍ التحقق من المستودع كله بحثًا عن ملفات موجودة… (بضع دقائق)", existsElsewhere: "موجود بالفعل في المستودع (مجموعة أخرى)",
+      elsewhereAsk: (n: number, m: number, ex: string) => `يبدو أن ${n} من أصل ${m} ملفًا للرفع موجودة بالفعل في المستودع، في مجموعات أخرى (مثلًا بعد وصفها): ${ex}. هل تريد تخطيها؟ رفعها مرة أخرى سيُنشئ نسخًا مكررة.`,
+      skipThem: "تخطيها", uploadAnyway: "رفعها على أي حال",
       retrying: "مشكلة مؤقتة، جارٍ إعادة المحاولة:", repaired: "أُضيف الملف إلى العنصر الموجود",
       secondPass: "ستُعاد محاولة الملفات الفاشلة بعد دقيقة…",
       finished: "انتهى.", stopped: "متوقف مؤقتًا. يتابع «استئناف الرفع» من حيث توقّف، حتى بعد إغلاق التطبيق.",
@@ -987,7 +1005,7 @@
       const p = e.payload;
       current = p;
       trackSpeed(p);
-      if (["submitted", "repaired", "error", "exists", "changed"].includes(p.status)) log = [p, ...log].slice(0, 500);
+      if (["submitted", "repaired", "error", "exists", "exists_elsewhere", "changed"].includes(p.status)) log = [p, ...log].slice(0, 500);
       if (p.status === "finished" || p.status === "cancelled") {
         running = false;
         if (p.status === "finished") setPaused(null);
@@ -1208,8 +1226,23 @@
     if (running || updatePct !== null) return;
     running = true; message = null; log = []; current = null; resetSpeed();
     setPaused({ base, folder, collection, pdfOnly, at: new Date().toISOString(), status: "running" });
+    // first, the whole repository: files whose item was moved to another collection (once
+    // described) would otherwise be uploaded again as duplicates
+    let skipElsewhere = true;
+    message = { key: "checkingRepo" };
     try {
-      await invoke("upload", { folder, collection, pdfOnly });
+      const c = await invoke<{ todo: number; in_collection: number; elsewhere: number; examples: string[] }>("upload_check", { folder, collection, pdfOnly });
+      message = null;
+      if (c.elsewhere > 0) {
+        skipElsewhere = await ask(t.elsewhereAsk(c.elsewhere, c.todo, c.examples.join(", ")),
+                                  { title: "DSpace Upload", kind: "warning", okLabel: t.skipThem, cancelLabel: t.uploadAnyway });
+      }
+    } catch {
+      // the check could not finish (e.g. the network): the upload checks the repository itself
+      message = null;
+    }
+    try {
+      await invoke("upload", { folder, collection, pdfOnly, skipElsewhere });
     } catch (err) {
       message = fromError(err);
       running = false;
@@ -1390,6 +1423,7 @@
               {#if p.status === "submitted"}✓ <bdi dir="ltr">{p.file}</bdi> → <bdi dir="ltr">{p.handle ?? t.noHandle}</bdi>{p.archived ? "" : ` (${t.awaiting})`} <span class="dim">{p.seconds} s</span>
               {:else if p.status === "repaired"}✓ <bdi dir="ltr">{p.file}</bdi> → <bdi dir="ltr">{p.handle ?? t.noHandle}</bdi> <span class="dim">({t.repaired}) {p.seconds} s</span>
               {:else if p.status === "exists"}= <bdi dir="ltr">{p.file}</bdi>{t.colon}<span class="dim">{t.exists}</span>
+              {:else if p.status === "exists_elsewhere"}= <bdi dir="ltr">{p.file}</bdi>{t.colon}<span class="dim">{t.existsElsewhere}</span> {#if p.handle}<bdi dir="ltr" class="dim">{p.handle}</bdi>{/if}
               {:else if p.status === "changed"}≠ <bdi dir="ltr">{p.file}</bdi> → <bdi dir="ltr">{p.handle ?? t.noHandle}</bdi>{t.colon}<span class="warn">{t.changed}</span>
               {:else}✗ <bdi dir="ltr">{p.file}</bdi>{t.colon}{#if p.error?.includes("HTTP 413")}{t.tooLarge(fileSize(p.file))}{:else}<bdi dir="ltr">{p.error}</bdi>{/if}{/if}
             </li>

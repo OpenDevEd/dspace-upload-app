@@ -220,6 +220,8 @@ L’application enregistre peu de choses sur chaque fichier, afin que les numér
 """))
 A(h(2, "Files already in the collection", "Fichiers déjà dans la collection"))
 A(par("""
+When you click **Start upload**, the app first checks the whole repository, not only the chosen collection, which takes a few minutes. Once an item has been described it is usually moved to another collection, and the same folder uploaded again would make duplicates. If some files seem to be there already, in other collections, the app says how many and asks whether to skip them (**Skip them**, recommended) or upload them anyway. Skipped files are listed as *already in the repository (another collection)*.
+
 Before uploading, the app reads what is already in the collection:
 
 - A file that is already there, with its file, is skipped.
@@ -228,6 +230,8 @@ Before uploading, the app reads what is already in the collection:
 
 Records that were not made by this app are never changed.
 """, """
+Quand vous cliquez sur **Démarrer le téléversement**, l’application vérifie d’abord tout le dépôt, pas seulement la collection choisie, ce qui prend quelques minutes. Une fois décrit, un élément est généralement déplacé vers une autre collection, et le même dossier téléversé de nouveau créerait des doublons. Si certains fichiers semblent déjà présents, dans d’autres collections, l’application indique leur nombre et demande s’il faut les ignorer (**Les ignorer**, recommandé) ou les téléverser quand même. Les fichiers ignorés sont indiqués comme *déjà dans le dépôt (autre collection)*.
+
 Avant de téléverser, l’application lit ce qui se trouve déjà dans la collection :
 
 - Un fichier déjà présent, avec son fichier, est ignoré.

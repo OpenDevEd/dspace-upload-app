@@ -64,6 +64,10 @@ pub struct Existing {
     pub sources: Vec<String>,
     /// made by this app or its script: its description has "File last modified:"
     pub ours: bool,
+    /// the modification times of the files it was made from, from its "File last modified:"
+    /// lines (seconds since 1970): with the file's size, they find an item whose title and
+    /// source line have been changed since
+    pub mtimes: Vec<i64>,
 }
 
 #[derive(Serialize, Clone)]
@@ -396,17 +400,25 @@ impl DSpace {
 
     /// Items already in a collection, as this account sees them (private ones included).
     pub async fn items_in(&mut self, collection: &str) -> Result<Vec<Existing>, String> {
+        self.items_list(Some(collection)).await
+    }
+
+    /// Every item this account can see, in all collections: so that a file whose item has been
+    /// moved to another collection (once described) is not uploaded again.
+    pub async fn items_all(&mut self) -> Result<Vec<Existing>, String> {
+        self.items_list(None).await
+    }
+
+    /// The items of a collection (or all of them), page by page; a page that fails for a
+    /// passing reason is tried again (items_page).
+    async fn items_list(&mut self, scope: Option<&str>) -> Result<Vec<Existing>, String> {
         let mut out = vec![];
         let mut page = 0;
         loop {
-            let d = self.search_page(&format!("/discover/search/objects?scope={collection}&dsoType=ITEM&size=100&page={page}")).await?;
-            let sr = &d["_embedded"]["searchResult"];
-            for o in sr["_embedded"]["objects"].as_array().cloned().unwrap_or_default() {
-                out.push(existing_of(&o["_embedded"]["indexableObject"]));
-            }
-            let total = sr["page"]["totalPages"].as_i64().unwrap_or(1);
+            let (items, pages, _) = self.items_page(scope, page).await?;
+            out.extend(items.iter().map(existing_of));
             page += 1;
-            if page >= total {
+            if page >= pages {
                 break;
             }
         }
@@ -473,6 +485,22 @@ impl DSpace {
             }
         }
         Ok((vec![], None, it["handle"].as_str().map(String::from)))
+    }
+
+    /// Does the item hold, in its ORIGINAL bundle, a file of this name and size? (A match by
+    /// file time alone needs both: two scans can share a time and a size.) Also its handle.
+    pub async fn holds_file(&mut self, item: &str, name: &str, size: u64) -> Result<(bool, Option<String>), String> {
+        let it = self.get_json(&format!("/core/items/{item}?embed=bundles/bitstreams")).await?;
+        let handle = it["handle"].as_str().map(String::from);
+        for b in it["_embedded"]["bundles"]["_embedded"]["bundles"].as_array().cloned().unwrap_or_default() {
+            if b["name"] == "ORIGINAL" {
+                let found = b["_embedded"]["bitstreams"]["_embedded"]["bitstreams"].as_array().is_some_and(|a| {
+                    a.iter().any(|x| x["sizeBytes"].as_u64() == Some(size) && x["name"].as_str().is_some_and(|n| n.eq_ignore_ascii_case(name)))
+                });
+                return Ok((found, handle));
+            }
+        }
+        Ok((false, handle))
     }
 
     async fn post_file(&mut self, bundle_id: &str, path: &Path) -> Result<Value, String> {
@@ -712,11 +740,17 @@ pub fn existing_of(it: &Value) -> Existing {
         .flat_map(|d| d.lines().filter_map(|l| l.strip_prefix(SOURCE_LINE)).map(|s| s.trim().to_string()).collect::<Vec<_>>())
         .collect();
     sources.extend(vals("dc.identifier.other"));
+    let mtimes = descriptions
+        .iter()
+        .flat_map(|d| d.lines().filter_map(|l| l.strip_prefix("File last modified:")).collect::<Vec<_>>())
+        .filter_map(|t| chrono::DateTime::parse_from_rfc3339(t.trim()).ok().map(|d| d.timestamp()))
+        .collect();
     Existing {
         uuid: it["uuid"].as_str().unwrap_or_default().to_string(),
         title: vals("dc.title").into_iter().next().unwrap_or_default(),
         sources,
         ours: descriptions.iter().any(|d| d.contains("File last modified:")),
+        mtimes,
     }
 }
 
@@ -757,5 +791,6 @@ mod tests {
         let e = existing_of(&it);
         assert_eq!(e.sources, vec!["FacA/001.pdf", "old-001.pdf"]);
         assert!(e.ours && e.title == "001");
+        assert_eq!(e.mtimes, vec![1767225600]); // 2026-01-01T00:00:00+00:00
     }
 }
