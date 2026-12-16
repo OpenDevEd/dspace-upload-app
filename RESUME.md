@@ -27,6 +27,6 @@
 
 ## Open items
 
-1. **DOCiD registration** (`docs/docid.md`): research done, nothing built. Five decisions first: whose DOCiD account, the app or TCC’s harvester, the resource type for mémoires (DOCiD has only Masters/PhD Thesis), files or link only, and the daily limit (100) with TCC.
+1. **DOCiD registration: on hold, not to be built for now** (decided 16 December 2026). First we need to clarify with the DOCiD group (Africa PID Alliance / TCC Africa) what can get a DOCiD: whether theses and mémoires qualify, under which resource type, and whose account. Research is in `docs/docid.md`; after that clarification, the five decisions there (account, the app or TCC’s harvester, resource type for mémoires, files or link only, daily limit).
 2. **Paul on 0.4.13:** confirm in telemetry that he has updated (the network retries and the duplicate check).
 3. **Possible follow-ups:** skip a DSpace page that still fails after retries and report it; resume a long Register where it stopped; a Crossref-only Android version (`docs/android.md`).

@@ -1,5 +1,7 @@
 # DOCiD™: notes for a registration process in DSpace Upload
 
+- **Status (16 December 2026):** on hold. The DOCiD feature is not to be built for now: first we need to clarify with the DOCiD group (Africa PID Alliance / TCC Africa) what can get a DOCiD.
+
 - **Written:** 11 December 2026
 - **Sources:** Openscholar’s notes (`openscholar/africa-evidence-week/africa-pid-alliance-docid.md`, the email to TCC Africa of 29 November 2026), the DOCiD documentation v2.0 saved on 2 December 2026 (`openscholar/tmp/docid/`), Openscholar’s DOCiD client in `OpenDevEd/doi-sync-core` (`src/docid/client.ts`, `src/docid/deposit.ts`), its plan (`OpenDevEd/openscholar`, `plans/identifier-services/README.md`), and DOCiD’s own source (`Africa-PID-Alliance/DOCiD`).
 
