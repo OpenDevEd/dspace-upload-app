@@ -1,5 +1,5 @@
 //! The DOI part of the app: go through the items of a collection (or the whole repository),
-//! and for each item without a DOI either report what Crossref already knows (Check) or
+//! and for each item without a DOI either report what is known about it (Check) or
 //! register a DOI for it (Register; theses whose metadata is complete).
 //!
 //! On Crossref's test system nothing is published and DSpace is not changed. On the live
@@ -27,7 +27,7 @@ pub struct Row {
     pub handle: String,
     pub title: String,
     pub kind: String,
-    /// per item: has_doi | doi_not_registered | doi_conflict | match | possible | none | ready | not_ready |
+    /// per item: has_doi | doi_not_registered | doi_conflict | match | possible | none | not_searched | ready | not_ready |
     /// unsupported | uncatalogued | unknown_type | lookup_failed | registered | test_ok | failed | pending | not_sent;
     /// or a phase: scanning | depositing | waiting | finished | cancelled
     pub status: String,
@@ -236,11 +236,19 @@ fn busy() -> String {
     "another DOI run is still going: wait for it to finish or press Stop".into()
 }
 
-/// Check: for each item without a DOI, what does Crossref know? And is a DOI under our own
+/// Look for the item's title in Crossref, if the person asked for it (`on`). Off by default:
+/// whether a thesis is a duplicate, or has a DOI elsewhere, is decided before it is published,
+/// and a similar title alone must not hold it back. The checks of exact DOIs at doi.org
+/// (never overwrite another item's DOI) do not depend on this.
+async fn title_search(client: &reqwest::Client, c: &Candidate, mailto: &str, on: bool) -> Result<Option<Found>, String> {
+    if on { crossref::lookup(client, c, Some(mailto)).await } else { Ok(None) }
+}
+
+/// Check: for each item without a DOI, what does Crossref know (with `search_titles`)? And is a DOI under our own
 /// prefix really registered, for this item? Read-only: changes nothing.
 #[tauri::command]
 pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope: Option<String>, kinds: String,
-                       update_existing: bool) -> Result<Summary, String> {
+                       update_existing: bool, search_titles: bool) -> Result<Summary, String> {
     let mut guard = state.ds_doi.try_lock().map_err(|_| busy())?;
     state.cancel_doi.store(false, Ordering::SeqCst);
     let ds = guard.as_mut().ok_or("not logged in")?;
@@ -250,7 +258,7 @@ pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope:
     let mut report = Report::new(&app, "check")?;
     // telemetry as it goes: the start now, rows that went wrong as they come, a summary at the end
     report.rt = realtime(&state, "check", cfg.live, &ds.base);
-    state.tsend("doi_started", json!({"run": "check", "kinds": kinds, "scope": scope, "server": ds.base, "update_existing": update_existing,
+    state.tsend("doi_started", json!({"run": "check", "kinds": kinds, "scope": scope, "server": ds.base, "update_existing": update_existing, "search_titles": search_titles,
                                       "crossref": settings_props(&cfg)}));
     *state.last_report.lock().map_err(|e| e.to_string())? = Some(report.path.clone());
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
@@ -315,7 +323,7 @@ pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope:
                     row.status = "uncatalogued".into();
                 } else {
                     let _ = app.emit("doi", &Row { status: "scanning".into(), ..row.clone() });
-                    match crossref::lookup(&client, &c, Some(cfg.email.as_str())).await {
+                    match title_search(&client, &c, &cfg.email, search_titles).await {
                         Ok(Some(f)) => {
                             row.status = f.verdict.clone();
                             row.doi = Some(f.doi.clone());
@@ -326,7 +334,8 @@ pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope:
                             row.status = match c.kind {
                                 Kind::Dissertation if b.is_empty() => "ready",
                                 Kind::Dissertation => "not_ready",
-                                Kind::Article => "none",
+                                Kind::Article if search_titles => "none",
+                                Kind::Article => "not_searched",
                                 Kind::Other => "unsupported",
                                 Kind::Unknown => "unknown_type",
                             }
@@ -357,7 +366,7 @@ pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope:
     }
     .await;
     let _ = app.emit("doi", &Row { status: if cancelled { "cancelled" } else { "finished" }.into(), ..Default::default() });
-    let mut props = json!({"kinds": kinds, "cancelled": cancelled, "counts": counts, "update_existing": update_existing, "crossref": settings_props(&cfg)});
+    let mut props = json!({"kinds": kinds, "cancelled": cancelled, "counts": counts, "update_existing": update_existing, "search_titles": search_titles, "crossref": settings_props(&cfg)});
     props["server"] = ds.base.clone().into();
     failures_props(&mut props);
     if let Err(e) = &res {
@@ -423,20 +432,20 @@ fn ledger(app: &tauri::AppHandle, entry: serde_json::Value) -> Result<(), String
     writeln!(f, "{entry}").map_err(|e| format!("{}: {e}", path.display()))
 }
 
-/// Register: DOIs for theses without one whose metadata is complete and that Crossref does
-/// not already seem to know; at most `limit` per run.
+/// Register: DOIs for theses without one whose metadata is complete (and, with `search_titles`,
+/// that Crossref does not already seem to know); at most `limit` per run.
 #[tauri::command]
 pub async fn doi_register(app: tauri::AppHandle, state: State<'_, AppState>, scope: Option<String>, limit: usize,
-                          live: bool, update_existing: bool) -> Result<Summary, String> {
+                          live: bool, update_existing: bool, search_titles: bool) -> Result<Summary, String> {
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     let mut server = String::new();
     failures_reset();
-    let res = run_register(&app, &state, scope, limit, live, update_existing, &mut counts, &mut server).await;
+    let res = run_register(&app, &state, scope, limit, live, update_existing, search_titles, &mut counts, &mut server).await;
     // a telemetry event for every run, also when it was stopped or failed: the counts, the
     // Crossref settings (not the password) and the theses that failed, with Crossref's message
     let cfg = prefs::load(&app).crossref;
     let mut props = json!({"live": live, "limit": limit, "counts": counts, "cancelled": state.cancel_doi.load(Ordering::SeqCst),
-                           "update_existing": update_existing, "crossref": settings_props(&cfg)});
+                           "update_existing": update_existing, "search_titles": search_titles, "crossref": settings_props(&cfg)});
     props["server"] = server.into();
     failures_props(&mut props);
     if let Err(e) = &res {
@@ -448,7 +457,7 @@ pub async fn doi_register(app: tauri::AppHandle, state: State<'_, AppState>, sco
 
 #[allow(clippy::too_many_arguments)]
 async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope: Option<String>, limit: usize, live: bool,
-                      update_existing: bool, counts: &mut BTreeMap<String, usize>, server: &mut String) -> Result<Summary, String> {
+                      update_existing: bool, search_titles: bool, counts: &mut BTreeMap<String, usize>, server: &mut String) -> Result<Summary, String> {
     let mut guard = state.ds_doi.try_lock().map_err(|_| busy())?;
     state.cancel_doi.store(false, Ordering::SeqCst);
     let cfg = prefs::load(app).crossref;
@@ -480,7 +489,7 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
     // telemetry as it goes: the start now, each thesis's outcome as it comes, a summary at the end
     report.rt = realtime(state, "register", cfg.live, &ds.base);
     state.tsend("doi_started", json!({"run": "register", "live": cfg.live, "limit": limit, "scope": scope, "server": ds.base,
-                                      "update_existing": update_existing, "crossref": settings_props(&cfg)}));
+                                      "update_existing": update_existing, "search_titles": search_titles, "crossref": settings_props(&cfg)}));
     *state.last_report.lock().map_err(|e| e.to_string())? = Some(report.path.clone());
     let summary = |counts: &BTreeMap<String, usize>, report: &Report| Summary { counts: counts.clone(), report: report.path.display().to_string() };
     let base = ds.base.clone();
@@ -613,7 +622,7 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
                         row.status = "lookup_failed".into();
                         row.detail = Some(format!("could not check at doi.org: {e}"));
                     }
-                    Ok(None) => match crossref::lookup(&client, &c, Some(cfg.email.as_str())).await {
+                    Ok(None) => match title_search(&client, &c, &cfg.email, search_titles).await {
                         Ok(Some(f)) => {
                             row.status = f.verdict.clone();
                             row.doi = Some(f.doi.clone());

@@ -72,7 +72,7 @@
       loginFirst: "Log in first.",
       tabUpload: "Upload",
       tabDoi: "Crossref DOI",
-      doiLead: "Find items without a DOI and look them up in Crossref (Check: changes nothing). Then register DOIs for theses whose metadata is complete (Register). Try Register on Crossref's test system first.",
+      doiLead: "Find items without a DOI (Check: changes nothing). Then register DOIs for theses whose metadata is complete (Register). Try Register on Crossref's test system first.",
       crSettings: "Crossref settings",
       crTest: "Test system (test.crossref.org): nothing is published and DSpace is not changed",
       crLive: "Live system: DOIs are registered and added to the items in DSpace",
@@ -112,6 +112,9 @@
       st_pending: "Crossref has not finished",
       updateExisting: "Check existing records and update them if needed", st_updated: "Crossref record updated", st_outdated: "Crossref record out of date",
       iUpdateExisting: "For theses that already have a DOI under your prefix, the app compares the record at Crossref with DSpace (authors, title, year, landing page, abstract). DSpace counts as right: Check reports a record that differs, and Register on the live system sends it again, updating it. Ticked at every start.",
+      searchTitles: "Search Crossref for the same title first", st_not_searched: "no DOI in DSpace (Crossref not searched)",
+      iSearchTitles: "For items without a DOI, the app searches Crossref by title and first author. Register then skips every thesis with a similar title there, also when it is only possibly the same work. Leave this unticked if duplicates and DOIs from elsewhere are dealt with before items reach DSpace. Whether a DOI already in DSpace, or the one an item would get, is registered is always checked. Unticked at every start.",
+      confirmNoSearch: "Crossref will not be searched for the same titles first.",
       regLimit: "Theses to register, at most",
       checkNote: "Check: nothing is changed, in Crossref or in DSpace.",
       registerOn: "Register on",
@@ -134,8 +137,8 @@
       iCrInstitution: "The awarding institution, written into every thesis record. The faculty or institute in the item's dc.publisher is added as the department.",
       iScope: "The whole repository, or one of the collections this account may submit to.",
       iKinds: "The kind comes from the item's dc.type; without one, \"thesis?\" is a guess from the title. All kinds can be looked up in Crossref; only theses whose dc.type says so can be registered at the moment.",
-      iCheck: "Check looks up every item without a DOI in Crossref, by title, authors and year, and writes a report you can save as CSV. \"Found in Crossref\" means a close match: the work probably has a DOI from its publisher already.",
-      iRegLimit: "Register sends at most this many theses per run, in batches of 20, and waits for Crossref's answer to each batch (usually a few minutes). Theses that Crossref seems to know already, or that lack an author, year or handle, are skipped. Start with a small number. Private or withdrawn items, and theses whose author field holds something other than names (such as a supervisor note), are not registered.",
+      iCheck: "Check lists the items with and without a DOI and what theses still lack. If the title search is ticked, it also looks up every item without a DOI in Crossref, by title, authors and year. It writes a report you can save as CSV. \"Found in Crossref\" means a close match: the work probably has a DOI from its publisher already.",
+      iRegLimit: "Register sends at most this many theses per run, in batches of 20, and waits for Crossref's answer to each batch (usually a few minutes). Theses that lack an author, year or handle are skipped, and, if the title search is ticked, those that Crossref seems to know already. Start with a small number. Private or withdrawn items, and theses whose author field holds something other than names (such as a supervisor note), are not registered.",
       crUserBad: "The Crossref username is not entered correctly. A personal login is your email, a slash and the role, for example me@example.org/myrole.",
       st_doi_not_registered: "has a DOI with your prefix that is not registered",
       st_doi_conflict: "the DOI is registered for another page",
@@ -199,7 +202,7 @@
       loginFirst: "Connectez-vous d’abord.",
       tabUpload: "Envoi",
       tabDoi: "DOI Crossref",
-      doiLead: "Trouver les éléments sans DOI et les rechercher dans Crossref (Vérifier : ne modifie rien). Puis enregistrer des DOI pour les thèses et mémoires dont les métadonnées sont complètes (Enregistrer). Essayez d’abord Enregistrer sur le système de test de Crossref.",
+      doiLead: "Trouver les éléments sans DOI (Vérifier : ne modifie rien). Puis enregistrer des DOI pour les thèses et mémoires dont les métadonnées sont complètes (Enregistrer). Essayez d’abord Enregistrer sur le système de test de Crossref.",
       crSettings: "Réglages Crossref",
       crTest: "Système de test (test.crossref.org) : rien n’est publié et DSpace n’est pas modifié",
       crLive: "Système réel : les DOI sont enregistrés et ajoutés aux éléments dans DSpace",
@@ -239,6 +242,9 @@
       st_pending: "Crossref n’a pas terminé",
       updateExisting: "Vérifier les notices existantes et les mettre à jour si nécessaire", st_updated: "notice Crossref mise à jour", st_outdated: "notice Crossref à mettre à jour",
       iUpdateExisting: "Pour les thèses qui ont déjà un DOI sous votre préfixe, l’application compare la notice de Crossref avec DSpace (auteurs, titre, année, page d’accueil, résumé). DSpace fait foi : Vérifier signale une notice qui diffère, et Enregistrer sur le système réel la renvoie pour la mettre à jour. Cochée à chaque démarrage.",
+      searchTitles: "Chercher d’abord le même titre dans Crossref", st_not_searched: "pas de DOI dans DSpace (Crossref non consulté)",
+      iSearchTitles: "Pour les éléments sans DOI, l’application cherche dans Crossref par titre et premier auteur. Enregistrer ignore alors toute thèse dont un titre semblable s’y trouve, même si ce n’est que peut-être la même œuvre. Laissez cette case décochée si les doublons et les DOI attribués ailleurs sont traités avant l’arrivée des éléments dans DSpace. L’application vérifie toujours si un DOI déjà dans DSpace, ou celui que l’élément recevrait, est enregistré. Décochée à chaque démarrage.",
+      confirmNoSearch: "Les mêmes titres ne seront pas d’abord recherchés dans Crossref.",
       regLimit: "Thèses à enregistrer, au plus",
       checkNote: "Vérifier : rien n’est modifié, ni dans Crossref ni dans DSpace.",
       registerOn: "Enregistrer sur",
@@ -261,8 +267,8 @@
       iCrInstitution: "L’établissement qui délivre le diplôme, inscrit dans chaque notice de thèse. La faculté ou l’institut indiqué dans dc.publisher est ajouté comme département.",
       iScope: "Tout le dépôt, ou l’une des collections dans lesquelles ce compte peut déposer.",
       iKinds: "Le genre vient du dc.type de l’item ; sans lui, « thesis? » est une supposition d’après le titre. Tous les genres peuvent être recherchés dans Crossref ; pour l’instant, seules les thèses dont le dc.type l’indique peuvent être enregistrées.",
-      iCheck: "Vérifier recherche dans Crossref chaque item sans DOI, par titre, auteurs et année, et produit un rapport à enregistrer en CSV. « Trouvé dans Crossref » signifie une correspondance proche : l’œuvre a probablement déjà un DOI de son éditeur.",
-      iRegLimit: "Enregistrer envoie au plus ce nombre de thèses par passage, par lots de 20, et attend la réponse de Crossref pour chaque lot (en général quelques minutes). Les thèses que Crossref semble déjà connaître, ou sans auteur, année ou handle, sont ignorées. Commencez par un petit nombre. Les items privés ou retirés, et les thèses dont le champ auteur contient autre chose que des noms (par exemple une mention du directeur), ne sont pas enregistrés.",
+      iCheck: "Vérifier liste les items avec et sans DOI et ce qui manque aux thèses. Si la recherche par titre est cochée, il recherche aussi dans Crossref chaque item sans DOI, par titre, auteurs et année. Il produit un rapport à enregistrer en CSV. « Trouvé dans Crossref » signifie une correspondance proche : l’œuvre a probablement déjà un DOI de son éditeur.",
+      iRegLimit: "Enregistrer envoie au plus ce nombre de thèses par passage, par lots de 20, et attend la réponse de Crossref pour chaque lot (en général quelques minutes). Les thèses sans auteur, année ou handle sont ignorées, ainsi que, si la recherche par titre est cochée, celles que Crossref semble déjà connaître. Commencez par un petit nombre. Les items privés ou retirés, et les thèses dont le champ auteur contient autre chose que des noms (par exemple une mention du directeur), ne sont pas enregistrés.",
       crUserBad: "Le nom d’utilisateur Crossref n’est pas saisi correctement. Un identifiant personnel s’écrit e-mail, barre oblique et rôle, par exemple moi@exemple.org/monrole.",
       st_doi_not_registered: "a un DOI de votre préfixe qui n’est pas enregistré",
       st_doi_conflict: "le DOI est enregistré pour une autre page",
@@ -326,7 +332,7 @@
       loginFirst: "Inicie sesión primero.",
       tabUpload: "Subida",
       tabDoi: "DOI de Crossref",
-      doiLead: "Encontrar los ítems sin DOI y buscarlos en Crossref (Comprobar: no cambia nada). Después, registrar DOI para las tesis con metadatos completos (Registrar). Pruebe Registrar primero en el sistema de prueba de Crossref.",
+      doiLead: "Encontrar los ítems sin DOI (Comprobar: no cambia nada). Después, registrar DOI para las tesis con metadatos completos (Registrar). Pruebe Registrar primero en el sistema de prueba de Crossref.",
       crSettings: "Configuración de Crossref",
       crTest: "Sistema de prueba (test.crossref.org): no se publica nada y DSpace no cambia",
       crLive: "Sistema real: los DOI se registran y se añaden a los ítems en DSpace",
@@ -366,6 +372,9 @@
       st_pending: "Crossref no ha terminado",
       updateExisting: "Comprobar los registros existentes y actualizarlos si es necesario", st_updated: "registro de Crossref actualizado", st_outdated: "registro de Crossref desactualizado",
       iUpdateExisting: "Para las tesis que ya tienen un DOI con su prefijo, la aplicación compara el registro de Crossref con DSpace (autores, título, año, página de destino, resumen). DSpace es la referencia: Comprobar señala un registro que difiere y Registrar en el sistema real lo vuelve a enviar para actualizarlo. Marcada en cada inicio.",
+      searchTitles: "Buscar antes el mismo título en Crossref", st_not_searched: "sin DOI en DSpace (no se buscó en Crossref)",
+      iSearchTitles: "Para los ítems sin DOI, la aplicación busca en Crossref por título y primer autor. Registrar omite entonces toda tesis con un título parecido allí, aunque solo sea quizá la misma obra. Déjela sin marcar si los duplicados y los DOI de otras fuentes se resuelven antes de que los ítems lleguen a DSpace. Siempre se comprueba si está registrado un DOI que ya está en DSpace o el que recibiría el ítem. Sin marcar en cada inicio.",
+      confirmNoSearch: "No se buscarán antes los mismos títulos en Crossref.",
       regLimit: "Tesis que registrar, como máximo",
       checkNote: "Comprobar: no se cambia nada, ni en Crossref ni en DSpace.",
       registerOn: "Registrar en",
@@ -388,8 +397,8 @@
       iCrInstitution: "La institución que otorga el título, que figura en cada registro de tesis. La facultad o el instituto de dc.publisher se añade como departamento.",
       iScope: "Todo el repositorio, o una de las colecciones en las que esta cuenta puede depositar.",
       iKinds: "El tipo viene del dc.type del ítem; sin él, «thesis?» es una suposición a partir del título. Todos los tipos se pueden buscar en Crossref; por ahora solo se pueden registrar tesis cuyo dc.type lo indique.",
-      iCheck: "Comprobar busca en Crossref cada ítem sin DOI, por título, autores y año, y crea un informe que puede guardar en CSV. «Encontrado en Crossref» indica una coincidencia cercana: probablemente la obra ya tiene un DOI de su editorial.",
-      iRegLimit: "Registrar envía como máximo este número de tesis por ejecución, en lotes de 20, y espera la respuesta de Crossref a cada lote (normalmente unos minutos). Se omiten las tesis que Crossref parece conocer ya o que no tienen autor, año o handle. Empiece con un número pequeño. No se registran los ítems privados o retirados, ni las tesis cuyo campo de autor contiene algo que no son nombres (como una nota del director).",
+      iCheck: "Comprobar enumera los ítems con y sin DOI y lo que falta a las tesis. Si la búsqueda por título está marcada, también busca en Crossref cada ítem sin DOI, por título, autores y año. Crea un informe que puede guardar en CSV. «Encontrado en Crossref» indica una coincidencia cercana: probablemente la obra ya tiene un DOI de su editorial.",
+      iRegLimit: "Registrar envía como máximo este número de tesis por ejecución, en lotes de 20, y espera la respuesta de Crossref a cada lote (normalmente unos minutos). Se omiten las tesis que no tienen autor, año o handle y, si la búsqueda por título está marcada, las que Crossref parece conocer ya. Empiece con un número pequeño. No se registran los ítems privados o retirados, ni las tesis cuyo campo de autor contiene algo que no son nombres (como una nota del director).",
       crUserBad: "El usuario de Crossref no está bien escrito. Un usuario personal es su correo, una barra y el rol, por ejemplo yo@ejemplo.org/mirol.",
       st_doi_not_registered: "tiene un DOI de su prefijo que no está registrado",
       st_doi_conflict: "el DOI está registrado para otra página",
@@ -453,7 +462,7 @@
       loginFirst: "Inicie sessão primeiro.",
       tabUpload: "Envio",
       tabDoi: "DOI Crossref",
-      doiLead: "Encontrar os itens sem DOI e procurá-los no Crossref (Verificar: não altera nada). Depois, registar DOI para as teses com metadados completos (Registar). Experimente Registar primeiro no sistema de teste do Crossref.",
+      doiLead: "Encontrar os itens sem DOI (Verificar: não altera nada). Depois, registar DOI para as teses com metadados completos (Registar). Experimente Registar primeiro no sistema de teste do Crossref.",
       crSettings: "Definições do Crossref",
       crTest: "Sistema de teste (test.crossref.org): nada é publicado e o DSpace não é alterado",
       crLive: "Sistema real: os DOI são registados e acrescentados aos itens no DSpace",
@@ -493,6 +502,9 @@
       st_pending: "o Crossref não terminou",
       updateExisting: "Verificar os registos existentes e atualizá-los se necessário", st_updated: "registo Crossref atualizado", st_outdated: "registo Crossref desatualizado",
       iUpdateExisting: "Para as teses que já têm um DOI com o seu prefixo, a aplicação compara o registo do Crossref com o DSpace (autores, título, ano, página de destino, resumo). O DSpace é a referência: Verificar assinala um registo diferente e Registar no sistema real volta a enviá-lo para o atualizar. Marcada em cada arranque.",
+      searchTitles: "Procurar primeiro o mesmo título no Crossref", st_not_searched: "sem DOI no DSpace (Crossref não consultado)",
+      iSearchTitles: "Para os itens sem DOI, a aplicação procura no Crossref por título e primeiro autor. Registar ignora então todas as teses com um título semelhante lá, mesmo que seja apenas talvez a mesma obra. Deixe desmarcada se os duplicados e os DOI atribuídos noutro lado forem tratados antes de os itens chegarem ao DSpace. Verifica-se sempre se um DOI já no DSpace, ou o que o item receberia, está registado. Desmarcada em cada arranque.",
+      confirmNoSearch: "Os mesmos títulos não serão procurados primeiro no Crossref.",
       regLimit: "Teses a registar, no máximo",
       checkNote: "Verificar: nada é alterado, nem no Crossref nem no DSpace.",
       registerOn: "Registar em",
@@ -515,8 +527,8 @@
       iCrInstitution: "A instituição que confere o grau, escrita em cada registo de tese. A faculdade ou o instituto em dc.publisher é acrescentado como departamento.",
       iScope: "Todo o repositório, ou uma das coleções em que esta conta pode depositar.",
       iKinds: "O tipo vem do dc.type do item; sem ele, «thesis?» é uma suposição a partir do título. Todos os tipos podem ser procurados no Crossref; por agora só as teses cujo dc.type o indique podem ser registadas.",
-      iCheck: "Verificar procura no Crossref cada item sem DOI, por título, autores e ano, e cria um relatório que pode guardar em CSV. «Encontrado no Crossref» indica uma correspondência próxima: a obra provavelmente já tem um DOI da sua editora.",
-      iRegLimit: "Registar envia no máximo este número de teses por execução, em lotes de 20, e espera pela resposta do Crossref a cada lote (normalmente alguns minutos). São ignoradas as teses que o Crossref parece já conhecer ou sem autor, ano ou handle. Comece com um número pequeno. Não são registados os itens privados ou retirados, nem as teses cujo campo de autor contém algo que não sejam nomes (como uma nota do orientador).",
+      iCheck: "Verificar lista os itens com e sem DOI e o que falta às teses. Se a pesquisa por título estiver marcada, também procura no Crossref cada item sem DOI, por título, autores e ano. Cria um relatório que pode guardar em CSV. «Encontrado no Crossref» indica uma correspondência próxima: a obra provavelmente já tem um DOI da sua editora.",
+      iRegLimit: "Registar envia no máximo este número de teses por execução, em lotes de 20, e espera pela resposta do Crossref a cada lote (normalmente alguns minutos). São ignoradas as teses sem autor, ano ou handle e, se a pesquisa por título estiver marcada, as que o Crossref parece já conhecer. Comece com um número pequeno. Não são registados os itens privados ou retirados, nem as teses cujo campo de autor contém algo que não sejam nomes (como uma nota do orientador).",
       crUserBad: "O utilizador do Crossref não está escrito corretamente. Um utilizador pessoal é o seu e-mail, uma barra e a função, por exemplo eu@exemplo.org/minhafuncao.",
       st_doi_not_registered: "tem um DOI do seu prefixo que não está registado",
       st_doi_conflict: "o DOI está registado para outra página",
@@ -580,7 +592,7 @@
       loginFirst: "Ingia kwanza.",
       tabUpload: "Pakia",
       tabDoi: "DOI za Crossref",
-      doiLead: "Tafuta vipengele visivyo na DOI na uvitafute kwenye Crossref (Hakiki: haibadilishi chochote). Kisha sajili DOI kwa tasnifu zenye metadata kamili (Sajili). Jaribu Sajili kwanza kwenye mfumo wa majaribio wa Crossref.",
+      doiLead: "Tafuta vipengele visivyo na DOI (Hakiki: haibadilishi chochote). Kisha sajili DOI kwa tasnifu zenye metadata kamili (Sajili). Jaribu Sajili kwanza kwenye mfumo wa majaribio wa Crossref.",
       crSettings: "Mipangilio ya Crossref",
       crTest: "Mfumo wa majaribio (test.crossref.org): hakuna kinachochapishwa na DSpace haibadilishwi",
       crLive: "Mfumo halisi: DOI husajiliwa na kuongezwa kwenye vipengele katika DSpace",
@@ -620,6 +632,9 @@
       st_pending: "Crossref haijamaliza",
       updateExisting: "Hakiki rekodi zilizopo na uzisasishe ikihitajika", st_updated: "rekodi ya Crossref imesasishwa", st_outdated: "rekodi ya Crossref imepitwa na wakati",
       iUpdateExisting: "Kwa tasnifu ambazo tayari zina DOI chini ya kiambishi chako, programu hulinganisha rekodi ya Crossref na DSpace (waandishi, kichwa, mwaka, ukurasa wa kutua, muhtasari). DSpace ndiyo sahihi: Hakiki huonyesha rekodi inayotofautiana, na Sajili kwenye mfumo halisi huituma tena ili kuisasisha. Imewekwa alama kila programu inapoanza.",
+      searchTitles: "Tafuta kwanza kichwa kilekile kwenye Crossref", st_not_searched: "hakuna DOI kwenye DSpace (Crossref haikutafutwa)",
+      iSearchTitles: "Kwa vipengele visivyo na DOI, programu hutafuta kwenye Crossref kwa kichwa na mwandishi wa kwanza. Kisha Sajili huruka kila tasnifu yenye kichwa kinachofanana huko, hata kama huenda tu ni kazi ileile. Usiweke alama ikiwa nakala rudufu na DOI za kwingine hushughulikiwa kabla vipengele havijafika DSpace. Programu hukagua kila mara kama DOI iliyopo tayari kwenye DSpace, au ile ambayo kipengele kingepata, imesajiliwa. Haina alama kila programu inapoanza.",
+      confirmNoSearch: "Vichwa vilevile havitatafutwa kwanza kwenye Crossref.",
       regLimit: "Tasnifu za kusajili, kwa kiwango cha juu",
       checkNote: "Hakiki: hakuna kinachobadilishwa, wala kwenye Crossref wala kwenye DSpace.",
       registerOn: "Sajili kwenye",
@@ -642,8 +657,8 @@
       iCrInstitution: "Taasisi inayotoa shahada, inayoandikwa kwenye kila rekodi ya tasnifu. Kitivo au taasisi iliyo kwenye dc.publisher ya kipengee huongezwa kama idara.",
       iScope: "Hazina yote, au mmoja wa mikusanyiko ambayo akaunti hii inaruhusiwa kuwasilisha ndani yake.",
       iKinds: "Aina inatoka kwenye dc.type ya kipengee; bila hiyo, \"thesis?\" ni makisio kutoka kwenye kichwa. Aina zote zinaweza kutafutwa kwenye Crossref; kwa sasa ni tasnifu tu ambazo dc.type yake inasema hivyo zinazoweza kusajiliwa.",
-      iCheck: "Kagua hutafuta kwenye Crossref kila kipengee kisicho na DOI, kwa kichwa, waandishi na mwaka, na huandika ripoti unayoweza kuhifadhi kama CSV. \"Imepatikana kwenye Crossref\" inamaanisha ulinganifu wa karibu: huenda kazi hiyo tayari ina DOI kutoka kwa mchapishaji wake.",
-      iRegLimit: "Sajili hutuma tasnifu zisizozidi idadi hii kwa kila mzunguko, kwa makundi ya 20, na husubiri jibu la Crossref kwa kila kundi (kwa kawaida dakika chache). Tasnifu ambazo Crossref inaonekana kuzijua tayari, au zisizo na mwandishi, mwaka au handle, zinarukwa. Anza na idadi ndogo. Vipengee vya faragha au vilivyoondolewa, na tasnifu ambazo sehemu ya mwandishi ina kitu kingine zaidi ya majina (kama maelezo ya msimamizi), havisajiliwi.",
+      iCheck: "Hakiki huorodhesha vipengee vyenye DOI na visivyo na DOI, na kinachokosekana kwenye tasnifu. Utafutaji kwa kichwa ukiwekwa alama, pia hutafuta kwenye Crossref kila kipengee kisicho na DOI, kwa kichwa, waandishi na mwaka. Huandika ripoti unayoweza kuhifadhi kama CSV. \"Imepatikana kwenye Crossref\" inamaanisha ulinganifu wa karibu: huenda kazi hiyo tayari ina DOI kutoka kwa mchapishaji wake.",
+      iRegLimit: "Sajili hutuma tasnifu zisizozidi idadi hii kwa kila mzunguko, kwa makundi ya 20, na husubiri jibu la Crossref kwa kila kundi (kwa kawaida dakika chache). Tasnifu zisizo na mwandishi, mwaka au handle zinarukwa, na, utafutaji kwa kichwa ukiwekwa alama, zile ambazo Crossref inaonekana kuzijua tayari. Anza na idadi ndogo. Vipengee vya faragha au vilivyoondolewa, na tasnifu ambazo sehemu ya mwandishi ina kitu kingine zaidi ya majina (kama maelezo ya msimamizi), havisajiliwi.",
       crUserBad: "Jina la mtumiaji la Crossref halijaandikwa ipasavyo. Jina binafsi ni barua pepe yako, mkwaju na jukumu, kwa mfano mimi@mfano.org/jukumulangu.",
       st_doi_not_registered: "ina DOI ya kiambishi chako ambayo haijasajiliwa",
       st_doi_conflict: "DOI imesajiliwa kwa ukurasa mwingine",
@@ -707,7 +722,7 @@
       loginFirst: "سجّل الدخول أولًا.",
       tabUpload: "الرفع",
       tabDoi: "معرّفات DOI من Crossref",
-      doiLead: "ابحث عن العناصر التي ليس لها معرّف DOI وابحث عنها في Crossref (تحقّق: لا يغيّر شيئًا). ثم سجّل معرّفات DOI للأطروحات المكتملة البيانات الوصفية (تسجيل). جرّب التسجيل أولًا على نظام الاختبار في Crossref.",
+      doiLead: "ابحث عن العناصر التي ليس لها معرّف DOI (تحقّق: لا يغيّر شيئًا). ثم سجّل معرّفات DOI للأطروحات المكتملة البيانات الوصفية (تسجيل). جرّب التسجيل أولًا على نظام الاختبار في Crossref.",
       crSettings: "إعدادات Crossref",
       crTest: "نظام الاختبار (test.crossref.org): لا يُنشر شيء ولا يتغيّر DSpace",
       crLive: "النظام الفعلي: تُسجَّل معرّفات DOI وتُضاف إلى العناصر في DSpace",
@@ -747,6 +762,9 @@
       st_pending: "لم ينتهِ Crossref بعد",
       updateExisting: "التحقق من السجلات الموجودة وتحديثها عند الحاجة", st_updated: "تم تحديث سجل Crossref", st_outdated: "سجل Crossref قديم",
       iUpdateExisting: "بالنسبة للأطروحات التي لها معرّف DOI ضمن بادئتك، يقارن التطبيق سجل Crossref بسجل DSpace (المؤلفون والعنوان والسنة وصفحة الوصول والملخص). يُعتمد DSpace مرجعًا: يُظهر التحقق السجلّ المختلف، ويعيد التسجيل على النظام الفعلي إرساله لتحديثه. محدّد عند كل تشغيل.",
+      searchTitles: "البحث أولًا عن العنوان نفسه في Crossref", st_not_searched: "لا معرّف DOI في DSpace (لم يُبحث في Crossref)",
+      iSearchTitles: "بالنسبة للعناصر التي ليس لها معرّف DOI، يبحث التطبيق في Crossref بالعنوان والمؤلف الأول. وعندها يتخطى «تسجيل» كل أطروحة لها عنوان مشابه هناك، حتى إن كان مجرد احتمال أنها العمل نفسه. اتركه غير محدّد إذا كانت النسخ المكررة ومعرّفات DOI الصادرة من جهات أخرى تُعالَج قبل وصول العناصر إلى DSpace. يُتحقَّق دائمًا مما إذا كان المعرّف الموجود في DSpace، أو الذي سيحصل عليه العنصر، مسجّلًا. غير محدّد عند كل تشغيل.",
+      confirmNoSearch: "لن يُبحث أولًا عن العناوين نفسها في Crossref.",
       regLimit: "عدد الأطروحات المراد تسجيلها، بحدّ أقصى",
       checkNote: "تحقّق: لا يتغيّر شيء، لا في Crossref ولا في DSpace.",
       registerOn: "التسجيل على",
@@ -769,8 +787,8 @@
       iCrInstitution: "المؤسسة المانحة للشهادة، وتُكتب في كل سجل أطروحة. وتُضاف الكلية أو المعهد الوارد في dc.publisher للعنصر بوصفه القسم.",
       iScope: "المستودع كله، أو إحدى المجموعات التي يحق لهذا الحساب الإيداع فيها.",
       iKinds: "يُؤخذ النوع من dc.type للعنصر؛ وبدونه فإن «thesis?» تخمين من العنوان. يمكن البحث عن كل الأنواع في Crossref، أما التسجيل فمتاح حاليًا للأطروحات التي يذكر dc.type أنها كذلك فقط.",
-      iCheck: "يبحث «تحقق» في Crossref عن كل عنصر بلا DOI، بالعنوان والمؤلفين والسنة، ويُعدّ تقريرًا يمكنك حفظه بصيغة CSV. «موجود في Crossref» يعني تطابقًا قريبًا: من المرجح أن للعمل DOI من ناشره بالفعل.",
-      iRegLimit: "يرسل «تسجيل» هذا العدد من الأطروحات على الأكثر في كل تشغيل، في دفعات من 20، وينتظر رد Crossref على كل دفعة (عادةً بضع دقائق). تُتخطى الأطروحات التي يبدو أن Crossref تعرفها، أو التي ينقصها مؤلف أو سنة أو handle. ابدأ بعدد صغير. لا تُسجَّل العناصر الخاصة أو المسحوبة، ولا الأطروحات التي يحتوي حقل المؤلف فيها على شيء غير الأسماء (مثل ملاحظة عن المشرف).",
+      iCheck: "يسرد «تحقق» العناصر التي لها DOI والتي ليس لها، وما ينقص الأطروحات. وإذا كان البحث بالعنوان محددًا، يبحث أيضًا في Crossref عن كل عنصر بلا DOI، بالعنوان والمؤلفين والسنة. ويُعدّ تقريرًا يمكنك حفظه بصيغة CSV. «موجود في Crossref» يعني تطابقًا قريبًا: من المرجح أن للعمل DOI من ناشره بالفعل.",
+      iRegLimit: "يرسل «تسجيل» هذا العدد من الأطروحات على الأكثر في كل تشغيل، في دفعات من 20، وينتظر رد Crossref على كل دفعة (عادةً بضع دقائق). تُتخطى الأطروحات التي ينقصها مؤلف أو سنة أو handle، وكذلك التي يبدو أن Crossref تعرفها إذا كان البحث بالعنوان محددًا. ابدأ بعدد صغير. لا تُسجَّل العناصر الخاصة أو المسحوبة، ولا الأطروحات التي يحتوي حقل المؤلف فيها على شيء غير الأسماء (مثل ملاحظة عن المشرف).",
       crUserBad: "اسم مستخدم Crossref غير مكتوب بشكل صحيح. اسم الدخول الشخصي هو بريدك الإلكتروني ثم شرطة مائلة ثم الدور، مثل ‎me@example.org/myrole‎.",
       st_doi_not_registered: "لديه DOI ببادئتك لكنه غير مسجَّل",
       st_doi_conflict: "معرّف DOI مسجَّل لصفحة أخرى",
@@ -1095,6 +1113,8 @@
   // "Check existing records and update them if needed": ticked at every start; unticking it is
   // not remembered
   let doiUpdate = $state(true);
+  // off by default: duplicates and DOIs from elsewhere are decided before items reach DSpace
+  let doiSearch = $state(false);
   let doiRunning = $state(false);
   let doiRows = $state<DoiRow[]>([]);
   let doiCurrent = $state<DoiRow | null>(null);
@@ -1148,15 +1168,15 @@
       if (kind === "register") {
         if (crUserBad) { doiMessage = { key: "crUserBad" }; return; }
         if (crMissing) { doiMessage = { key: "settingsMissing" }; return; }
-        if (cr.live && !(await ask(t.confirmLive(doiLimit), { title: "Crossref", kind: "warning" }))) return;
+        if (cr.live && !(await ask(t.confirmLive(doiLimit) + (doiSearch ? "" : " " + t.confirmNoSearch), { title: "Crossref", kind: "warning" }))) return;
         await savePrefs();
       }
       doiRows = []; doiCounts = {}; doiReport = ""; doiCurrent = null;
       doiAction = { kind, live: cr.live };
       const scope = doiScope || null;
       const res = kind === "check"
-        ? await invoke<{ counts: Record<string, number>; report: string }>("doi_check", { scope, kinds: doiKinds, updateExisting: doiUpdate })
-        : await invoke<{ counts: Record<string, number>; report: string }>("doi_register", { scope, limit: Math.max(1, Math.floor(Number(doiLimit) || 1)), live: cr.live, updateExisting: doiUpdate });
+        ? await invoke<{ counts: Record<string, number>; report: string }>("doi_check", { scope, kinds: doiKinds, updateExisting: doiUpdate, searchTitles: doiSearch })
+        : await invoke<{ counts: Record<string, number>; report: string }>("doi_register", { scope, limit: Math.max(1, Math.floor(Number(doiLimit) || 1)), live: cr.live, updateExisting: doiUpdate, searchTitles: doiSearch });
       doiCounts = res.counts;
       doiReport = res.report;
     } catch (err) {
@@ -1467,6 +1487,7 @@
         </select>
       </label>
       <label class="check"><input type="checkbox" bind:checked={doiUpdate} disabled={doiRunning} /> {t.updateExisting} {@render info(t.iUpdateExisting)}</label>
+      <label class="check"><input type="checkbox" bind:checked={doiSearch} disabled={doiRunning} /> {t.searchTitles} {@render info(t.iSearchTitles)}</label>
       {#if !doiRunning}
         <div class="row wrap">
           <button onclick={() => doiRun("check")}>{t.check}</button>

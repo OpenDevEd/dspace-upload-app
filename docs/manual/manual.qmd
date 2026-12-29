@@ -395,31 +395,35 @@ Cliquez sur **Enregistrer les réglages**. Les réglages sont conservés sur cet
 
 ::: {.parallel layout-ncol="2"}
 ::: {.source lang="en" dir="ltr"}
-**Check** changes nothing, in Crossref or in DSpace. Choose the collection (or the whole repository) and which items (all, articles only, or theses only), then click **Check**. For each item that has no DOI in DSpace, the app searches Crossref by title and first author, and lists what it finds:
+**Check** changes nothing, in Crossref or in DSpace. Choose the collection (or the whole repository) and which items (all, articles only, or theses only), then click **Check**. The app lists each item with one of these results (the first two only if **Search Crossref for the same title first** is ticked):
 
 - **found in Crossref:** very likely the same work, with its DOI and Crossref’s details (such as the journal, volume and pages);
 - **possibly in Crossref:** similar, to be checked by hand;
-- **not in Crossref;**
+- **not in Crossref**, or **no DOI in DSpace (Crossref not searched)**, for articles;
 - **ready for a DOI**, or **missing** (with the fields still missing), for theses;
 - **uploaded, not catalogued yet:** items uploaded by this app that have no author yet, whose title is still the file name;
 - **already has a DOI.**
 
 **Save report (CSV)** saves the full list as a spreadsheet file.
 
+**Search Crossref for the same title first** is unticked every time the app starts. If you tick it, the app searches Crossref by title and first author for each item without a DOI, and Register skips every thesis with a similar title there, even if it is only possibly the same work. Leave it unticked if duplicates, and theses with a DOI from elsewhere, are dealt with before items reach DSpace. The app always checks whether a DOI already in DSpace, or the one a thesis would get, is registered.
+
 **Check existing records and update them if needed** is ticked every time the app starts. For theses that already have a DOI under your prefix, the app then compares the record at Crossref with DSpace (every author, the title, the year, the landing page and the abstract). DSpace counts as right: Check lists a record that differs as *Crossref record out of date*, with what differs, and Register on the live system sends it again with the same DOI, updating it (*Crossref record updated*). This puts right records deposited before the metadata in DSpace was corrected, for example with only the first author.
 :::
 
 ::: {.trans lang="fr" dir="ltr"}
-**Vérifier** ne modifie rien, ni dans Crossref ni dans DSpace. Choisissez la collection (ou tout le dépôt) et les éléments (tous, articles seulement, ou thèses et mémoires seulement), puis cliquez sur **Vérifier**. Pour chaque élément sans DOI dans DSpace, l’application cherche dans Crossref par titre et premier auteur, et indique ce qu’elle trouve :
+**Vérifier** ne modifie rien, ni dans Crossref ni dans DSpace. Choisissez la collection (ou tout le dépôt) et les éléments (tous, articles seulement, ou thèses et mémoires seulement), puis cliquez sur **Vérifier**. L’application indique pour chaque élément l’un de ces résultats (les deux premiers seulement si **Chercher d’abord le même titre dans Crossref** est cochée) :
 
 - **trouvé dans Crossref :** très probablement la même œuvre, avec son DOI et les informations de Crossref (comme la revue, le volume et les pages) ;
 - **peut-être dans Crossref (à vérifier) :** semblable, à vérifier à la main ;
-- **absent de Crossref ;**
+- **absent de Crossref**, ou **pas de DOI dans DSpace (Crossref non consulté)**, pour les articles ;
 - **prêt pour un DOI**, ou **manque** (avec les champs encore manquants), pour les thèses ;
 - **envoyé, pas encore catalogué :** éléments téléversés par cette application, encore sans auteur, dont le titre est toujours le nom du fichier ;
 - **a déjà un DOI.**
 
 **Enregistrer le rapport (CSV)** enregistre la liste complète dans un fichier de tableur.
+
+**Chercher d’abord le même titre dans Crossref** est décochée à chaque démarrage de l’application. Si vous la cochez, l’application cherche dans Crossref, par titre et premier auteur, chaque élément sans DOI, et Enregistrer ignore toute thèse dont un titre semblable s’y trouve, même si ce n’est que peut-être la même œuvre. Laissez-la décochée si les doublons, et les thèses qui ont un DOI attribué ailleurs, sont traités avant l’arrivée des éléments dans DSpace. L’application vérifie toujours si un DOI déjà dans DSpace, ou celui qu’une thèse recevrait, est enregistré.
 
 **Vérifier les notices existantes et les mettre à jour si nécessaire** est cochée à chaque démarrage de l’application. Pour les thèses qui ont déjà un DOI sous votre préfixe, l’application compare alors la notice de Crossref avec DSpace (chaque auteur, le titre, l’année, la page d’accueil et le résumé). DSpace fait foi : Vérifier signale une notice qui diffère comme *notice Crossref à mettre à jour*, avec ce qui diffère, et Enregistrer sur le système réel la renvoie avec le même DOI pour la mettre à jour (*notice Crossref mise à jour*). Cela corrige les notices déposées avant la correction des métadonnées dans DSpace, par exemple avec le seul premier auteur.
 :::
@@ -444,7 +448,7 @@ Cliquez sur **Enregistrer les réglages**. Les réglages sont conservés sur cet
 - are marked as a thesis or mémoire in the repository (the type field);
 - are public (not private, withdrawn or waiting for review);
 - have a title, at least one author (a person’s name), a real year (not the placeholder 2211), and a handle;
-- are not already known to Crossref.
+- are not already known to Crossref (only if **Search Crossref for the same title first** is ticked).
 :::
 
 ::: {.trans lang="fr" dir="ltr"}
@@ -453,7 +457,7 @@ Cliquez sur **Enregistrer les réglages**. Les réglages sont conservés sur cet
 - sont indiqués comme thèse ou mémoire dans le dépôt (le champ type) ;
 - sont publics (ni privés, ni retirés, ni en attente de validation) ;
 - ont un titre, au moins un auteur (le nom d’une personne), une vraie année (pas la valeur provisoire 2211) et un handle ;
-- ne sont pas déjà connus de Crossref.
+- ne sont pas déjà connus de Crossref (seulement si **Chercher d’abord le même titre dans Crossref** est cochée).
 :::
 :::
 
