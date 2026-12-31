@@ -5,7 +5,7 @@ release dates. Installers are on the
 [releases page](https://github.com/OpenDevEd/dspace-upload-app/releases); installed copies from
 0.2.0 onwards offer the update themselves.
 
-## Unreleased
+## 0.5.0 (31 December 2026)
 
 **Before updating:** Register no longer searches Crossref by title unless you ask it to.
 Theses that it skipped because of a similar title at Crossref will get a new, permanent DOI if
