@@ -110,8 +110,10 @@
       st_test_ok: "accepted by the test system",
       st_failed: "failed",
       st_pending: "Crossref has not finished",
-      updateExisting: "Check existing records and update them if needed", st_updated: "Crossref record updated", st_outdated: "Crossref record out of date",
-      iUpdateExisting: "For theses that already have a DOI under your prefix, the app compares the record at Crossref with DSpace (authors, title, year, landing page, abstract). DSpace counts as right: Check reports a record that differs, and Register on the live system sends it again, updating it. Ticked at every start.",
+      update: "Update Crossref records", updLimit: "Records to update, at most", updateOn: "Update records on",
+      st_updated: "Crossref record updated", st_outdated: "Crossref record out of date",
+      iUpdate: "For theses that already have a DOI under your prefix in DSpace, the app compares the record at Crossref with DSpace (authors, title, year, landing page, abstract). DSpace counts as right: on the live system, a record that differs is sent again with the same DOI, at most this many per run. No new DOIs are made and DSpace is not changed. On the test system the differences are only listed. Check lists them too.",
+      confirmUpdate: (n: number) => `Send up to ${n} corrected records to the live Crossref system? Each replaces the record Crossref holds with the metadata in DSpace. No new DOIs are made.`,
       searchTitles: "Search Crossref for the same title first", st_not_searched: "no DOI in DSpace (Crossref not searched)",
       iSearchTitles: "For items without a DOI, the app searches Crossref by title and first author. Register then skips every thesis with a similar title there, also when it is only possibly the same work. Leave this unticked if duplicates and DOIs from elsewhere are dealt with before items reach DSpace. Whether a DOI already in DSpace, or the one an item would get, is registered is always checked. Unticked at every start.",
       confirmNoSearch: "Crossref will not be searched for the same titles first.",
@@ -240,8 +242,10 @@
       st_test_ok: "accepté par le système de test",
       st_failed: "échec",
       st_pending: "Crossref n’a pas terminé",
-      updateExisting: "Vérifier les notices existantes et les mettre à jour si nécessaire", st_updated: "notice Crossref mise à jour", st_outdated: "notice Crossref à mettre à jour",
-      iUpdateExisting: "Pour les thèses qui ont déjà un DOI sous votre préfixe, l’application compare la notice de Crossref avec DSpace (auteurs, titre, année, page d’accueil, résumé). DSpace fait foi : Vérifier signale une notice qui diffère, et Enregistrer sur le système réel la renvoie pour la mettre à jour. Cochée à chaque démarrage.",
+      update: "Mettre à jour les notices Crossref", updLimit: "Notices à mettre à jour, au plus", updateOn: "Mettre à jour les notices sur",
+      st_updated: "notice Crossref mise à jour", st_outdated: "notice Crossref à mettre à jour",
+      iUpdate: "Pour les thèses qui ont déjà dans DSpace un DOI sous votre préfixe, l’application compare la notice de Crossref avec DSpace (auteurs, titre, année, page d’accueil, résumé). DSpace fait foi : sur le système réel, une notice qui diffère est renvoyée avec le même DOI, au plus ce nombre par passage. Aucun nouveau DOI n’est créé et DSpace n’est pas modifié. Sur le système de test, les différences sont seulement signalées. Vérifier les signale aussi.",
+      confirmUpdate: (n: number) => `Envoyer jusqu’à ${n} notices corrigées au système réel de Crossref ? Chacune remplace la notice de Crossref par les métadonnées de DSpace. Aucun nouveau DOI n’est créé.`,
       searchTitles: "Chercher d’abord le même titre dans Crossref", st_not_searched: "pas de DOI dans DSpace (Crossref non consulté)",
       iSearchTitles: "Pour les éléments sans DOI, l’application cherche dans Crossref par titre et premier auteur. Enregistrer ignore alors toute thèse dont un titre semblable s’y trouve, même si ce n’est que peut-être la même œuvre. Laissez cette case décochée si les doublons et les DOI attribués ailleurs sont traités avant l’arrivée des éléments dans DSpace. L’application vérifie toujours si un DOI déjà dans DSpace, ou celui que l’élément recevrait, est enregistré. Décochée à chaque démarrage.",
       confirmNoSearch: "Les mêmes titres ne seront pas d’abord recherchés dans Crossref.",
@@ -370,8 +374,10 @@
       st_test_ok: "aceptado por el sistema de prueba",
       st_failed: "falló",
       st_pending: "Crossref no ha terminado",
-      updateExisting: "Comprobar los registros existentes y actualizarlos si es necesario", st_updated: "registro de Crossref actualizado", st_outdated: "registro de Crossref desactualizado",
-      iUpdateExisting: "Para las tesis que ya tienen un DOI con su prefijo, la aplicación compara el registro de Crossref con DSpace (autores, título, año, página de destino, resumen). DSpace es la referencia: Comprobar señala un registro que difiere y Registrar en el sistema real lo vuelve a enviar para actualizarlo. Marcada en cada inicio.",
+      update: "Actualizar los registros de Crossref", updLimit: "Registros que actualizar, como máximo", updateOn: "Actualizar registros en",
+      st_updated: "registro de Crossref actualizado", st_outdated: "registro de Crossref desactualizado",
+      iUpdate: "Para las tesis que ya tienen en DSpace un DOI con su prefijo, la aplicación compara el registro de Crossref con DSpace (autores, título, año, página de destino, resumen). DSpace es la referencia: en el sistema real, un registro que difiere se vuelve a enviar con el mismo DOI, como máximo este número por ejecución. No se crean DOI nuevos ni se cambia DSpace. En el sistema de prueba las diferencias solo se enumeran. Comprobar también las señala.",
+      confirmUpdate: (n: number) => `¿Enviar hasta ${n} registros corregidos al sistema real de Crossref? Cada uno sustituye el registro de Crossref por los metadatos de DSpace. No se crean DOI nuevos.`,
       searchTitles: "Buscar antes el mismo título en Crossref", st_not_searched: "sin DOI en DSpace (no se buscó en Crossref)",
       iSearchTitles: "Para los ítems sin DOI, la aplicación busca en Crossref por título y primer autor. Registrar omite entonces toda tesis con un título parecido allí, aunque solo sea quizá la misma obra. Déjela sin marcar si los duplicados y los DOI de otras fuentes se resuelven antes de que los ítems lleguen a DSpace. Siempre se comprueba si está registrado un DOI que ya está en DSpace o el que recibiría el ítem. Sin marcar en cada inicio.",
       confirmNoSearch: "No se buscarán antes los mismos títulos en Crossref.",
@@ -500,8 +506,10 @@
       st_test_ok: "aceite pelo sistema de teste",
       st_failed: "falhou",
       st_pending: "o Crossref não terminou",
-      updateExisting: "Verificar os registos existentes e atualizá-los se necessário", st_updated: "registo Crossref atualizado", st_outdated: "registo Crossref desatualizado",
-      iUpdateExisting: "Para as teses que já têm um DOI com o seu prefixo, a aplicação compara o registo do Crossref com o DSpace (autores, título, ano, página de destino, resumo). O DSpace é a referência: Verificar assinala um registo diferente e Registar no sistema real volta a enviá-lo para o atualizar. Marcada em cada arranque.",
+      update: "Atualizar os registos do Crossref", updLimit: "Registos a atualizar, no máximo", updateOn: "Atualizar registos em",
+      st_updated: "registo Crossref atualizado", st_outdated: "registo Crossref desatualizado",
+      iUpdate: "Para as teses que já têm no DSpace um DOI com o seu prefixo, a aplicação compara o registo do Crossref com o DSpace (autores, título, ano, página de destino, resumo). O DSpace é a referência: no sistema real, um registo diferente volta a ser enviado com o mesmo DOI, no máximo este número por execução. Não são criados novos DOI nem o DSpace é alterado. No sistema de teste, as diferenças são apenas listadas. Verificar também as assinala.",
+      confirmUpdate: (n: number) => `Enviar até ${n} registos corrigidos para o sistema real do Crossref? Cada um substitui o registo do Crossref pelos metadados do DSpace. Não são criados novos DOI.`,
       searchTitles: "Procurar primeiro o mesmo título no Crossref", st_not_searched: "sem DOI no DSpace (Crossref não consultado)",
       iSearchTitles: "Para os itens sem DOI, a aplicação procura no Crossref por título e primeiro autor. Registar ignora então todas as teses com um título semelhante lá, mesmo que seja apenas talvez a mesma obra. Deixe desmarcada se os duplicados e os DOI atribuídos noutro lado forem tratados antes de os itens chegarem ao DSpace. Verifica-se sempre se um DOI já no DSpace, ou o que o item receberia, está registado. Desmarcada em cada arranque.",
       confirmNoSearch: "Os mesmos títulos não serão procurados primeiro no Crossref.",
@@ -630,8 +638,10 @@
       st_test_ok: "imekubaliwa na mfumo wa majaribio",
       st_failed: "imeshindwa",
       st_pending: "Crossref haijamaliza",
-      updateExisting: "Hakiki rekodi zilizopo na uzisasishe ikihitajika", st_updated: "rekodi ya Crossref imesasishwa", st_outdated: "rekodi ya Crossref imepitwa na wakati",
-      iUpdateExisting: "Kwa tasnifu ambazo tayari zina DOI chini ya kiambishi chako, programu hulinganisha rekodi ya Crossref na DSpace (waandishi, kichwa, mwaka, ukurasa wa kutua, muhtasari). DSpace ndiyo sahihi: Hakiki huonyesha rekodi inayotofautiana, na Sajili kwenye mfumo halisi huituma tena ili kuisasisha. Imewekwa alama kila programu inapoanza.",
+      update: "Sasisha rekodi za Crossref", updLimit: "Rekodi za kusasisha, kwa kiwango cha juu", updateOn: "Sasisha rekodi kwenye",
+      st_updated: "rekodi ya Crossref imesasishwa", st_outdated: "rekodi ya Crossref imepitwa na wakati",
+      iUpdate: "Kwa tasnifu ambazo tayari zina DOI chini ya kiambishi chako kwenye DSpace, programu hulinganisha rekodi ya Crossref na DSpace (waandishi, kichwa, mwaka, ukurasa wa kutua, muhtasari). DSpace ndiyo sahihi: kwenye mfumo halisi, rekodi inayotofautiana hutumwa tena kwa DOI ileile, zisizozidi idadi hii kwa kila mzunguko. Hakuna DOI mpya zinazoundwa wala DSpace haibadilishwi. Kwenye mfumo wa majaribio tofauti huorodheshwa tu. Hakiki pia huzionyesha.",
+      confirmUpdate: (n: number) => `Tuma hadi rekodi ${n} zilizosahihishwa kwenye mfumo halisi wa Crossref? Kila moja hubadilisha rekodi iliyo Crossref kwa metadata ya DSpace. Hakuna DOI mpya zinazoundwa.`,
       searchTitles: "Tafuta kwanza kichwa kilekile kwenye Crossref", st_not_searched: "hakuna DOI kwenye DSpace (Crossref haikutafutwa)",
       iSearchTitles: "Kwa vipengele visivyo na DOI, programu hutafuta kwenye Crossref kwa kichwa na mwandishi wa kwanza. Kisha Sajili huruka kila tasnifu yenye kichwa kinachofanana huko, hata kama huenda tu ni kazi ileile. Usiweke alama ikiwa nakala rudufu na DOI za kwingine hushughulikiwa kabla vipengele havijafika DSpace. Programu hukagua kila mara kama DOI iliyopo tayari kwenye DSpace, au ile ambayo kipengele kingepata, imesajiliwa. Haina alama kila programu inapoanza.",
       confirmNoSearch: "Vichwa vilevile havitatafutwa kwanza kwenye Crossref.",
@@ -760,8 +770,10 @@
       st_test_ok: "قبِله نظام الاختبار",
       st_failed: "فشل",
       st_pending: "لم ينتهِ Crossref بعد",
-      updateExisting: "التحقق من السجلات الموجودة وتحديثها عند الحاجة", st_updated: "تم تحديث سجل Crossref", st_outdated: "سجل Crossref قديم",
-      iUpdateExisting: "بالنسبة للأطروحات التي لها معرّف DOI ضمن بادئتك، يقارن التطبيق سجل Crossref بسجل DSpace (المؤلفون والعنوان والسنة وصفحة الوصول والملخص). يُعتمد DSpace مرجعًا: يُظهر التحقق السجلّ المختلف، ويعيد التسجيل على النظام الفعلي إرساله لتحديثه. محدّد عند كل تشغيل.",
+      update: "تحديث سجلات Crossref", updLimit: "عدد السجلات المراد تحديثها، بحدّ أقصى", updateOn: "تحديث السجلات على",
+      st_updated: "تم تحديث سجل Crossref", st_outdated: "سجل Crossref قديم",
+      iUpdate: "بالنسبة للأطروحات التي لها في DSpace معرّف DOI ضمن بادئتك، يقارن التطبيق سجل Crossref بسجل DSpace (المؤلفون والعنوان والسنة وصفحة الوصول والملخص). يُعتمد DSpace مرجعًا: على النظام الفعلي يُعاد إرسال السجل المختلف بالمعرّف نفسه، بهذا العدد على الأكثر في كل تشغيل. لا تُنشأ معرّفات جديدة ولا يتغيّر DSpace. على نظام الاختبار تُعرض الاختلافات فقط. ويُظهرها «تحقق» أيضًا.",
+      confirmUpdate: (n: number) => `هل تريد إرسال ما يصل إلى ${n} من السجلات المصحّحة إلى نظام Crossref الفعلي؟ يحلّ كل منها محل سجل Crossref ببيانات DSpace الوصفية. لا تُنشأ معرّفات DOI جديدة.`,
       searchTitles: "البحث أولًا عن العنوان نفسه في Crossref", st_not_searched: "لا معرّف DOI في DSpace (لم يُبحث في Crossref)",
       iSearchTitles: "بالنسبة للعناصر التي ليس لها معرّف DOI، يبحث التطبيق في Crossref بالعنوان والمؤلف الأول. وعندها يتخطى «تسجيل» كل أطروحة لها عنوان مشابه هناك، حتى إن كان مجرد احتمال أنها العمل نفسه. اتركه غير محدّد إذا كانت النسخ المكررة ومعرّفات DOI الصادرة من جهات أخرى تُعالَج قبل وصول العناصر إلى DSpace. يُتحقَّق دائمًا مما إذا كان المعرّف الموجود في DSpace، أو الذي سيحصل عليه العنصر، مسجّلًا. غير محدّد عند كل تشغيل.",
       confirmNoSearch: "لن يُبحث أولًا عن العناوين نفسها في Crossref.",
@@ -1110,9 +1122,9 @@
   let doiScope = $state("");
   let doiKinds = $state("all");
   let doiLimit = $state(20);
+  let updLimit = $state(20);
   // "Check existing records and update them if needed": ticked at every start; unticking it is
   // not remembered
-  let doiUpdate = $state(true);
   // off by default: duplicates and DOIs from elsewhere are decided before items reach DSpace
   let doiSearch = $state(false);
   let doiRunning = $state(false);
@@ -1121,7 +1133,7 @@
   let doiCounts = $state<Record<string, number>>({});
   let doiReport = $state("");
   // what the shown results are from: a Check, or a Register on the test or live system
-  let doiAction = $state<{ kind: "check" | "register"; live: boolean } | null>(null);
+  let doiAction = $state<{ kind: "check" | "register" | "update"; live: boolean } | null>(null);
   const ITEM_STATUS = ["has_doi", "match", "possible", "none", "ready", "not_ready", "unsupported", "uncatalogued", "unknown_type", "lookup_failed",
                        "registered", "updated", "outdated", "test_ok", "failed", "pending", "doi_not_registered", "doi_conflict", "not_sent"];
   const stLabel = (st: string) => (t as Record<string, unknown>)["st_" + st] as string ?? st;
@@ -1160,23 +1172,29 @@
     setTimeout(() => (crSaved = false), 2500);
   }
 
-  async function doiRun(kind: "check" | "register") {
+  // a run's limit as the backend takes it: a whole number, 1 or more
+  const atMost = (n: unknown) => Math.max(1, Math.floor(Number(n) || 1));
+
+  async function doiRun(kind: "check" | "register" | "update") {
     if (doiRunning || updatePct !== null) return; // a second click while the first is starting; or an update installing
     doiMessage = null;
     doiRunning = true;
     try {
-      if (kind === "register") {
+      if (kind !== "check") {
         if (crUserBad) { doiMessage = { key: "crUserBad" }; return; }
         if (crMissing) { doiMessage = { key: "settingsMissing" }; return; }
-        if (cr.live && !(await ask(t.confirmLive(doiLimit) + (doiSearch ? "" : " " + t.confirmNoSearch), { title: "Crossref", kind: "warning" }))) return;
+        const question = kind === "update" ? t.confirmUpdate(atMost(updLimit)) : t.confirmLive(atMost(doiLimit)) + (doiSearch ? "" : " " + t.confirmNoSearch);
+        if (cr.live && !(await ask(question, { title: "Crossref", kind: "warning" }))) return;
         await savePrefs();
       }
       doiRows = []; doiCounts = {}; doiReport = ""; doiCurrent = null;
       doiAction = { kind, live: cr.live };
       const scope = doiScope || null;
       const res = kind === "check"
-        ? await invoke<{ counts: Record<string, number>; report: string }>("doi_check", { scope, kinds: doiKinds, updateExisting: doiUpdate, searchTitles: doiSearch })
-        : await invoke<{ counts: Record<string, number>; report: string }>("doi_register", { scope, limit: Math.max(1, Math.floor(Number(doiLimit) || 1)), live: cr.live, updateExisting: doiUpdate, searchTitles: doiSearch });
+        ? await invoke<{ counts: Record<string, number>; report: string }>("doi_check", { scope, kinds: doiKinds, searchTitles: doiSearch })
+        : kind === "update"
+        ? await invoke<{ counts: Record<string, number>; report: string }>("doi_update", { scope, limit: atMost(updLimit), live: cr.live })
+        : await invoke<{ counts: Record<string, number>; report: string }>("doi_register", { scope, limit: atMost(doiLimit), live: cr.live, searchTitles: doiSearch });
       doiCounts = res.counts;
       doiReport = res.report;
     } catch (err) {
@@ -1486,7 +1504,6 @@
           <option value="theses">{t.kTheses}</option>
         </select>
       </label>
-      <label class="check"><input type="checkbox" bind:checked={doiUpdate} disabled={doiRunning} /> {t.updateExisting} {@render info(t.iUpdateExisting)}</label>
       <label class="check"><input type="checkbox" bind:checked={doiSearch} disabled={doiRunning} /> {t.searchTitles} {@render info(t.iSearchTitles)}</label>
       {#if !doiRunning}
         <div class="row wrap">
@@ -1497,6 +1514,10 @@
           <button class={cr.live ? "danger" : "primary"} onclick={() => doiRun("register")}>{t.register}</button>
           <label class="check">{t.regLimit} <input class="num" type="number" min="1" max="1000" bind:value={doiLimit} /> {@render info(t.iRegLimit)}</label>
         </div>
+        <div class="row wrap">
+          <button class={cr.live ? "danger" : "primary"} onclick={() => doiRun("update")}>{t.update}</button>
+          <label class="check">{t.updLimit} <input class="num" type="number" min="1" max="1000" bind:value={updLimit} /> {@render info(t.iUpdate)}</label>
+        </div>
         <p class={cr.live ? "warn" : "hint"}>{cr.live ? t.crLive : t.crTest}</p>
       {:else}
         <div class="row"><button class="danger" onclick={stopDoi}>{t.stop}</button></div>
@@ -1506,9 +1527,9 @@
     {#if doiCurrent || doiRows.length}
       <section class="card">
         {#if doiAction}
-          <p class={doiAction.kind === "register" && doiAction.live ? "warn" : "summary"}><strong>
+          <p class={doiAction.kind !== "check" && doiAction.live ? "warn" : "summary"}><strong>
             {#if doiAction.kind === "check"}{t.checkNote}
-            {:else}{t.registerOn} {doiAction.live ? "doi.crossref.org" : "test.crossref.org"}{t.colon}{doiAction.live ? t.crLive : t.crTest}{/if}
+            {:else}{doiAction.kind === "update" ? t.updateOn : t.registerOn} {doiAction.live ? "doi.crossref.org" : "test.crossref.org"}{t.colon}{doiAction.live ? t.crLive : t.crTest}{/if}
           </strong></p>
         {/if}
         {#if doiRunning && doiCurrent}

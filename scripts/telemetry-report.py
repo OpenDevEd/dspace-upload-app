@@ -100,9 +100,9 @@ def main():
 
 
 def doi_runs(q, since):
-    print("\nCrossref runs (doi_check, doi_register): counts, settings (no password), failures")
+    print("\nCrossref runs (doi_check, doi_register, doi_update): counts, settings (no password), failures")
     for t, inst, ev, props in q(f"""select formatDateTime(timestamp, '%Y-%m-%d %H:%i'), left(distinct_id, 8), event, properties
-                                     from events where {since} and event in ('doi_check', 'doi_register')
+                                     from events where {since} and event in ('doi_check', 'doi_register', 'doi_update')
                                      order by timestamp desc limit 15"""):
         p = json.loads(props) if isinstance(props, str) else props
         cr = p.get("crossref") or {}

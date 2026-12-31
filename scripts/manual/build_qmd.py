@@ -311,7 +311,7 @@ A(par("""
 
 **Search Crossref for the same title first** is unticked every time the app starts. If you tick it, the app searches Crossref by title and first author for each item without a DOI, and Register skips every thesis with a similar title there, even if it is only possibly the same work. Leave it unticked if duplicates, and theses with a DOI from elsewhere, are dealt with before items reach DSpace. The app always checks whether a DOI already in DSpace, or the one a thesis would get, is registered.
 
-**Check existing records and update them if needed** is ticked every time the app starts. For theses that already have a DOI under your prefix, the app then compares the record at Crossref with DSpace (every author, the title, the year, the landing page and the abstract). DSpace counts as right: Check lists a record that differs as *Crossref record out of date*, with what differs, and Register on the live system sends it again with the same DOI, updating it (*Crossref record updated*). This puts right records deposited before the metadata in DSpace was corrected, for example with only the first author.
+For theses that already have a DOI under your prefix, Check also compares the record at Crossref with DSpace, and lists one that differs as *Crossref record out of date*, with what differs. **Update Crossref records** puts these right (see below).
 """, """
 **Vérifier** ne modifie rien, ni dans Crossref ni dans DSpace. Choisissez la collection (ou tout le dépôt) et les éléments (tous, articles seulement, ou thèses et mémoires seulement), puis cliquez sur **Vérifier**. L’application indique pour chaque élément l’un de ces résultats (les deux premiers seulement si **Chercher d’abord le même titre dans Crossref** est cochée) :
 
@@ -326,7 +326,7 @@ A(par("""
 
 **Chercher d’abord le même titre dans Crossref** est décochée à chaque démarrage de l’application. Si vous la cochez, l’application cherche dans Crossref, par titre et premier auteur, chaque élément sans DOI, et Enregistrer ignore toute thèse dont un titre semblable s’y trouve, même si ce n’est que peut-être la même œuvre. Laissez-la décochée si les doublons, et les thèses qui ont un DOI attribué ailleurs, sont traités avant l’arrivée des éléments dans DSpace. L’application vérifie toujours si un DOI déjà dans DSpace, ou celui qu’une thèse recevrait, est enregistré.
 
-**Vérifier les notices existantes et les mettre à jour si nécessaire** est cochée à chaque démarrage de l’application. Pour les thèses qui ont déjà un DOI sous votre préfixe, l’application compare alors la notice de Crossref avec DSpace (chaque auteur, le titre, l’année, la page d’accueil et le résumé). DSpace fait foi : Vérifier signale une notice qui diffère comme *notice Crossref à mettre à jour*, avec ce qui diffère, et Enregistrer sur le système réel la renvoie avec le même DOI pour la mettre à jour (*notice Crossref mise à jour*). Cela corrige les notices déposées avant la correction des métadonnées dans DSpace, par exemple avec le seul premier auteur.
+Pour les thèses qui ont déjà un DOI sous votre préfixe, Vérifier compare aussi la notice de Crossref avec DSpace, et signale une notice qui diffère comme *notice Crossref à mettre à jour*, avec ce qui diffère. **Mettre à jour les notices Crossref** les corrige (voir plus bas).
 """))
 A(fig("08-crossref-check", "The results of a Check of a collection.", "Les résultats d’une vérification d’une collection."))
 A(h(2, "Register", "Enregistrer des DOI"))
@@ -362,6 +362,16 @@ Articles, books and other types are checked but not registered. A repository cop
 Commencez par le système de test et une limite d’une ou deux thèses. Vérifiez les résultats, puis passez au système réel.
 
 Les articles, livres et autres types sont vérifiés mais pas enregistrés. La copie d’un article dans le dépôt, auquel l’éditeur a déjà attribué un DOI, ne doit pas en recevoir un second.
+"""))
+A(h(2, "Update Crossref records", "Mettre à jour les notices Crossref"))
+A(par("""
+Use **Update Crossref records** after the metadata of theses that already have a DOI has been corrected in DSpace, for example when an author was missing. The app compares the record at Crossref with DSpace (every author, the title, the year, the landing page and the abstract). DSpace counts as right: on the live system, a record that differs is sent again with the same DOI, and listed as *Crossref record updated*. **Records to update, at most** limits how many are sent in one run.
+
+Update never creates a DOI and never changes DSpace. On the test system it only lists the differences.
+""", """
+Utilisez **Mettre à jour les notices Crossref** après avoir corrigé dans DSpace les métadonnées de thèses qui ont déjà un DOI, par exemple lorsqu’un auteur manquait. L’application compare la notice de Crossref avec DSpace (chaque auteur, le titre, l’année, la page d’accueil et le résumé). DSpace fait foi : sur le système réel, une notice qui diffère est renvoyée avec le même DOI, et indiquée comme *notice Crossref mise à jour*. **Notices à mettre à jour, au plus** limite le nombre envoyé en une fois.
+
+Cette fonction ne crée jamais de DOI et ne modifie jamais DSpace. Sur le système de test, elle signale seulement les différences.
 """))
 
 A(h(1, "Where the app keeps its files", "Où l’application garde ses fichiers", "sec-files"))

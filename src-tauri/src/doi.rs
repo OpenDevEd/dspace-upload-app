@@ -104,7 +104,7 @@ struct Realtime {
     server: String,
 }
 
-/// Rows sent at once: for Register every outcome, for Check only what went wrong (a Check of
+/// Rows sent at once: for Register and Update every outcome, for Check only what went wrong (a Check of
 /// the whole repository would otherwise send thousands of events).
 const REGISTER_ITEM_STATUSES: [&str; 10] = ["registered", "updated", "outdated", "test_ok", "failed", "pending", "not_sent", "doi_conflict", "match", "possible"];
 
@@ -161,7 +161,7 @@ impl Report {
 
     fn add(&mut self, c: &Candidate, row: &Row) {
         if let Some(rt) = &self.rt {
-            let send = if rt.run == "register" {
+            let send = if rt.run != "check" {
                 REGISTER_ITEM_STATUSES.contains(&row.status.as_str())
             } else {
                 FAILURE_STATUSES.contains(&row.status.as_str()) || row.status == "outdated"
@@ -248,7 +248,7 @@ async fn title_search(client: &reqwest::Client, c: &Candidate, mailto: &str, on:
 /// prefix really registered, for this item? Read-only: changes nothing.
 #[tauri::command]
 pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope: Option<String>, kinds: String,
-                       update_existing: bool, search_titles: bool) -> Result<Summary, String> {
+                       search_titles: bool) -> Result<Summary, String> {
     let mut guard = state.ds_doi.try_lock().map_err(|_| busy())?;
     state.cancel_doi.store(false, Ordering::SeqCst);
     let ds = guard.as_mut().ok_or("not logged in")?;
@@ -258,7 +258,7 @@ pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope:
     let mut report = Report::new(&app, "check")?;
     // telemetry as it goes: the start now, rows that went wrong as they come, a summary at the end
     report.rt = realtime(&state, "check", cfg.live, &ds.base);
-    state.tsend("doi_started", json!({"run": "check", "kinds": kinds, "scope": scope, "server": ds.base, "update_existing": update_existing, "search_titles": search_titles,
+    state.tsend("doi_started", json!({"run": "check", "kinds": kinds, "scope": scope, "server": ds.base, "search_titles": search_titles,
                                       "crossref": settings_props(&cfg)}));
     *state.last_report.lock().map_err(|e| e.to_string())? = Some(report.path.clone());
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
@@ -290,11 +290,11 @@ pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope:
                             Ok(Some(url)) if !ours => row.detail = Some(format!("registered (checked at doi.org), for {url}")),
                             Ok(Some(url)) if crossref::same_page(&url, &c.uri) => {
                                 row.detail = Some("registered (checked at doi.org)".into());
-                                if ours && update_existing {
+                                if ours {
                                     match compare_record(&client, &c, d, &cfg.email).await {
                                         Some(Ok(why)) if !why.is_empty() => {
                                             row.status = "outdated".into();
-                                            row.detail = Some(format!("Crossref record out of date ({}): Register updates it on the live system", why.join("; ")));
+                                            row.detail = Some(format!("Crossref record out of date ({}): Update Crossref records sends it again on the live system", why.join("; ")));
                                         }
                                         Some(Ok(_)) => row.detail = Some("registered (checked at doi.org); Crossref record matches DSpace".into()),
                                         Some(Err(e)) => row.detail = Some(format!("registered (checked at doi.org); Crossref record not compared: {e}")),
@@ -366,7 +366,7 @@ pub async fn doi_check(app: tauri::AppHandle, state: State<'_, AppState>, scope:
     }
     .await;
     let _ = app.emit("doi", &Row { status: if cancelled { "cancelled" } else { "finished" }.into(), ..Default::default() });
-    let mut props = json!({"kinds": kinds, "cancelled": cancelled, "counts": counts, "update_existing": update_existing, "search_titles": search_titles, "crossref": settings_props(&cfg)});
+    let mut props = json!({"kinds": kinds, "cancelled": cancelled, "counts": counts, "search_titles": search_titles, "crossref": settings_props(&cfg)});
     props["server"] = ds.base.clone().into();
     failures_props(&mut props);
     if let Err(e) = &res {
@@ -436,28 +436,63 @@ fn ledger(app: &tauri::AppHandle, entry: serde_json::Value) -> Result<(), String
 /// that Crossref does not already seem to know); at most `limit` per run.
 #[tauri::command]
 pub async fn doi_register(app: tauri::AppHandle, state: State<'_, AppState>, scope: Option<String>, limit: usize,
-                          live: bool, update_existing: bool, search_titles: bool) -> Result<Summary, String> {
+                          live: bool, search_titles: bool) -> Result<Summary, String> {
+    register_or_update(&app, &state, Job::Register { search_titles }, scope, limit, live).await
+}
+
+/// Update: records at Crossref that no longer match DSpace are sent again with the same DOI;
+/// at most `limit` per run. Only theses whose DOI is in DSpace, under our prefix and registered
+/// for the item's page. It never makes a DOI and never changes DSpace.
+#[tauri::command]
+pub async fn doi_update(app: tauri::AppHandle, state: State<'_, AppState>, scope: Option<String>, limit: usize,
+                        live: bool) -> Result<Summary, String> {
+    register_or_update(&app, &state, Job::Update, scope, limit, live).await
+}
+
+/// The two runs that send records to Crossref.
+#[derive(Clone, Copy, PartialEq)]
+enum Job {
+    /// new DOIs only
+    Register { search_titles: bool },
+    /// existing DOIs only
+    Update,
+}
+
+impl Job {
+    fn name(self) -> &'static str {
+        match self {
+            Job::Register { .. } => "register",
+            Job::Update => "update",
+        }
+    }
+    fn search_titles(self) -> bool {
+        self == Job::Register { search_titles: true }
+    }
+}
+
+async fn register_or_update(app: &tauri::AppHandle, state: &State<'_, AppState>, job: Job, scope: Option<String>, limit: usize,
+                            live: bool) -> Result<Summary, String> {
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     let mut server = String::new();
     failures_reset();
-    let res = run_register(&app, &state, scope, limit, live, update_existing, search_titles, &mut counts, &mut server).await;
+    let res = run_job(app, state, job, scope, limit, live, &mut counts, &mut server).await;
     // a telemetry event for every run, also when it was stopped or failed: the counts, the
     // Crossref settings (not the password) and the theses that failed, with Crossref's message
-    let cfg = prefs::load(&app).crossref;
+    let cfg = prefs::load(app).crossref;
     let mut props = json!({"live": live, "limit": limit, "counts": counts, "cancelled": state.cancel_doi.load(Ordering::SeqCst),
-                           "update_existing": update_existing, "search_titles": search_titles, "crossref": settings_props(&cfg)});
+                           "search_titles": job.search_titles(), "crossref": settings_props(&cfg)});
     props["server"] = server.into();
     failures_props(&mut props);
     if let Err(e) = &res {
         props["error"] = e.chars().take(300).collect::<String>().into();
     }
-    state.tsend("doi_register", props);
+    state.tsend(if job == Job::Update { "doi_update" } else { "doi_register" }, props);
     res
 }
 
 #[allow(clippy::too_many_arguments)]
-async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope: Option<String>, limit: usize, live: bool,
-                      update_existing: bool, search_titles: bool, counts: &mut BTreeMap<String, usize>, server: &mut String) -> Result<Summary, String> {
+async fn run_job(app: &tauri::AppHandle, state: &State<'_, AppState>, job: Job, scope: Option<String>, limit: usize, live: bool,
+                 counts: &mut BTreeMap<String, usize>, server: &mut String) -> Result<Summary, String> {
     let mut guard = state.ds_doi.try_lock().map_err(|_| busy())?;
     state.cancel_doi.store(false, Ordering::SeqCst);
     let cfg = prefs::load(app).crossref;
@@ -485,11 +520,11 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
     let ds = guard.as_mut().ok_or("not logged in")?;
     *server = ds.base.clone();
     let client = crossref::client();
-    let mut report = Report::new(app, if cfg.live { "register-live" } else { "register-test" })?;
+    let mut report = Report::new(app, &format!("{}-{}", job.name(), if cfg.live { "live" } else { "test" }))?;
     // telemetry as it goes: the start now, each thesis's outcome as it comes, a summary at the end
-    report.rt = realtime(state, "register", cfg.live, &ds.base);
-    state.tsend("doi_started", json!({"run": "register", "live": cfg.live, "limit": limit, "scope": scope, "server": ds.base,
-                                      "update_existing": update_existing, "search_titles": search_titles, "crossref": settings_props(&cfg)}));
+    report.rt = realtime(state, job.name(), cfg.live, &ds.base);
+    state.tsend("doi_started", json!({"run": job.name(), "live": cfg.live, "limit": limit, "scope": scope, "server": ds.base,
+                                      "search_titles": job.search_titles(), "crossref": settings_props(&cfg)}));
     *state.last_report.lock().map_err(|e| e.to_string())? = Some(report.path.clone());
     let summary = |counts: &BTreeMap<String, usize>, report: &Report| Summary { counts: counts.clone(), report: report.path.display().to_string() };
     let base = ds.base.clone();
@@ -521,6 +556,10 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
             if c.kind != Kind::Dissertation {
                 continue;
             }
+            // Update is only about DOIs under our prefix that are in DSpace already
+            if job == Job::Update && !c.doi.as_deref().is_some_and(|d| crossref::has_prefix(&cfg, d)) {
+                continue;
+            }
             let kind = if c.kind_guessed { "thesis?" } else { "thesis" };
             let mut row = Row { index, total, handle: c.handle.clone(), title: c.title.clone(), kind: kind.into(), ..Default::default() };
             let b = blockers(&c);
@@ -543,7 +582,7 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
                         Ok(Some(url)) if crossref::same_page(&url, &c.uri) => {
                             row.detail = Some("registered (checked at doi.org)".into());
                             // DSpace counts as right: an outdated Crossref record is sent again
-                            if update_existing {
+                            if job == Job::Update {
                                 match compare_record(&client, &c, &d, &cfg.email).await {
                                     Some(Ok(why)) if !why.is_empty() && cfg.live => {
                                         row.detail = Some(format!("update: {}", why.join("; ")));
@@ -552,17 +591,22 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
                                     }
                                     Some(Ok(why)) if !why.is_empty() => {
                                         row.status = "outdated".into();
-                                        row.detail = Some(format!("Crossref record out of date ({}): updated by a Register on the live system", why.join("; ")));
+                                        row.detail = Some(format!("Crossref record out of date ({}): sent again by an Update on the live system", why.join("; ")));
                                     }
                                     Some(Ok(_)) => row.detail = Some("registered (checked at doi.org); Crossref record matches DSpace".into()),
                                     Some(Err(e)) => row.detail = Some(format!("registered (checked at doi.org); Crossref record not compared: {e}")),
-                                    None => {}
+                                    None => row.detail = Some(format!("registered (checked at doi.org); Crossref record not compared: {}", b.join(", "))),
                                 }
                             }
                         }
                         Ok(Some(url)) => {
                             row.status = "doi_conflict".into();
                             row.detail = Some(format!("registered for another page: {url}"));
+                        }
+                        // Update never makes a DOI
+                        Ok(None) if job == Job::Update => {
+                            row.status = "doi_not_registered".into();
+                            row.detail = Some("no record at Crossref to update".into());
                         }
                         Ok(None) if c.doi_value.is_some() => {
                             stale = Some(d);
@@ -622,7 +666,7 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
                         row.status = "lookup_failed".into();
                         row.detail = Some(format!("could not check at doi.org: {e}"));
                     }
-                    Ok(None) => match title_search(&client, &c, &cfg.email, search_titles).await {
+                    Ok(None) => match title_search(&client, &c, &cfg.email, job.search_titles()).await {
                         Ok(Some(f)) => {
                             row.status = f.verdict.clone();
                             row.doi = Some(f.doi.clone());
@@ -784,12 +828,12 @@ async fn run_register(app: &tauri::AppHandle, state: &State<'_, AppState>, scope
                     Ok(true) => {
                         row.status = "pending".into();
                         let last = error.as_deref().map(|e| format!(" ({e})")).unwrap_or_default();
-                        row.detail = Some(format!("batch {batch_id}: Crossref has not finished; registering again later is safe{last}"));
+                        row.detail = Some(format!("batch {batch_id}: Crossref has not finished; running it again later is safe{last}"));
                     }
                     Ok(false) => {
                         row.status = "pending".into();
                         let last = error.as_deref().map(|e| format!(" ({e})")).unwrap_or_default();
-                        row.detail = Some(format!("batch {batch_id}: the connection broke while sending, Crossref may have it; registering again later is safe{last}"));
+                        row.detail = Some(format!("batch {batch_id}: the connection broke while sending, Crossref may have it; running it again later is safe{last}"));
                     }
                 },
             }

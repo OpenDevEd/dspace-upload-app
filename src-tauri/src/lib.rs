@@ -812,7 +812,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![login, logout, scan, upload, upload_check, cancel, set_telemetry, startup_options,
-            doi::get_prefs, doi::set_prefs, doi::doi_check, doi::doi_register, doi::doi_save_report])
+            doi::get_prefs, doi::set_prefs, doi::doi_check, doi::doi_register, doi::doi_update, doi::doi_save_report])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
 }
